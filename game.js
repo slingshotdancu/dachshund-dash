@@ -2480,7 +2480,7 @@ async function loadAudioBuffer(src) {
         unlockAudio();
         for (const candidate of candidates) {
           try {
-            const res = await fetch(candidate);
+            const res = await fetch(candidate, { cache: "no-cache" });
             if (!res.ok) continue;
             const arrayBuffer = await res.arrayBuffer();
             const buffer = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
