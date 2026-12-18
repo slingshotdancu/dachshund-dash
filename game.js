@@ -644,26 +644,37 @@ if (LEVELS[8]) {
   LEVELS[8].boss = null;
 }
 
-// Level 15: circus. Flame hoops, a ball-on-nose balance, then a locked gate.
+// Level 15: circus. Flame hoops, three ball-on-nose balance challenges, then the flag.
 if (LEVELS[14]) {
   const L = LEVELS[14];
   L.circus = true;
-  L.worldWidth = 3400;
-  L.totalBones = 8;
-  L.platforms = [{ x: 0, y: 500, w: 3400, h: 40 }];
+  L.worldWidth = 10200;
+  L.totalBones = 24;
+  L.platforms = [{ x: 0, y: 500, w: 10200, h: 40 }];
   L.spikes = [];
   L.enemies = [];
   L.lavaPools = [];
-  L.hearts = [];
+  L.hearts = [{ x: 3300, y: 460, r: 10, taken: false }, { x: 6600, y: 460, r: 10, taken: false }];
   L.capes = [];
   L.sirens = [];
   L.toys = [];
   L.boss = null;
-  L.bones = [300, 600, 1000, 1180, 1700, 2180, 2620, 2950].map((x) => ({ x, y: 458, r: 11 }));
-  L.flameHoops = [{ x: 820, y: 380, r: 78 }, { x: 1360, y: 380, r: 78 }];
-  L.ballStation = { x: 1960, y: 470, w: 90, h: 30 };
-  L.lockedGate = { x: 2420, y: 140, w: 22, h: 360 };
-  L.finishFlag = { x: 3280, y: 360, w: 16, h: 140 };
+  L.bones = [
+    300, 600, 1000, 1180, 1700, 2180, 2620, 2950,
+    3700, 4000, 4400, 4580, 5100, 5580, 6020, 6350,
+    7100, 7400, 7800, 7980, 8500, 8980, 9420, 9750,
+  ].map((x) => ({ x, y: 458, r: 11 }));
+  L.flameHoops = [
+    { x: 820, y: 380, r: 78 }, { x: 1360, y: 380, r: 78 },
+    { x: 4220, y: 380, r: 78 }, { x: 4760, y: 380, r: 78 },
+    { x: 7620, y: 380, r: 78 }, { x: 8160, y: 380, r: 78 },
+  ];
+  L.circusStages = [
+    { ballCount: 1, balanceMs: 5000, station: { x: 1960, y: 470, w: 90, h: 30 }, gate: { x: 2420, y: 140, w: 22, h: 360 } },
+    { ballCount: 2, balanceMs: 10000, station: { x: 5360, y: 470, w: 90, h: 30 }, gate: { x: 5820, y: 140, w: 22, h: 360 } },
+    { ballCount: 3, balanceMs: 15000, station: { x: 8760, y: 470, w: 90, h: 30 }, gate: { x: 9220, y: 140, w: 22, h: 360 } },
+  ];
+  L.finishFlag = { x: 10080, y: 360, w: 16, h: 140 };
 }
 
 applyTunnelEnemySwap(LEVELS);
@@ -3048,7 +3059,17 @@ function hydrateLevelRuntime(level) {
     windNextAt: 0,
     windGustUntil: 0,
     stormStartedAt: 0,
-    circusBall: level.circus ? { phase: "station", x: 0, y: 0, vy: 0, vx: 0, balanceMs: 0, lastAt: 0, balancing: false, grounded: false } : null,
+    circusBall: level.circus && !level.circusStages ? { phase: "station", x: 0, y: 0, vy: 0, vx: 0, balanceMs: 0, lastAt: 0, balancing: false, grounded: false } : null,
+    circusStages: level.circusStages ? level.circusStages.map((s) => ({
+      ballCount: s.ballCount,
+      balanceMs: s.balanceMs,
+      station: { ...s.station },
+      gate: { ...s.gate, open: false, openedAt: 0 },
+      balls: Array.from({ length: s.ballCount }, () => ({ phase: "station", x: 0, y: 0, vy: 0, vx: 0, balanceMs: 0, lastAt: 0, balancing: false, grounded: false, pickupArmed: false })),
+      activeIndex: 0,
+      complete: false,
+    })) : null,
+    circusActiveStage: 0,
     flameHoops: (level.flameHoops || []).map((h) => ({ ...h })),
     ballStation: level.ballStation ? { ...level.ballStation } : null,
     lockedGate: level.lockedGate ? { ...level.lockedGate, open: false, openedAt: 0 } : null,
@@ -3621,8 +3642,9 @@ const CIRCUS_TOSS_VY = -10;
 const CIRCUS_BALL_GRAVITY = 0.5;
 const CIRCUS_CATCH_X = 26;
 const CIRCUS_ROLL_SPEED = 3;
+const CIRCUS_BALL_COLORS = ["#ffd34d", "#5ee8ff", "#ff6ebf"];
+const CIRCUS_BALL_STROKES = ["#d63b4f", "#1a8fa8", "#c43d8a"];
 
-// Vertical pose: the body's length stands up and the tail rests on the ground line.
 function circusHeadTop(dog = state.dog) {
   return dog.y + dog.h - dog.w;
 }
@@ -3636,7 +3658,36 @@ function circusBallRect(cb) {
   return { x: cb.x - CIRCUS_BALL_R, y: cb.y - CIRCUS_BALL_R, w: CIRCUS_BALL_R * 2, h: CIRCUS_BALL_R * 2 };
 }
 
+function circusGetActiveStage(level) {
+  const stages = level?.circusStages;
+  if (!stages) return null;
+  const idx = level.circusActiveStage ?? 0;
+  return idx < stages.length ? stages[idx] : null;
+}
+
+function circusGetActiveBall(level) {
+  const stage = circusGetActiveStage(level);
+  if (!stage || stage.complete) return null;
+  return stage.balls[stage.activeIndex] ?? null;
+}
+
 function resetCircusBall(level) {
+  if (level?.circusStages) {
+    for (const stage of level.circusStages) {
+      if (stage.complete) continue;
+      for (const b of stage.balls) {
+        if (b.phase === "done") continue;
+        b.phase = "station";
+        b.balancing = false;
+        b.grounded = false;
+        b.balanceMs = 0;
+        b.vy = 0;
+        b.vx = 0;
+      }
+      stage.activeIndex = 0;
+    }
+    return;
+  }
   const cb = level?.circusBall;
   if (!cb || cb.phase === "done") return;
   cb.phase = "station";
@@ -3647,11 +3698,18 @@ function resetCircusBall(level) {
   cb.vx = 0;
 }
 
-// Bark throws the ball: from the nose while balancing (keeps the timer going), or from a plain held pose.
 function circusTossBall() {
   const level = levelRuntime;
-  const cb = level?.circusBall;
-  if (!level?.circus || !cb || state.mode !== "playing") return false;
+  if (!level?.circus || state.mode !== "playing") return false;
+  let cb;
+  if (level.circusStages) {
+    const stage = circusGetActiveStage(level);
+    if (!stage || stage.complete) return false;
+    cb = stage.balls.find((b) => b.phase === "held" || b.phase === "nose");
+  } else {
+    cb = level?.circusBall;
+  }
+  if (!cb) return false;
   if (cb.phase !== "held" && cb.phase !== "nose") return false;
   const balancing = cb.phase === "nose";
   const nose = circusNosePoint(state.dog, balancing);
@@ -3664,7 +3722,26 @@ function circusTossBall() {
   return true;
 }
 
+function circusStageDrop(level, stage, message) {
+  for (const b of stage.balls) {
+    if (b.phase === "done") continue;
+    b.phase = "station";
+    b.balancing = false;
+    b.grounded = false;
+    b.pickupArmed = false;
+    b.balanceMs = 0;
+    b.vy = 0;
+    b.vx = 0;
+  }
+  stage.activeIndex = 0;
+  statusEl.textContent = `${level.name}: ${message}`;
+}
+
 function circusDrop(level, cb, message) {
+  if (level.circusStages) {
+    const stage = circusGetActiveStage(level);
+    if (stage) { circusStageDrop(level, stage, message); return; }
+  }
   cb.phase = "dropped";
   cb.balancing = false;
   cb.grounded = false;
@@ -3676,6 +3753,24 @@ function circusDrop(level, cb, message) {
 }
 
 function circusCompleteBalance(level, cb, now) {
+  if (level.circusStages) {
+    const stage = circusGetActiveStage(level);
+    if (!stage) return;
+    for (const b of stage.balls) { b.phase = "done"; b.balancing = false; }
+    stage.complete = true;
+    stage.gate.open = true;
+    stage.gate.openedAt = now;
+    const idx = level.circusActiveStage ?? 0;
+    if (idx + 1 < level.circusStages.length) {
+      level.circusActiveStage = idx + 1;
+      const next = level.circusStages[idx + 1];
+      statusEl.textContent = `${level.name}: Gate ${idx + 1} open! ${next.ballCount} ball${next.ballCount > 1 ? "s" : ""} next`;
+    } else {
+      statusEl.textContent = `${level.name}: Final gate open!`;
+    }
+    playBoneSound();
+    return;
+  }
   cb.phase = "done";
   cb.balancing = false;
   cb.balanceMs = CIRCUS_BALANCE_MS;
@@ -3689,13 +3784,166 @@ function circusCompleteBalance(level, cb, now) {
 }
 
 function circusTickBalance(level, cb, dt, now) {
+  if (level.circusStages) {
+    const stage = circusGetActiveStage(level);
+    if (!stage) return;
+    stage.balls[0].balanceMs += dt;
+    if (stage.balls[0].balanceMs >= stage.balanceMs) circusCompleteBalance(level, cb, now);
+    return;
+  }
   cb.balanceMs += dt;
   if (cb.balanceMs >= CIRCUS_BALANCE_MS) circusCompleteBalance(level, cb, now);
 }
 
+function circusAllBallsOnNose(stage) {
+  return stage.balls.every((b) => b.phase === "nose" || b.phase === "done");
+}
+
+function updateCircusStage(level, stage, now) {
+  const dog = state.dog;
+  const activeBall = stage.balls[stage.activeIndex];
+  if (!activeBall || stage.complete) return;
+  const dt = Math.min(64, now - (activeBall.lastAt || now));
+  for (const b of stage.balls) b.lastAt = now;
+  const frames = dt / 16.67;
+  const upHeld = state.keys.jump;
+  const onGround = dog.onGround;
+  const dropMessage = `Ball dropped. Pick ${stage.ballCount > 1 ? "them" : "it"} up again`;
+  const allOnNose = circusAllBallsOnNose(stage);
+
+  if (activeBall.phase === "station" && intersects(dog, stage.station)) {
+    activeBall.phase = "held";
+    activeBall.balanceMs = 0;
+    const picked = stage.activeIndex + 1;
+    if (picked < stage.ballCount) {
+      statusEl.textContent = `${level.name}: Ball ${picked}/${stage.ballCount}. Hold Up to balance`;
+    } else {
+      statusEl.textContent = `${level.name}: All ${stage.ballCount} balls! Hold Up to balance for ${stage.balanceMs / 1000}s`;
+    }
+  }
+
+  if (activeBall.phase === "dropped") {
+    activeBall.x += activeBall.vx * frames;
+    activeBall.vx *= Math.pow(0.9, frames);
+    if (Math.abs(activeBall.vx) < 0.05) activeBall.vx = 0;
+    activeBall.x = Math.max(CIRCUS_BALL_R, Math.min(level.worldWidth - CIRCUS_BALL_R, activeBall.x));
+    if (!activeBall.grounded) {
+      activeBall.vy += CIRCUS_BALL_GRAVITY * frames;
+      activeBall.y += activeBall.vy * frames;
+      const floorY = level.platforms[0].y - CIRCUS_BALL_R;
+      if (activeBall.y >= floorY) {
+        activeBall.y = floorY;
+        activeBall.vy = 0;
+        activeBall.grounded = true;
+      }
+    } else if (!intersects(dog, circusBallRect(activeBall))) {
+      activeBall.pickupArmed = true;
+    } else if (activeBall.pickupArmed) {
+      activeBall.phase = "held";
+      activeBall.grounded = false;
+      activeBall.pickupArmed = false;
+      activeBall.vx = 0;
+      statusEl.textContent = `${level.name}: Picked up ball ${stage.activeIndex + 1}/${stage.ballCount}`;
+    }
+  }
+
+  if (activeBall.phase === "held") {
+    const nose = circusNosePoint(dog, false);
+    activeBall.x = nose.x;
+    activeBall.y = nose.y;
+    if (onGround && upHeld) {
+      activeBall.phase = "nose";
+      activeBall.balancing = true;
+      activeBall.balanceMs = 0;
+      state.jumpBufferedUntil = 0;
+      if (stage.activeIndex + 1 < stage.ballCount) {
+        stage.activeIndex++;
+        statusEl.textContent = `${level.name}: Balancing ${stage.activeIndex}/${stage.ballCount}. Walk to the stand for the next ball`;
+      } else {
+        statusEl.textContent = `${level.name}: Balancing ${stage.ballCount} ball${stage.ballCount > 1 ? "s" : ""}! Hold steady for ${stage.balanceMs / 1000}s`;
+      }
+    }
+  }
+
+  if (allOnNose && !stage.complete) {
+    state.jumpBufferedUntil = 0;
+    if (!onGround || !upHeld) {
+      circusStageDrop(level, stage, dropMessage);
+    } else {
+      circusTickBalance(level, null, dt, now);
+    }
+    for (const b of stage.balls) {
+      if (b.phase !== "nose") continue;
+      const nose = circusNosePoint(dog, true);
+      const idx = stage.balls.indexOf(b);
+      b.x = nose.x + (idx - (stage.ballCount - 1) / 2) * (CIRCUS_BALL_R * 2.4);
+      b.y = nose.y - idx * (CIRCUS_BALL_R * 1.6);
+    }
+  }
+
+  if (activeBall.phase === "nose" && !allOnNose) {
+    state.jumpBufferedUntil = 0;
+    const nose = circusNosePoint(dog, true);
+    const idx = stage.balls.indexOf(activeBall);
+    activeBall.x = nose.x + (idx - (stage.ballCount - 1) / 2) * (CIRCUS_BALL_R * 2.4);
+    activeBall.y = nose.y - idx * (CIRCUS_BALL_R * 1.6);
+    if (!onGround || !upHeld) {
+      circusStageDrop(level, stage, dropMessage);
+    }
+    for (const b of stage.balls) {
+      if (b === activeBall || b.phase !== "nose") continue;
+      const bi = stage.balls.indexOf(b);
+      b.x = nose.x + (bi - (stage.ballCount - 1) / 2) * (CIRCUS_BALL_R * 2.4);
+      b.y = nose.y - bi * (CIRCUS_BALL_R * 1.6);
+    }
+  }
+
+  if (activeBall.phase === "tossed") {
+    if (activeBall.balancing) {
+      state.jumpBufferedUntil = 0;
+      if (!onGround || !upHeld) {
+        circusStageDrop(level, stage, dropMessage);
+      } else {
+        if (allOnNose) circusTickBalance(level, null, dt, now);
+        if (activeBall.phase === "tossed") {
+          const nose = circusNosePoint(dog, true);
+          activeBall.vy += CIRCUS_BALL_GRAVITY * frames;
+          activeBall.y += activeBall.vy * frames;
+          if (activeBall.vy > 0 && activeBall.y >= nose.y) {
+            activeBall.y = nose.y;
+            activeBall.vy = 0;
+            activeBall.phase = "nose";
+          }
+        }
+      }
+    } else {
+      const nose = circusNosePoint(dog, false);
+      activeBall.vy += CIRCUS_BALL_GRAVITY * frames;
+      activeBall.y += activeBall.vy * frames;
+      if (activeBall.vy > 0 && activeBall.y >= nose.y) {
+        if (Math.abs(activeBall.x - nose.x) < CIRCUS_CATCH_X) {
+          activeBall.phase = "held";
+          activeBall.x = nose.x;
+          activeBall.y = nose.y;
+          activeBall.vy = 0;
+          statusEl.textContent = `${level.name}: Caught. Hold Up to balance`;
+        } else {
+          circusStageDrop(level, stage, "Missed. Pick the ball up and try again");
+        }
+      }
+    }
+  }
+}
+
 function updateCircus(level, now) {
+  if (!level?.circus) return;
+  if (level.circusStages) {
+    const stage = circusGetActiveStage(level);
+    if (stage && !stage.complete) updateCircusStage(level, stage, now);
+    return;
+  }
   const cb = level?.circusBall;
-  if (!level?.circus || !cb) return;
+  if (!cb) return;
   const dog = state.dog;
   const dt = Math.min(64, now - (cb.lastAt || now));
   cb.lastAt = now;
@@ -3815,11 +4063,15 @@ function updateCircusHazards(level, now) {
     }
   }
 
-  const gate = level.lockedGate;
-  if (gate && !gate.open && intersects(dog, gate)) {
-    const fromLeft = dog.x + dog.w / 2 < gate.x + gate.w / 2;
-    dog.x = fromLeft ? gate.x - dog.w : gate.x + gate.w;
-    dog.vx = 0;
+  const gates = level.circusStages
+    ? level.circusStages.map((s) => s.gate)
+    : level.lockedGate ? [level.lockedGate] : [];
+  for (const gate of gates) {
+    if (gate && !gate.open && intersects(dog, gate)) {
+      const fromLeft = dog.x + dog.w / 2 < gate.x + gate.w / 2;
+      dog.x = fromLeft ? gate.x - dog.w : gate.x + gate.w;
+      dog.vx = 0;
+    }
   }
 }
 
@@ -3908,15 +4160,34 @@ function drawCircusSeal(x, y, i, now) {
 }
 
 function drawCircusProps(level, now) {
-  const st = level.ballStation;
-  if (st) {
-    ctx.fillStyle = "#b8232f";
-    ctx.fillRect(st.x, st.y, st.w, st.h);
-    ctx.fillStyle = "#f6efe0";
-    ctx.fillRect(st.x + 8, st.y + 10, st.w - 16, 6);
+  if (level.circusStages) {
+    for (const stage of level.circusStages) {
+      const st = stage.station;
+      ctx.fillStyle = "#b8232f";
+      ctx.fillRect(st.x, st.y, st.w, st.h);
+      ctx.fillStyle = "#f6efe0";
+      ctx.fillRect(st.x + 8, st.y + 10, st.w - 16, 6);
+      if (!stage.complete) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "bold 14px 'Roboto', system-ui";
+        ctx.fillStyle = "#ffd34d";
+        ctx.fillText(`${stage.ballCount}×`, st.x + st.w / 2, st.y - 6);
+        ctx.restore();
+      }
+      drawLockedGate(stage.gate, now);
+    }
+  } else {
+    const st = level.ballStation;
+    if (st) {
+      ctx.fillStyle = "#b8232f";
+      ctx.fillRect(st.x, st.y, st.w, st.h);
+      ctx.fillStyle = "#f6efe0";
+      ctx.fillRect(st.x + 8, st.y + 10, st.w - 16, 6);
+    }
+    drawLockedGate(level.lockedGate, now);
   }
   for (const hoop of level.flameHoops || []) drawFlameHoop(hoop, now, "back");
-  drawLockedGate(level.lockedGate, now);
 }
 
 // Rings sit turned about their vertical axis, so the hole faces Henry's run.
@@ -3997,6 +4268,11 @@ function drawLockedGate(gate, now) {
 }
 
 function circusDogIsVertical(level) {
+  if (level?.circusStages) {
+    const stage = circusGetActiveStage(level);
+    if (!stage || stage.complete) return false;
+    return stage.balls.some((b) => b.balancing && (b.phase === "nose" || b.phase === "tossed"));
+  }
   const cb = level?.circusBall;
   return Boolean(cb && cb.balancing && (cb.phase === "nose" || cb.phase === "tossed"));
 }
@@ -4019,6 +4295,44 @@ function drawCircusAwareDog(level) {
 }
 
 function drawCircusBallAndTimer(level, now) {
+  if (level.circusStages) {
+    for (let si = 0; si < level.circusStages.length; si++) {
+      const stage = level.circusStages[si];
+      for (let bi = 0; bi < stage.balls.length; bi++) {
+        const cb = stage.balls[bi];
+        if (cb.phase === "done") continue;
+        let x = cb.x;
+        let y = cb.y;
+        if (cb.phase === "station") {
+          const st = stage.station;
+          x = st.x + st.w / 2 + (bi - (stage.ballCount - 1) / 2) * (CIRCUS_BALL_R * 2.4);
+          y = st.y - CIRCUS_BALL_R - bi * (CIRCUS_BALL_R * 1.6);
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, CIRCUS_BALL_R, 0, Math.PI * 2);
+        ctx.fillStyle = CIRCUS_BALL_COLORS[bi % CIRCUS_BALL_COLORS.length];
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = CIRCUS_BALL_STROKES[bi % CIRCUS_BALL_STROKES.length];
+        ctx.stroke();
+        ctx.restore();
+      }
+      const allOnNose = circusAllBallsOnNose(stage);
+      if (!stage.complete && allOnNose && stage.balls[0].balanceMs > 0) {
+        const remaining = Math.max(1, Math.ceil((stage.balanceMs - stage.balls[0].balanceMs) / 1000));
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "bold 34px 'Roboto', system-ui";
+        ctx.fillStyle = "#fff0a8";
+        ctx.shadowColor = "#ff3eaa";
+        ctx.shadowBlur = 14;
+        ctx.fillText(String(remaining), state.dog.x + state.dog.w + 22, state.dog.y + 10);
+        ctx.restore();
+      }
+    }
+    return;
+  }
   const cb = level.circusBall;
   if (!cb || cb.phase === "done") return;
   let x = cb.x;
