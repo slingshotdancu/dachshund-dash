@@ -155,7 +155,7 @@ const WATER_THRUST = 0.55;
 const WATER_DRAG = 0.9;
 const WATER_MAX_VY = 3.2;
 const WATER_MAX_VX = 2.4;
-const MOON_GRAVITY_FACTOR = 0.3;
+const MOON_GRAVITY_FACTOR = 0.36;
 const MOON_JUMP_VELOCITY_FACTOR = 0.88;
 const MOON_MAX_FALL_SPEED = 6;
 const WIND_INTERVAL_MS = 16_000;
@@ -6326,6 +6326,7 @@ function drawHenryFigure(opts) {
     wag = 0,
     pajamas = false,
     cape = false,
+    helmet = false,
     barkFlash = false,
     sneezing = false,
     now = Date.now(),
@@ -6606,6 +6607,52 @@ function drawHenryFigure(opts) {
 
   if (pajamas) drawNightCap(53, -2, 1);
 
+  if (helmet) {
+    // Cutesy rounded astronaut helmet (fishbowl visor over the head)
+    const hx = 63, hy = 7; // head center
+    ctx.save();
+    // Outer helmet shell
+    ctx.beginPath();
+    ctx.ellipse(hx + 2, hy - 1, 17, 16, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(220, 230, 245, 0.18)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(200, 215, 235, 0.7)";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    // Glass visor highlight (curved shine)
+    ctx.beginPath();
+    ctx.ellipse(hx - 3, hy - 6, 8, 5, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.fill();
+    // Small secondary shine
+    ctx.beginPath();
+    ctx.ellipse(hx + 8, hy - 3, 3, 2, 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.fill();
+    // Helmet rim at the bottom (collar ring)
+    ctx.beginPath();
+    ctx.ellipse(hx + 2, hy + 13, 13, 3.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(180, 195, 215, 0.55)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(160, 175, 200, 0.6)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    // Tiny antenna nub on top
+    ctx.beginPath();
+    ctx.moveTo(hx + 2, hy - 16);
+    ctx.lineTo(hx + 2, hy - 21);
+    ctx.strokeStyle = "rgba(180, 195, 215, 0.7)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(hx + 2, hy - 22, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 120, 120, 0.8)";
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = HENRY_OUTLINE;
+    ctx.lineWidth = 1.6;
+  }
+
   if (barkFlash) {
     ctx.fillStyle = "#bff8ff";
     ctx.beginPath();
@@ -6680,6 +6727,7 @@ function drawDachshund(dog) {
     wag,
     pajamas: levelRuntime.id === 11,
     cape: now < state.capeUntil,
+    helmet: Boolean(levelRuntime.moon),
     barkFlash: now < state.combat.barkFlashUntil,
     sneezing,
     now,
@@ -7101,7 +7149,7 @@ function drawDeadDog(x, y) {
   ctx.translate(x, y);
   ctx.rotate(Math.PI);
   ctx.translate(-37, -14);
-  drawHenryFigure({ pose: "dead" });
+  drawHenryFigure({ pose: "dead", helmet: Boolean(levelRuntime?.moon) });
   ctx.restore();
 }
 
