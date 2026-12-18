@@ -5652,220 +5652,434 @@ function drawNightCap(headX, headTopY, facing) {
   ctx.restore();
 }
 
-function drawDachshund(dog) {
-  const x = dog.x;
-  const celebrating = state.mode === "celebrating";
-  const sirenBark = state.mode === "playing" && Date.now() < state.sirenSlowUntil;
-  const altPose = celebrating || sirenBark;
-  const baseY = altPose ? dog.y - 12 : dog.y;
-  const y = baseY; // keep legacy references stable
-  const invulnerable = Date.now() < state.invulnerableUntil;
-  const sneezing = Date.now() < state.sneezeUntil;
-  const backflipping = Date.now() < state.backflipUntil;
-  const dancing = Date.now() < state.danceUntil;
-  const digging = Date.now() < state.digUntil;
+// ---- Henry: smooth cartoon long-haired black-and-tan dachshund ----
+// Drawn in a local frame facing right: hitbox spans x 0..74, feet rest at y 36.
+const HENRY_FUR = "#211a17";
+const HENRY_FUR_HI = "#3b2f2a";
+const HENRY_OUTLINE = "#0c0908";
+const HENRY_TAN = "#b8763a";
+const HENRY_TAN_HI = "#d89a55";
 
-  if (invulnerable && Math.floor(Date.now() / 80) % 2 === 0) ctx.globalAlpha = 0.45;
+function henryFill(pathFn, color, pajamas, stripeDirection = "horizontal") {
+  ctx.beginPath();
+  pathFn();
+  if (pajamas) {
+    ctx.save();
+    ctx.clip();
+    drawSleepwearPatch(-30, -20, 140, 70, stripeDirection);
+    ctx.restore();
+    ctx.beginPath();
+    pathFn();
+  } else {
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  ctx.stroke();
+}
 
-  const now = Date.now();
-  let renderY = baseY;
-  let footY = dog.y + dog.h;
+function henryLeg(hipX, hipY, angle, far, pajamas) {
+  ctx.save();
+  ctx.translate(hipX, hipY);
+  ctx.rotate(angle);
+  const legPath = () => {
+    ctx.moveTo(-3.8, -3);
+    ctx.lineTo(-3.4, 8);
+    ctx.quadraticCurveTo(-3.4, 11.5, 0, 11.5);
+    ctx.quadraticCurveTo(3.6, 11.5, 3.6, 8);
+    ctx.lineTo(3.8, -3);
+  };
+  ctx.beginPath();
+  legPath();
+  ctx.closePath();
+  if (pajamas) {
+    ctx.save();
+    ctx.clip();
+    drawSleepwearPatch(-6, -4, 12, 18, "vertical");
+    ctx.restore();
+  } else {
+    ctx.fillStyle = far ? "#140f0d" : HENRY_FUR;
+    ctx.fill();
+  }
+  // Outline sides and bottom only so the leg blends into the body.
+  ctx.beginPath();
+  legPath();
+  ctx.stroke();
+  // Tan paw, slightly stretched forward like a cartoon foot.
+  ctx.fillStyle = far ? "#8c5a2c" : HENRY_TAN;
+  ctx.beginPath();
+  ctx.ellipse(1.2, 9.6, 4.6, 2.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHenryFigure(opts) {
+  const {
+    pose = "stand", // stand | upright | dead
+    runPhase = 0,
+    moving = false,
+    airborne = false,
+    vy = 0,
+    wag = 0,
+    pajamas = false,
+    cape = false,
+    barkFlash = false,
+    sneezing = false,
+    now = Date.now(),
+  } = opts;
+  const upright = pose === "upright";
+  const dead = pose === "dead";
+
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.6;
+
+  // Leg angles: running gallop, tucked in air, or still.
+  const swing = moving && !airborne ? Math.sin(runPhase) * 0.55 : 0;
+  const frontAir = airborne ? -0.55 : 0;
+  const backAir = airborne ? 0.6 : 0;
+  const legs = {
+    farBack: backAir - swing * 0.8,
+    nearBack: backAir + swing,
+    farFront: frontAir + swing * 0.8,
+    nearFront: frontAir - swing,
+  };
+  const bob = moving && !airborne ? Math.abs(Math.sin(runPhase)) * -1.2 : 0;
 
   ctx.save();
-  if (levelRuntime.dark && !(levelRuntime.darkRevealUntil > Date.now())) {
+  if (upright) {
+    // Hind legs planted, body reared up on its haunches.
+    henryLeg(10, 24, -0.15, true, pajamas);
+    henryLeg(16, 24, 0.1, false, pajamas);
+    ctx.translate(12, 26);
+    ctx.rotate(-1.0);
+    ctx.translate(-12, -26);
+  }
+  ctx.translate(0, bob);
+
+  // ---- Tail: feathered plume ----
+  ctx.save();
+  ctx.translate(5, 12);
+  ctx.rotate(-0.15 + wag * 0.6 + (airborne ? 0.25 : 0));
+  henryFill(() => {
+    ctx.moveTo(2, -3);
+    ctx.bezierCurveTo(-5, -4, -11, -8, -15, -15);
+    ctx.bezierCurveTo(-18, -11, -17, -7, -15, -5);
+    ctx.bezierCurveTo(-17, -3, -15, 0, -12, -0.5);
+    ctx.bezierCurveTo(-12, 2.5, -8, 3.5, -6, 2);
+    ctx.bezierCurveTo(-5, 5, -1, 5.5, 2, 4);
+    ctx.closePath();
+  }, HENRY_FUR, pajamas);
+  ctx.restore();
+
+  // ---- Far legs ----
+  if (!upright && !dead) {
+    henryLeg(14, 23, legs.farBack, true, pajamas);
+    henryLeg(49, 23, legs.farFront, true, pajamas);
+  } else if (dead || upright) {
+    henryLeg(49, 23, upright ? -1.2 : 0, true, pajamas);
+  }
+
+  // ---- Body with long-haired belly fringe ----
+  henryFill(() => {
+    ctx.moveTo(10, 10);
+    ctx.bezierCurveTo(22, 7, 40, 8, 52, 8.5);
+    ctx.bezierCurveTo(61, 9, 63, 22, 55, 26);
+    // feathered fringe along the belly, back to front -> rear
+    ctx.quadraticCurveTo(53, 31, 49, 28.5);
+    ctx.quadraticCurveTo(46, 32, 42, 29);
+    ctx.quadraticCurveTo(38, 32.5, 34, 29);
+    ctx.quadraticCurveTo(30, 32.5, 26, 29);
+    ctx.quadraticCurveTo(22, 32, 18, 28.5);
+    ctx.quadraticCurveTo(14, 31, 10, 27);
+    ctx.bezierCurveTo(2, 26, 1, 12, 10, 10);
+    ctx.closePath();
+  }, HENRY_FUR, pajamas);
+
+  if (!pajamas) {
+    // Soft sheen along the back.
+    ctx.strokeStyle = HENRY_FUR_HI;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(14, 12);
+    ctx.quadraticCurveTo(32, 9.5, 48, 11);
+    ctx.stroke();
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(20, 16);
+    ctx.quadraticCurveTo(24, 18, 22, 22);
+    ctx.moveTo(30, 16);
+    ctx.quadraticCurveTo(34, 18, 32, 22);
+    ctx.stroke();
+    ctx.strokeStyle = HENRY_OUTLINE;
+    ctx.lineWidth = 1.6;
+
+    // Tan chest blaze.
+    ctx.fillStyle = HENRY_TAN;
+    ctx.beginPath();
+    ctx.moveTo(52, 13);
+    ctx.bezierCurveTo(60, 13, 60, 23, 54, 26);
+    ctx.quadraticCurveTo(51, 23, 50, 19);
+    ctx.quadraticCurveTo(49, 15, 52, 13);
+    ctx.fill();
+    // Tan spot under the tail.
+    ctx.beginPath();
+    ctx.ellipse(6.5, 19, 2.4, 3.6, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ---- Near legs ----
+  if (!upright && !dead) {
+    henryLeg(18, 24, legs.nearBack, false, pajamas);
+    henryLeg(52, 24, legs.nearFront, false, pajamas);
+  } else {
+    henryLeg(53, 23, upright ? -1.5 : 0.1, false, pajamas);
+    if (dead) {
+      henryLeg(14, 23, 0, true, pajamas);
+      henryLeg(18, 24, 0.1, false, pajamas);
+    }
+  }
+
+  // ---- Cape (attached at collar, trails behind) ----
+  if (cape) {
+    const flutter = Math.sin(now * 0.02) * 5;
+    const cx = 52;
+    const cy = 10;
+    ctx.fillStyle = "rgba(140, 95, 255, 0.92)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.quadraticCurveTo(cx - 10, cy - 14 - flutter * 0.3, cx - 22 - flutter, cy - 14);
+    ctx.quadraticCurveTo(cx - 30 - flutter * 1.2, cy - 6, cx - 34 - flutter * 1.4, cy + 1);
+    ctx.quadraticCurveTo(cx - 20, cy + 4, cx - 8, cy + 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(210, 190, 255, 0.75)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.quadraticCurveTo(cx - 8, cy - 9, cx - 16 - flutter * 0.6, cy - 9);
+    ctx.quadraticCurveTo(cx - 12, cy - 2, cx, cy);
+    ctx.fill();
+    ctx.fillStyle = "#b58bff";
+    ctx.beginPath();
+    ctx.arc(cx, cy + 1, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // ---- Head ----
+  // Skull
+  henryFill(() => {
+    ctx.ellipse(63, 7, 10.5, 9, 0, 0, Math.PI * 2);
+  }, HENRY_FUR, false);
+  // Long tapered muzzle
+  ctx.fillStyle = HENRY_FUR;
+  ctx.beginPath();
+  ctx.moveTo(64, 1.5);
+  ctx.bezierCurveTo(72, 2, 80, 5, 83, 8.5);
+  ctx.bezierCurveTo(85, 11, 83, 14.5, 79, 14.8);
+  ctx.bezierCurveTo(74, 15.5, 68, 16, 62, 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Re-cover the seam between skull and muzzle
+  ctx.beginPath();
+  ctx.ellipse(64, 8, 8.5, 6.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Tan muzzle & cheek
+  ctx.fillStyle = HENRY_TAN;
+  ctx.beginPath();
+  ctx.moveTo(66, 11);
+  ctx.bezierCurveTo(72, 9.5, 79, 10, 82.5, 12.5);
+  ctx.bezierCurveTo(81, 14.6, 78, 15, 74, 15.4);
+  ctx.bezierCurveTo(70, 15.8, 66, 15, 64, 13.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = HENRY_TAN_HI;
+  ctx.beginPath();
+  ctx.ellipse(73, 12.3, 4, 1.4, -0.05, 0, Math.PI * 2);
+  ctx.fill();
+  // Tan eyebrow
+  ctx.fillStyle = HENRY_TAN_HI;
+  ctx.beginPath();
+  ctx.ellipse(68.5, 1.6, 2.4, 1.4, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eye
+  if (dead) {
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(66.5, 3.5);
+    ctx.lineTo(71.5, 8.5);
+    ctx.moveTo(71.5, 3.5);
+    ctx.lineTo(66.5, 8.5);
+    ctx.stroke();
+    ctx.strokeStyle = HENRY_OUTLINE;
+    ctx.lineWidth = 1.6;
+  } else if (sneezing) {
+    ctx.strokeStyle = "#fdf6e8";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(66.5, 5);
+    ctx.quadraticCurveTo(69, 7.5, 71.5, 5);
+    ctx.stroke();
+    ctx.strokeStyle = HENRY_OUTLINE;
+  } else {
+    ctx.fillStyle = "#fdf6e8";
+    ctx.beginPath();
+    ctx.ellipse(69, 6, 3.1, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#120c09";
+    ctx.beginPath();
+    ctx.ellipse(70, 6.4, 2.1, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(70.8, 5.3, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Nose
+  ctx.fillStyle = "#070505";
+  ctx.beginPath();
+  ctx.ellipse(83, 9.6, 2.9, 2.4, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.beginPath();
+  ctx.ellipse(82.6, 8.6, 1, 0.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mouth: open while barking, small smile otherwise
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.2;
+  if (barkFlash) {
+    ctx.fillStyle = "#5a1d1d";
+    ctx.beginPath();
+    ctx.moveTo(81, 14);
+    ctx.quadraticCurveTo(76, 21, 71, 15.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#e76f7f";
+    ctx.beginPath();
+    ctx.ellipse(76, 17.3, 2.4, 1.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(81, 14.2);
+    ctx.quadraticCurveTo(77, 16.2, 73.5, 14.6);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.6;
+
+  // ---- Long feathered ear ----
+  const earSwing = dead ? 0.6 : Math.max(-0.5, Math.min(0.5, (moving ? Math.sin(runPhase + 1) * 0.12 : 0) + vy * -0.03));
+  ctx.save();
+  ctx.translate(61, 1);
+  ctx.rotate(earSwing);
+  henryFill(() => {
+    ctx.moveTo(1, -1);
+    ctx.bezierCurveTo(-6, -1, -9, 8, -8, 16);
+    ctx.quadraticCurveTo(-8, 21, -5, 20);
+    ctx.quadraticCurveTo(-4, 24, -1, 21.5);
+    ctx.quadraticCurveTo(1, 25, 3, 21);
+    ctx.quadraticCurveTo(6, 22, 5, 17);
+    ctx.bezierCurveTo(7, 10, 7, 2, 1, -1);
+    ctx.closePath();
+  }, "#17110f", false);
+  ctx.strokeStyle = HENRY_FUR_HI;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-3, 6);
+  ctx.quadraticCurveTo(-5, 12, -3, 17);
+  ctx.moveTo(1.5, 7);
+  ctx.quadraticCurveTo(0.5, 13, 1.5, 18);
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.6;
+
+  if (pajamas) drawNightCap(53, -2, 1);
+
+  if (barkFlash) {
+    ctx.fillStyle = "#bff8ff";
+    ctx.beginPath();
+    ctx.arc(89, 12, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (sneezing) {
+    ctx.fillStyle = "rgba(200, 220, 255, 0.75)";
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(92 + i * 8, 10 + i * 3, 6 + i * 2, 4 + i, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawDachshund(dog) {
+  const x = dog.x;
+  const now = Date.now();
+  const celebrating = state.mode === "celebrating";
+  const sirenBark = state.mode === "playing" && now < state.sirenSlowUntil;
+  const altPose = celebrating || sirenBark;
+  const invulnerable = now < state.invulnerableUntil;
+  const sneezing = now < state.sneezeUntil;
+  const backflipping = now < state.backflipUntil;
+  const dancing = now < state.danceUntil;
+  const digging = now < state.digUntil;
+
+  let renderY = altPose ? dog.y - 12 : dog.y;
+  const footY = dog.y + dog.h;
+
+  ctx.save();
+  if (invulnerable && Math.floor(now / 80) % 2 === 0) ctx.globalAlpha *= 0.45;
+  if (levelRuntime.dark && !(levelRuntime.darkRevealUntil > now)) {
     ctx.shadowColor = "rgba(255, 243, 189, 0.7)";
     ctx.shadowBlur = 18;
   }
   if (backflipping) {
     const duration = 900;
     const progress = 1 - Math.max(0, state.backflipUntil - now) / duration;
-    const lift = Math.sin(progress * Math.PI) * 8;
+    renderY -= Math.sin(progress * Math.PI) * 8;
     const cx = x + dog.w / 2;
-    const cy = footY;
-    renderY -= lift;
-    ctx.translate(cx, cy);
+    ctx.translate(cx, footY);
     ctx.rotate(progress * Math.PI * 2);
-    ctx.translate(-cx, -cy);
+    ctx.translate(-cx, -footY);
   } else if (dancing) {
-    const bob = Math.sin(now * 0.012) * 4;
-    renderY -= bob;
+    renderY -= Math.sin(now * 0.012) * 4;
   } else if (digging) {
     renderY += 4;
   }
 
-  if (altPose) {
-    const bounce = Math.sin(now * 0.016) * 2;
-    const bx = x + 18;
-    const by = renderY - 12 + bounce;
+  const idleWagging = now < state.idleWagUntil && Math.abs(dog.vx) < 0.05 && !state.keys.jump;
+  const barkWagging = state.mode === "playing" && now < state.barkWagUntil;
+  let wag = 0;
+  if (barkWagging) wag = Math.sin(now * 0.11) * 1.0;
+  else if (idleWagging || celebrating) wag = Math.sin(now * 0.06) * 0.8;
 
-    // Vertical rear-up pose: hind legs planted, torso upright, muzzle pointed upward.
-    ctx.fillStyle = "#1f1b19";
-    ctx.fillRect(bx + 16, by + 16, 22, 34);
-
-    ctx.fillStyle = "#8f5f2a";
-    ctx.fillRect(bx + 19, by + 28, 16, 14);
-
-    ctx.fillStyle = "#1a1716";
-    ctx.fillRect(bx + 16, by + 50, 7, 15);
-    ctx.fillRect(bx + 31, by + 50, 7, 15);
-    ctx.fillStyle = "#8f5f2a";
-    ctx.fillRect(bx + 17, by + 63, 5, 4);
-    ctx.fillRect(bx + 32, by + 63, 5, 4);
-
-    ctx.fillStyle = "#1f1b19";
-    ctx.fillRect(bx + 17, by + 0, 20, 19);
-    ctx.fillRect(bx + 21, by - 8, 12, 10);
-
-    ctx.fillStyle = "#9a6a34";
-    ctx.fillRect(bx + 22, by - 6, 10, 7);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(bx + 31, by + 5, 3, 3);
-    ctx.fillStyle = "#000";
-    ctx.fillRect(bx + 32, by + 6, 1, 1);
-
-    if (levelRuntime.id === 11) {
-      drawSleepwearPatch(bx + 15, by + 16, 24, 34, "horizontal");
-      drawSleepwearPatch(bx + 16, by + 49, 7, 17);
-      drawSleepwearPatch(bx + 31, by + 49, 7, 17);
-      drawNightCap(bx + 16, by - 1, -1);
-    }
-
-    ctx.fillStyle = "#1d1a18";
-    ctx.beginPath();
-    ctx.ellipse(bx + 13, by + 38, 9, 5, -1.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (Date.now() < state.combat.barkFlashUntil) {
-      ctx.fillStyle = "#bff8ff";
-      ctx.beginPath();
-      ctx.arc(bx + 27, by - 10, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.globalAlpha = 1;
-    return;
+  ctx.translate(x, renderY + (altPose ? Math.sin(now * 0.016) * 2 : 0));
+  if (dog.facing < 0) {
+    ctx.translate(dog.w, 0);
+    ctx.scale(-1, 1);
   }
-
-  ctx.fillStyle = "#1d1a18";
-  ctx.beginPath();
-  const idleWagging = Date.now() < state.idleWagUntil && Math.abs(dog.vx) < 0.05 && !state.keys.jump;
-  const barkWagging = state.mode === "playing" && Date.now() < state.barkWagUntil;
-  const wagging = idleWagging || barkWagging;
-  const wagSpeed = barkWagging ? 0.11 : 0.06;
-  const wagAmp = barkWagging ? 1.15 : 0.95;
-  const wagAngle = wagging ? Math.sin(Date.now() * wagSpeed) * wagAmp : -0.7;
-  const tailX = dog.facing > 0 ? x - 10 : x + 68;
-  const tailStubX = dog.facing > 0 ? x - 19 : x + 58;
-  ctx.ellipse(tailX, renderY + 10, 10, 5, wagAngle * dog.facing, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#2f2926";
-  ctx.fillRect(tailStubX, y + 8, 10, 7);
-
-  ctx.fillStyle = "#1f1b19";
-  ctx.fillRect(x, renderY + 8, 58, 20);
-
-  ctx.fillStyle = "#8f5f2a";
-  ctx.fillRect(x + 12, renderY + 14, 18, 14);
-
-  ctx.fillStyle = "#2a2320";
-  for (let i = 0; i < 7; i++) ctx.fillRect(x + 6 + i * 7, renderY + 27, 4, 5 + (i % 2));
-
-  if (Date.now() < state.capeUntil) {
-    const flutter = Math.sin(Date.now() * 0.02) * 5;
-    const collarX = dog.facing > 0 ? x + 48 : x + 10;
-    const collarY = renderY + 11;
-
-    // Collar clasp/attachment at the neck.
-    ctx.fillStyle = "#b58bff";
-    ctx.fillRect(collarX - 3, collarY - 2, 6, 6);
-
-    // Animated cape sits above/behind the dog, attached at collar.
-    const trailDir = dog.facing > 0 ? -1 : 1;
-    ctx.fillStyle = "rgba(140, 95, 255, 0.9)";
-    ctx.beginPath();
-    ctx.moveTo(collarX, collarY);
-    ctx.lineTo(collarX + trailDir * (16 + flutter), collarY - 16);
-    ctx.lineTo(collarX + trailDir * (30 + flutter * 1.4), collarY - 3);
-    ctx.lineTo(collarX + trailDir * (12 + flutter * 0.5), collarY + 8);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(210, 190, 255, 0.75)";
-    ctx.beginPath();
-    ctx.moveTo(collarX, collarY);
-    ctx.lineTo(collarX + trailDir * (10 + flutter * 0.6), collarY - 11);
-    ctx.lineTo(collarX + trailDir * (18 + flutter), collarY - 2);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  const hx = dog.facing > 0 ? x + 52 : x - 14;
-  ctx.fillStyle = "#1f1b19";
-  ctx.fillRect(hx, renderY + 4, 20, 18);
-  ctx.fillRect(hx + (dog.facing > 0 ? 14 : -10), renderY + 8, 12, 10);
-
-  ctx.fillStyle = "#9a6a34";
-  ctx.fillRect(hx + (dog.facing > 0 ? 12 : -8), renderY + 11, 8, 6);
-  ctx.fillRect(hx + 4, renderY + 8, 5, 4);
-
-  ctx.fillStyle = "#151211";
-  ctx.fillRect(hx + (dog.facing > 0 ? 3 : 11), y + 16, 7, 14);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(hx + (dog.facing > 0 ? 12 : 5), y + 8, 3, 3);
-  ctx.fillStyle = "#000";
-  ctx.fillRect(hx + (dog.facing > 0 ? 13 : 6), y + 9, 1, 1);
-  ctx.fillRect(hx + (dog.facing > 0 ? 24 : -3), y + 12, 3, 3);
-
-  ctx.fillStyle = "#1a1716";
-  if (celebrating) {
-    ctx.fillRect(x + 20, y + 20, 8, 18);
-    ctx.fillRect(x + 34, y + 20, 8, 18);
-    ctx.fillStyle = "#8f5f2a";
-    ctx.fillRect(x + 21, y + 36, 6, 4);
-    ctx.fillRect(x + 35, y + 36, 6, 4);
-  } else {
-    const stride = Math.sin(Date.now() * 0.02) * (Math.abs(dog.vx) > 0 ? 2 : 0);
-    ctx.fillRect(x + 10, y + 28, 8, 11 + stride);
-    ctx.fillRect(x + 26, y + 28, 8, 11 - stride);
-    ctx.fillRect(x + 40, y + 28, 8, 11 + stride);
-    ctx.fillStyle = "#8f5f2a";
-    ctx.fillRect(x + 11, y + 35, 6, 4);
-    ctx.fillRect(x + 27, y + 35, 6, 4);
-    ctx.fillRect(x + 41, y + 35, 6, 4);
-  }
-
-  if (levelRuntime.id === 11) {
-    drawSleepwearPatch(x + 2, renderY + 8, 55, 20, "horizontal");
-    for (const legX of [x + 9, x + 25, x + 39]) {
-      drawSleepwearPatch(legX, renderY + 27, 8, 9);
-    }
-    drawNightCap(hx, renderY + 2, dog.facing);
-  }
-
-  if (Date.now() < state.combat.barkFlashUntil) {
-    ctx.fillStyle = "#bff8ff";
-    const flashX = dog.facing > 0 ? hx + 22 : hx - 3;
-    ctx.beginPath();
-    ctx.arc(flashX, y + 14, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  if (sneezing) {
-    const baseX = dog.facing > 0 ? hx + 24 : hx - 6;
-    const baseY = y + 14;
-    ctx.fillStyle = "rgba(200, 220, 255, 0.75)";
-    for (let i = 0; i < 3; i++) {
-      const dx = (dog.facing > 0 ? 1 : -1) * (6 + i * 8);
-      const dy = -2 + i * 3;
-      ctx.beginPath();
-      ctx.ellipse(baseX + dx, baseY + dy, 6 + i * 2, 4 + i, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  ctx.globalAlpha = 1;
+  drawHenryFigure({
+    pose: altPose ? "upright" : "stand",
+    runPhase: now * 0.02,
+    moving: Math.abs(dog.vx) > 0.05 || dancing,
+    airborne: !dog.onGround && !altPose,
+    vy: dog.vy || 0,
+    wag,
+    pajamas: levelRuntime.id === 11,
+    cape: now < state.capeUntil,
+    barkFlash: now < state.combat.barkFlashUntil,
+    sneezing,
+    now,
+  });
   ctx.restore();
 }
 
@@ -6304,22 +6518,8 @@ function drawDeadDog(x, y) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.PI);
-  ctx.fillStyle = "#1f1b19";
-  ctx.fillRect(-26, -10, 52, 18);
-  ctx.fillStyle = "#8f5f2a";
-  ctx.fillRect(-10, -6, 20, 10);
-  ctx.fillStyle = "#1f1b19";
-  ctx.fillRect(18, -4, 18, 16);
-  ctx.fillStyle = "#9a6a34";
-  ctx.fillRect(18, -1, 10, 6);
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(24, 2);
-  ctx.lineTo(30, 8);
-  ctx.moveTo(30, 2);
-  ctx.lineTo(24, 8);
-  ctx.stroke();
+  ctx.translate(-37, -14);
+  drawHenryFigure({ pose: "dead" });
   ctx.restore();
 }
 
