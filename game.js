@@ -6648,11 +6648,12 @@ function drawDachshund(dog) {
   if (backflipping) {
     const duration = 900;
     const progress = 1 - Math.max(0, state.backflipUntil - now) / duration;
-    renderY -= Math.sin(progress * Math.PI) * 8;
+    renderY -= Math.sin(progress * Math.PI) * 50;
     const cx = x + dog.w / 2;
-    ctx.translate(cx, footY);
-    ctx.rotate(progress * Math.PI * 2);
-    ctx.translate(-cx, -footY);
+    const cy = renderY + dog.h / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate(-progress * Math.PI * 2);
+    ctx.translate(-cx, -cy);
   } else if (dancing) {
     renderY -= Math.sin(now * 0.012) * 4;
   } else if (digging) {
@@ -7842,22 +7843,7 @@ function render() {
   const cooldownLeft = Math.max(0, state.combat.barkCooldownUntil - Date.now());
   const capeLeft = Math.max(0, state.capeUntil - Date.now());
 
-  drawBarkIcon(18, 22, cooldownLeft <= 0, cooldownLeft);
-  drawCapeIcon(70, 22, capeLeft > 0, Math.max(0, Math.ceil(capeLeft / 1000)));
   drawBonesHUD(state.totalBones, state.bonesCollected);
-
-  if (state.mode === "playing") {
-    ctx.save();
-    ctx.font = "16px 'Roboto', system-ui";
-    const chipText = `${level.name}`;
-    const chipWidth = ctx.measureText(chipText).width + 24;
-    drawInfoChip(canvas.width / 2 - chipWidth / 2, 10, chipText, {
-      bg: "rgba(7, 18, 36, 0.78)",
-      border: "rgba(255, 255, 255, 0.26)",
-      color: "#f8fdff",
-    });
-    ctx.restore();
-  }
 
   drawMobilePortalChip();
   drawMobileTouchGuide();
