@@ -71,7 +71,6 @@ const TUNNEL_ENEMY_BLUEPRINTS = [
   { kind: "mole", w: 42, h: 28 },
   { kind: "mouse", w: 34, h: 24 },
 ];
-const LOGO_IMG = "assets/henry/middle.jpg";
 
 function levelMusicProfile(level) {
   if (level?.boss) {
@@ -2226,7 +2225,7 @@ function openLevelSelect() {
   playUnlockSound();
   playSecretSound();
   setBgVolume(0.04);
-  levelSelectEl.style.backgroundImage = `url('${LOGO_IMG}')`;
+  levelSelectEl.style.backgroundImage = `url('${henryLogoUrl()}')`;
   levelSelectEl.style.backgroundRepeat = "no-repeat";
   levelSelectEl.style.backgroundPosition = "center";
   levelSelectEl.style.backgroundSize = "50% auto";
@@ -5293,29 +5292,121 @@ function drawLavaPool(pool) {
   }
 }
 
+// Smooth cartoon bone centered at (0, 0), about 30 x 16.
+function traceBonePath() {
+  const kx = 11;
+  const ky = 3.8;
+  const r = 4.6;
+  ctx.arc(kx, -ky, r, Math.PI - 0.2, Math.PI * 2 + 0.5);
+  ctx.arc(kx, ky, r, -0.5, Math.PI + 0.2);
+  ctx.arc(-kx, ky, r, -0.2, Math.PI + 0.5);
+  ctx.arc(-kx, -ky, r, Math.PI - 0.5, Math.PI * 2 + 0.2);
+  ctx.closePath();
+}
+
+function drawBoneShape(fill = "#fbf0d9", outline = "#3a2a1c", shade = true) {
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  traceBonePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (shade) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "rgba(196, 160, 112, 0.45)";
+    ctx.fillRect(-20, 2.5, 40, 10);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.beginPath();
+    ctx.ellipse(-2, -1.6, 7, 1.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  traceBonePath();
+  ctx.stroke();
+}
+
+// Smooth cartoon heart centered at (0, 0), about 24 x 22.
+function traceHeartPath() {
+  ctx.moveTo(0, 9.5);
+  ctx.bezierCurveTo(-4, 6, -12, 1, -12, -4.5);
+  ctx.bezierCurveTo(-12, -9.5, -8, -11.5, -5.5, -11.5);
+  ctx.bezierCurveTo(-2.5, -11.5, -0.6, -9.5, 0, -7);
+  ctx.bezierCurveTo(0.6, -9.5, 2.5, -11.5, 5.5, -11.5);
+  ctx.bezierCurveTo(8, -11.5, 12, -9.5, 12, -4.5);
+  ctx.bezierCurveTo(12, 1, 4, 6, 0, 9.5);
+  ctx.closePath();
+}
+
+function drawHeartShape(fill = "#ff4f74", outline = "#4a0f1c", shade = true) {
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  traceHeartPath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (shade) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "rgba(160, 20, 55, 0.4)";
+    ctx.beginPath();
+    ctx.ellipse(4, 8, 14, 7, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.beginPath();
+    ctx.ellipse(-6, -6.5, 3, 1.8, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  traceHeartPath();
+  ctx.stroke();
+}
+
 function drawBone(b) {
   if (b.taken) return;
-  ctx.fillStyle = "#f9edd6";
-  ctx.beginPath();
-  ctx.arc(b.x - 7, b.y - 3, 5, 0, Math.PI * 2);
-  ctx.arc(b.x - 7, b.y + 3, 5, 0, Math.PI * 2);
-  ctx.arc(b.x + 7, b.y - 3, 5, 0, Math.PI * 2);
-  ctx.arc(b.x + 7, b.y + 3, 5, 0, Math.PI * 2);
-  ctx.fillRect(b.x - 7, b.y - 6, 14, 12);
-  ctx.fill();
+  const now = Date.now();
+  const bob = Math.sin(now * 0.004 + b.x * 0.03) * 2;
+  ctx.save();
+  ctx.translate(b.x, b.y + bob);
+  ctx.rotate(-0.18);
+  ctx.shadowColor = "rgba(255, 240, 200, 0.55)";
+  ctx.shadowBlur = 8;
+  drawBoneShape();
+  ctx.shadowBlur = 0;
+  const tw = (Math.sin(now * 0.006 + b.x) + 1) / 2;
+  if (tw > 0.75) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${(tw - 0.75) * 4})`;
+    ctx.beginPath();
+    ctx.moveTo(10, -9);
+    ctx.lineTo(11, -6.5);
+    ctx.lineTo(13.5, -5.5);
+    ctx.lineTo(11, -4.5);
+    ctx.lineTo(10, -2);
+    ctx.lineTo(9, -4.5);
+    ctx.lineTo(6.5, -5.5);
+    ctx.lineTo(9, -6.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawHeartPickup(h) {
   if (h.taken) return;
-  const x = h.x;
-  const y = h.y;
-  ctx.fillStyle = "#ff6b8a";
-  ctx.beginPath();
-  ctx.arc(x + 7, y + 9, 6, 0, Math.PI * 2);
-  ctx.arc(x + 17, y + 9, 6, 0, Math.PI * 2);
-  ctx.lineTo(x + 12, y + 24);
-  ctx.closePath();
-  ctx.fill();
+  const now = Date.now();
+  const beat = 1 + Math.max(0, Math.sin(now * 0.008)) * 0.08;
+  const bob = Math.sin(now * 0.004 + h.x * 0.03) * 2;
+  ctx.save();
+  ctx.translate(h.x + 12, h.y + 13 + bob);
+  ctx.scale(beat, beat);
+  ctx.shadowColor = "rgba(255, 90, 130, 0.6)";
+  ctx.shadowBlur = 10;
+  drawHeartShape();
+  ctx.restore();
 }
 
 function drawCapePickup(c) {
@@ -6662,16 +6753,18 @@ function drawCapeIcon(x, y, active, secondsLeft) {
 }
 
 function drawLivesHUD() {
-  const head = "🐶";
-  const txt = head.repeat(Math.max(0, state.levelRespawnsLeft));
+  // Remaining continues shown as hearts, placed to the right of the bark/cape icons.
+  const total = LEVEL_RESPAWNS;
+  const left = Math.max(0, state.levelRespawnsLeft);
   ctx.save();
-  ctx.textAlign = "left";
-  ctx.font = "18px 'Roboto', system-ui";
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "rgba(0,0,0,0.35)";
-  ctx.lineWidth = 3;
-  ctx.strokeText(txt, 12, 22);
-  ctx.fillText(txt, 12, 22);
+  for (let i = 0; i < total; i++) {
+    ctx.save();
+    ctx.translate(136 + i * 28, 37);
+    ctx.scale(0.95, 0.95);
+    if (i < left) drawHeartShape();
+    else drawHeartShape("rgba(0, 0, 0, 0.35)", "rgba(255, 255, 255, 0.55)", false);
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -6718,42 +6811,18 @@ function drawAbilityStatusHUD(cooldownLeft, capeLeft) {
 }
 
 function drawBonesHUD(total, collected) {
-  const gap = 6;
-  const w = 26;
-  const h = 14;
+  const gap = 4;
+  const w = 32;
   const margin = 12;
   const startX = canvas.width - margin - total * (w + gap) + gap;
-  const y = 14;
+  const y = 22;
   for (let i = 0; i < total; i++) {
-    const x = startX + i * (w + gap);
     ctx.save();
-    ctx.translate(x, y);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#fff";
-    ctx.fillStyle = i < collected ? "#fff" : "#000";
-    ctx.beginPath();
-    ctx.arc(5, h / 2 - 2, 4, 0, Math.PI * 2);
-    ctx.arc(w - 5, h / 2 - 2, 4, 0, Math.PI * 2);
-    ctx.rect(5, 2, w - 10, h - 4);
-    ctx.arc(5, h / 2 + 2, 4, 0, Math.PI * 2);
-    ctx.arc(w - 5, h / 2 + 2, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.translate(startX + i * (w + gap) + w / 2, y);
+    if (i < collected) drawBoneShape();
+    else drawBoneShape("rgba(0, 0, 0, 0.35)", "rgba(255, 255, 255, 0.6)", false);
     ctx.restore();
   }
-
-  ctx.save();
-  ctx.textAlign = "right";
-  ctx.font = "bold 14px 'Roboto', system-ui";
-  ctx.fillStyle = "#f5fbff";
-  ctx.strokeStyle = "rgba(0,0,0,0.45)";
-  ctx.lineWidth = 3;
-  const label = `Bones ${collected}/${total}`;
-  const textX = canvas.width - margin;
-  const textY = y + h + 16;
-  ctx.strokeText(label, textX, textY);
-  ctx.fillText(label, textX, textY);
-  ctx.restore();
 }
 
 function getActiveMobileZones() {
@@ -7108,46 +7177,208 @@ function drawRunSnapshotCard(level, options = {}) {
   ctx.restore();
 }
 
-function drawLogo(x, y, scale = 0.5) {
-  const img = getImage(LOGO_IMG);
-  if (!img || !img.complete || !img.naturalWidth) return;
-  const w = img.naturalWidth * scale;
-  const h = img.naturalHeight * scale;
-  const padX = 18;
-  const padY = 18;
-  const cardX = x - w / 2 - padX;
-  const cardY = y - h / 2 - padY;
-  const cardW = w + padX * 2;
-  const cardH = h + padY * 2;
+// Cartoon portrait of Henry (front view) matching the in-game character, centered at (0, 0), ~200px tall.
+function drawHenryPortrait(c = ctx) {
+  const fur = "#211a17";
+  const earFur = "#17110f";
+  const tan = "#b8763a";
+  const tanHi = "#d89a55";
+  const outline = "#0c0908";
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  c.strokeStyle = outline;
+  c.lineWidth = 3.5;
 
-  ctx.save();
-  const glow = ctx.createRadialGradient(x, y, Math.min(w, h) * 0.2, x, y, Math.max(cardW, cardH) * 0.8);
-  glow.addColorStop(0, "rgba(121, 225, 255, 0.24)");
+  const ear = (side) => {
+    c.save();
+    c.scale(side, 1);
+    c.beginPath();
+    c.moveTo(-30, -44);
+    c.bezierCurveTo(-62, -46, -78, -10, -76, 30);
+    c.bezierCurveTo(-75, 52, -70, 66, -64, 74);
+    c.quadraticCurveTo(-58, 84, -52, 74);
+    c.quadraticCurveTo(-46, 86, -40, 72);
+    c.quadraticCurveTo(-32, 80, -30, 64);
+    c.bezierCurveTo(-36, 40, -40, 10, -34, -10);
+    c.closePath();
+    c.fillStyle = earFur;
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "#3b2f2a";
+    c.lineWidth = 2.4;
+    for (const [x0, x1] of [[-62, -64], [-52, -54], [-43, -44]]) {
+      c.beginPath();
+      c.moveTo(x0 + 4, -14);
+      c.quadraticCurveTo(x0 - 4, 20, x1, 60);
+      c.stroke();
+    }
+    c.strokeStyle = outline;
+    c.lineWidth = 3.5;
+    c.restore();
+  };
+  ear(-1);
+  ear(1);
+
+  // Head
+  c.beginPath();
+  c.moveTo(0, -66);
+  c.bezierCurveTo(30, -66, 46, -42, 44, -14);
+  c.bezierCurveTo(42, 14, 34, 40, 0, 52);
+  c.bezierCurveTo(-34, 40, -42, 14, -44, -14);
+  c.bezierCurveTo(-46, -42, -30, -66, 0, -66);
+  c.closePath();
+  c.fillStyle = fur;
+  c.fill();
+  c.stroke();
+  c.strokeStyle = "#3b2f2a";
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(-16, -56);
+  c.quadraticCurveTo(0, -62, 16, -56);
+  c.stroke();
+  c.strokeStyle = outline;
+  c.lineWidth = 3.5;
+
+  // Tan muzzle
+  c.fillStyle = tan;
+  c.beginPath();
+  c.moveTo(-24, 14);
+  c.bezierCurveTo(-26, 0, -12, -6, 0, -6);
+  c.bezierCurveTo(12, -6, 26, 0, 24, 14);
+  c.bezierCurveTo(22, 34, 12, 46, 0, 48);
+  c.bezierCurveTo(-12, 46, -22, 34, -24, 14);
+  c.closePath();
+  c.fill();
+  c.fillStyle = tanHi;
+  c.beginPath();
+  c.ellipse(0, 6, 12, 6, 0, 0, Math.PI * 2);
+  c.fill();
+  // Dark stripe down the bridge of the nose
+  c.fillStyle = fur;
+  c.beginPath();
+  c.moveTo(-6, -8);
+  c.quadraticCurveTo(0, 2, 6, -8);
+  c.lineTo(4, -30);
+  c.lineTo(-4, -30);
+  c.closePath();
+  c.fill();
+
+  // Tan eyebrows
+  c.fillStyle = tanHi;
+  for (const side of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(side * 19, -38, 7, 4.5, side * 0.25, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // Eyes
+  for (const side of [-1, 1]) {
+    const ex = side * 19;
+    const ey = -20;
+    c.fillStyle = "#fdf6e8";
+    c.beginPath();
+    c.ellipse(ex, ey, 10, 11.5, 0, 0, Math.PI * 2);
+    c.fill();
+    c.lineWidth = 2.5;
+    c.stroke();
+    c.fillStyle = "#120c09";
+    c.beginPath();
+    c.ellipse(ex + side * 1.5, ey + 1.5, 7, 8, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#fff";
+    c.beginPath();
+    c.arc(ex + side * 1.5 + 2.5, ey - 2.5, 2.8, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.arc(ex + side * 1.5 - 2.5, ey + 4, 1.2, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.lineWidth = 3.5;
+
+  // Open smiling mouth with tongue
+  c.fillStyle = "#4a1414";
+  c.beginPath();
+  c.moveTo(-15, 22);
+  c.quadraticCurveTo(0, 30, 15, 22);
+  c.quadraticCurveTo(12, 40, 0, 41);
+  c.quadraticCurveTo(-12, 40, -15, 22);
+  c.closePath();
+  c.fill();
+  c.lineWidth = 2.5;
+  c.stroke();
+  c.fillStyle = "#ef6f86";
+  c.beginPath();
+  c.moveTo(-9, 30);
+  c.quadraticCurveTo(0, 26, 9, 30);
+  c.bezierCurveTo(10, 44, 6, 52, 0, 52);
+  c.bezierCurveTo(-6, 52, -10, 44, -9, 30);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.strokeStyle = "#c24a62";
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.moveTo(0, 33);
+  c.lineTo(0, 45);
+  c.stroke();
+  c.strokeStyle = outline;
+
+  // Nose
+  c.fillStyle = "#070505";
+  c.beginPath();
+  c.moveTo(0, 18);
+  c.bezierCurveTo(-12, 16, -14, 4, -8, 2);
+  c.quadraticCurveTo(0, 0, 8, 2);
+  c.bezierCurveTo(14, 4, 12, 16, 0, 18);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "rgba(255,255,255,0.55)";
+  c.beginPath();
+  c.ellipse(-3, 5.5, 4, 2, -0.2, 0, Math.PI * 2);
+  c.fill();
+}
+
+function drawLogo(x, y, scale = 0.5, c = ctx) {
+  // scale kept for compatibility: 0.35 gives the default ~150px badge.
+  const r = 210 * scale;
+  c.save();
+  const glow = c.createRadialGradient(x, y, r * 0.6, x, y, r * 1.6);
+  glow.addColorStop(0, "rgba(121, 225, 255, 0.22)");
   glow.addColorStop(1, "rgba(121, 225, 255, 0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(x, y, Math.max(cardW, cardH) * 0.72, 0, Math.PI * 2);
-  ctx.fill();
+  c.fillStyle = glow;
+  c.beginPath();
+  c.arc(x, y, r * 1.6, 0, Math.PI * 2);
+  c.fill();
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 10;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-  ctx.strokeStyle = "rgba(121, 225, 255, 0.52)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, 24);
-  ctx.fill();
-  ctx.stroke();
+  const bg = c.createLinearGradient(x, y - r, x, y + r);
+  bg.addColorStop(0, "#9fe2ff");
+  bg.addColorStop(1, "#4fa6e0");
+  c.fillStyle = bg;
+  c.strokeStyle = "#e9f8ff";
+  c.lineWidth = 5;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
 
-  ctx.shadowColor = "transparent";
-  ctx.fillStyle = "rgba(16, 28, 52, 0.08)";
-  ctx.beginPath();
-  ctx.roundRect(cardX + 10, cardY + 10, cardW - 20, cardH - 20, 18);
-  ctx.fill();
+  c.beginPath();
+  c.arc(x, y, r - 2.5, 0, Math.PI * 2);
+  c.clip();
+  c.translate(x, y + r * 0.08);
+  c.scale(r / 95, r / 95);
+  drawHenryPortrait(c);
+  c.restore();
+}
 
-  ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
-  ctx.restore();
+let henryLogoDataUrl = null;
+function henryLogoUrl() {
+  if (henryLogoDataUrl) return henryLogoDataUrl;
+  const off = document.createElement("canvas");
+  off.width = 400;
+  off.height = 400;
+  drawLogo(200, 200, 0.75, off.getContext("2d"));
+  henryLogoDataUrl = off.toDataURL("image/png");
+  return henryLogoDataUrl;
 }
 
 function drawOverlay() {
@@ -7159,21 +7390,13 @@ function drawOverlay() {
     grad.addColorStop(1, "#0f1c35");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    drawLogo(canvas.width / 2, canvas.height / 2 - 22, 0.35);
+    const bob = Math.sin(Date.now() * 0.003) * 4;
+    drawLogo(canvas.width / 2, canvas.height / 2 - 60 + bob, 0.52);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 48px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "bold 56px 'Flubby', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("Dachshund Dash", canvas.width / 2, canvas.height / 2 + 68);
-    drawCenteredChipRow(canvas.height / 2 + 112, ["Swim", "Moon", "Volcano", "Lights", "Big Corgis"], {
-      font: "bold 15px 'Roboto', system-ui",
-      paddingX: 14,
-      height: 30,
-      gap: 10,
-      bg: "rgba(19, 33, 64, 0.84)",
-      border: "rgba(159, 229, 255, 0.34)",
-      color: "#effaff",
-    });
-    drawStartPromptCard(canvas.height / 2 + 166, "▶ Press Start", "Enter / Space / W / ↑ or tap ▲");
+    ctx.fillText("Dachshund Dash", canvas.width / 2, canvas.height / 2 + 104);
+    drawStartPromptCard(canvas.height / 2 + 160, "▶ Start");
     ctx.textAlign = "start";
     return;
   }
@@ -7817,6 +8040,7 @@ function render() {
 function loop() {
   update();
   render();
+  document.body.classList.toggle("start-screen", state.mode === "start");
   requestAnimationFrame(loop);
 }
 

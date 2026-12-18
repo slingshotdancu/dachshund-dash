@@ -3527,3 +3527,13 @@ body.mobile-device.mobile-motion-prompt .mobile-immersive-overlay {
     display: flex;
   }
 }
+
+/* Minimal title screen: only the canvas (logo, title, start) is shown. */
+body.start-screen h1,
+body.start-screen .hud,
+body.start-screen .run-summary,
+body.start-screen .stage-tip-callout,
+body.start-screen .controls-help,
+body.start-screen .mobile-controls-panel {
+  display: none !important;
+}
