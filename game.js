@@ -176,8 +176,8 @@ const TUNNEL_DIG_PARTICLE_MS = 90;
 const TUNNEL_DIG_BOOST_MS = 260;
 
 const AUDIO = {
-  musicVol: 60, // 0-100
-  sfxVol: 70, // 0-100
+  musicVol: 80, // 0-100
+  sfxVol: 45, // 0-100
   musicPausedFactor: 0.25,
   muted: false,
 };
@@ -2230,6 +2230,12 @@ function openLevelSelect() {
   levelSelectEl.style.backgroundPosition = "center";
   levelSelectEl.style.backgroundSize = "50% auto";
   levelSelectEl.classList.remove("hidden");
+  const portalCanvas = document.getElementById("henry-portal-canvas");
+  if (portalCanvas) {
+    const pc = portalCanvas.getContext("2d");
+    pc.clearRect(0, 0, 160, 160);
+    drawLogo(80, 80, 0.3, pc);
+  }
   renderHenryProgress();
   levelListEl.innerHTML = "";
   let currentLevelBtn = null;
@@ -5411,18 +5417,62 @@ function drawHeartPickup(h) {
 
 function drawCapePickup(c) {
   if (c.taken) return;
-  const x = c.x;
-  const y = c.y;
-  ctx.fillStyle = "#7a4cff";
-  ctx.fillRect(x + 9, y + 3, 8, 5);
-  ctx.fillStyle = "#9f7dff";
+  const now = Date.now();
+  const bob = Math.sin(now * 0.004 + c.x * 0.03) * 2;
+  const sway = Math.sin(now * 0.003) * 0.08;
+  ctx.save();
+  ctx.translate(c.x + 13, c.y + 4 + bob);
+  ctx.rotate(sway);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.shadowColor = "rgba(140, 90, 255, 0.5)";
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = "#3a1a80";
+  ctx.lineWidth = 2.2;
+  ctx.fillStyle = "#6038b0";
   ctx.beginPath();
-  ctx.moveTo(x + 3, y + 6);
-  ctx.lineTo(x + 23, y + 6);
-  ctx.lineTo(x + 18, y + 28);
-  ctx.lineTo(x + 8, y + 28);
+  ctx.moveTo(-4, -2);
+  ctx.lineTo(4, -2);
+  ctx.lineTo(4, 2);
+  ctx.lineTo(-4, 2);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
+  const cape = ctx.createLinearGradient(0, 2, 0, 24);
+  cape.addColorStop(0, "#9f7dff");
+  cape.addColorStop(0.5, "#7a4cff");
+  cape.addColorStop(1, "#5530cc");
+  ctx.fillStyle = cape;
+  ctx.beginPath();
+  ctx.moveTo(-7, 2);
+  ctx.lineTo(7, 2);
+  ctx.bezierCurveTo(9, 12, 7, 18, 5, 24);
+  ctx.quadraticCurveTo(2, 27, 0, 24);
+  ctx.quadraticCurveTo(-2, 27, -5, 24);
+  ctx.bezierCurveTo(-7, 18, -9, 12, -7, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(200, 180, 255, 0.4)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-3, 6);
+  ctx.quadraticCurveTo(0, 10, 3, 6);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  const twinkle = 0.4 + Math.sin(now * 0.006 + c.x) * 0.4;
+  ctx.globalAlpha = twinkle;
+  ctx.fillStyle = "#e0d0ff";
+  for (const [sx, sy] of [[-8, -4], [9, 8], [-6, 20]]) {
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 2.5);
+    ctx.lineTo(sx + 1, sy);
+    ctx.lineTo(sx, sy + 2.5);
+    ctx.lineTo(sx - 1, sy);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawToy(t) {
@@ -8782,16 +8832,11 @@ function setTouchControlsVisible(visible, persist = true) {
 }
 
 function initTouchControlsVisibility() {
-  if (!mobileControlsPanelEl || !touchControlsBtn) return;
-
-  let visible = prefersTouchControlsOpenByDefault();
-  try {
-    const saved = window.localStorage.getItem(TOUCH_CONTROLS_STORAGE_KEY);
-    if (saved === "shown") visible = true;
-    if (saved === "hidden") visible = false;
-  } catch (_) {}
-
-  setTouchControlsVisible(visible, false);
+  if (!mobileControlsPanelEl) return;
+  if (mobileControlsPanelEl.classList.contains("is-collapsed")) {
+    mobileControlsPanelEl.classList.remove("is-collapsed");
+  }
+  mobileControlsPanelEl.setAttribute("aria-hidden", "false");
 }
 
 function noteJumpTap() {
@@ -8864,6 +8909,27 @@ if (fullscreenBtn) {
     updateLabel();
   });
   document.addEventListener("fullscreenchange", updateLabel);
+}
+
+const fullscreenMobileBtn = document.getElementById("btn-fullscreen-mobile");
+if (fullscreenMobileBtn) {
+  const targetEl = canvas;
+  const updateMobileLabel = () => {
+    const active = document.fullscreenElement === targetEl;
+    fullscreenMobileBtn.textContent = active ? "Exit Fullscreen" : "Play Fullscreen";
+  };
+  updateMobileLabel();
+  fullscreenMobileBtn.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement !== targetEl) {
+        await targetEl.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (_) {}
+    updateMobileLabel();
+  });
+  document.addEventListener("fullscreenchange", updateMobileLabel);
 }
 
 if (touchControlsBtn) {
