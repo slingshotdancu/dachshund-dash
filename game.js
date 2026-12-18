@@ -5455,77 +5455,493 @@ function drawSirenWave(s) {
   }
 }
 
+// ---- Villains: smooth cartoon style matching Henry ----
+const VILLAIN_OUTLINE = "#140c08";
+
+// Fit a local art box (artW x artH, feet at artH) into an entity's box, facing its direction.
+function villainFrame(ent, artW, artH, dir, fn) {
+  const s = Math.min(ent.w / artW, ent.h / artH);
+  ctx.save();
+  ctx.translate(ent.x + ent.w / 2, ent.y + ent.h);
+  if (ent.dying) {
+    ctx.translate(0, -artH * s * 0.5);
+    ctx.rotate(Math.PI);
+    ctx.translate(0, artH * s * 0.5);
+  }
+  ctx.scale(s * (dir < 0 ? -1 : 1), s);
+  ctx.translate(-artW / 2, -artH);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 1.6;
+  fn();
+  ctx.restore();
+}
+
+function villainShape(pathFn, fill) {
+  ctx.beginPath();
+  pathFn();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.stroke();
+}
+
+function villainEye(x, y, r, dying, browTilt = 0.5) {
+  if (dying) {
+    ctx.save();
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x - r, y - r);
+    ctx.lineTo(x + r, y + r);
+    ctx.moveTo(x + r, y - r);
+    ctx.lineTo(x - r, y + r);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = "#fff8ec";
+  ctx.beginPath();
+  ctx.ellipse(x, y, r, r * 1.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1a0f0a";
+  ctx.beginPath();
+  ctx.ellipse(x + r * 0.3, y + r * 0.15, r * 0.6, r * 0.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(x + r * 0.5, y - r * 0.2, r * 0.25, 0, Math.PI * 2);
+  ctx.fill();
+  if (browTilt) {
+    // Angry brow slanting down toward the snout.
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - r * 1.1, y - r * 1.4 - browTilt * r);
+    ctx.lineTo(x + r * 1.2, y - r * 0.9 + browTilt * r * 0.3);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// Corgi drawn facing right in a 64 x 40 box (feet at y 40).
+function drawCorgiFigure(opts) {
+  const {
+    fur = "#e0863a",
+    furDark = "#b9622a",
+    moving = true,
+    phase = 0,
+    dying = false,
+    giant = false,
+    hat = null, // "captain" | "crown"
+    snarl = false,
+    glow = 0,
+  } = opts;
+  const cream = "#fff3df";
+  const swing = moving && !dying ? Math.sin(phase) * 0.5 : 0;
+
+  const leg = (hx, hy, a, far) => {
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(a);
+    villainShape(() => {
+      ctx.moveTo(-3.6, -3);
+      ctx.lineTo(-3.4, 7);
+      ctx.quadraticCurveTo(-3.4, 10.5, 0, 10.5);
+      ctx.quadraticCurveTo(3.6, 10.5, 3.6, 7);
+      ctx.lineTo(3.8, -3);
+    }, far ? furDark : fur);
+    ctx.fillStyle = far ? "#e8d8c0" : cream;
+    ctx.beginPath();
+    ctx.ellipse(1, 8.8, 4.4, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  if (glow > 0) {
+    const g = ctx.createRadialGradient(32, 22, 4, 32, 22, 40);
+    g.addColorStop(0, `rgba(255, 80, 40, ${0.45 * glow})`);
+    g.addColorStop(1, "rgba(255, 80, 40, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(32, 22, 40, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Far legs
+  leg(14, 28, -swing * 0.8, true);
+  leg(44, 28, swing * 0.8, true);
+
+  // Fluffy rump puff (corgi "tail")
+  villainShape(() => {
+    ctx.arc(7, 17, 6, 0, Math.PI * 2);
+  }, fur);
+  ctx.fillStyle = cream;
+  ctx.beginPath();
+  ctx.arc(5.5, 19, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body: chunky loaf
+  villainShape(() => {
+    ctx.moveTo(12, 13);
+    ctx.bezierCurveTo(24, 10, 38, 10, 48, 12);
+    ctx.bezierCurveTo(57, 14, 57, 29, 49, 31);
+    ctx.bezierCurveTo(36, 33.5, 22, 33.5, 12, 31);
+    ctx.bezierCurveTo(4, 29, 4, 15, 12, 13);
+    ctx.closePath();
+  }, fur);
+  // Cream belly & chest
+  ctx.fillStyle = cream;
+  ctx.beginPath();
+  ctx.moveTo(48, 15);
+  ctx.bezierCurveTo(56, 17, 55, 29, 48, 31);
+  ctx.bezierCurveTo(36, 33, 24, 33, 16, 31);
+  ctx.quadraticCurveTo(30, 27, 42, 26);
+  ctx.quadraticCurveTo(46, 22, 48, 15);
+  ctx.fill();
+  // Back sheen
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 210, 150, 0.6)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 14.5);
+  ctx.quadraticCurveTo(30, 12, 44, 14);
+  ctx.stroke();
+  ctx.restore();
+
+  if (giant) {
+    // Spiked collar for the big bruisers.
+    ctx.fillStyle = "#2a2a35";
+    ctx.beginPath();
+    ctx.ellipse(48, 17, 3, 7.5, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#d9dde6";
+    for (const sy of [11.5, 16.5, 21.5]) {
+      ctx.beginPath();
+      ctx.moveTo(48.5, sy);
+      ctx.lineTo(45, sy + 1.5);
+      ctx.lineTo(48.5, sy + 3);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Near legs
+  leg(18, 29, swing, false);
+  leg(47, 29, -swing, false);
+
+  // Head
+  const hx = 52;
+  const hy = 11;
+  // Big pointy ears
+  const ear = (ex, tilt, far) => {
+    ctx.save();
+    ctx.translate(ex, hy - 4);
+    ctx.rotate(tilt);
+    villainShape(() => {
+      ctx.moveTo(-4.5, 2);
+      ctx.quadraticCurveTo(-4, -9, 0, -13);
+      ctx.quadraticCurveTo(4, -9, 4.5, 2);
+      ctx.closePath();
+    }, far ? furDark : fur);
+    ctx.fillStyle = "#f3a7a0";
+    ctx.beginPath();
+    ctx.moveTo(-2, 0);
+    ctx.quadraticCurveTo(-1.8, -6, 0, -9);
+    ctx.quadraticCurveTo(1.8, -6, 2, 0);
+    ctx.fill();
+    ctx.restore();
+  };
+  ear(hx - 5, -0.35, true);
+  villainShape(() => {
+    ctx.ellipse(hx, hy, 10, 9, 0, 0, Math.PI * 2);
+  }, fur);
+  ear(hx + 2, 0.15, false);
+  // Snout
+  villainShape(() => {
+    ctx.moveTo(hx + 3, hy - 1);
+    ctx.bezierCurveTo(hx + 10, hy - 1, hx + 15, hy + 1, hx + 15.5, hy + 4);
+    ctx.bezierCurveTo(hx + 15.5, hy + 7.5, hx + 10, hy + 9, hx + 3, hy + 8);
+  }, cream);
+  // White blaze up the face
+  ctx.fillStyle = cream;
+  ctx.beginPath();
+  ctx.moveTo(hx + 1, hy + 8);
+  ctx.quadraticCurveTo(hx - 1, hy, hx + 2, hy - 8);
+  ctx.quadraticCurveTo(hx + 5, hy - 1, hx + 6, hy + 2);
+  ctx.fill();
+  // Nose
+  ctx.fillStyle = "#120a07";
+  ctx.beginPath();
+  ctx.ellipse(hx + 15.2, hy + 2.6, 2.2, 1.8, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // Mouth
+  ctx.lineWidth = 1.2;
+  if (snarl && !dying) {
+    ctx.fillStyle = "#5b1414";
+    ctx.beginPath();
+    ctx.moveTo(hx + 14, hy + 6.5);
+    ctx.quadraticCurveTo(hx + 9, hy + 11, hx + 5, hy + 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(hx + 12.5, hy + 6.8);
+    ctx.lineTo(hx + 11.8, hy + 9);
+    ctx.lineTo(hx + 11, hy + 7);
+    ctx.moveTo(hx + 8, hy + 7);
+    ctx.lineTo(hx + 7.4, hy + 9);
+    ctx.lineTo(hx + 6.6, hy + 7);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(hx + 14, hy + 6.4);
+    ctx.quadraticCurveTo(hx + 10, hy + 5.4, hx + 7, hy + 7.5);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.6;
+  villainEye(hx + 4, hy - 1.5, 2.4, dying, 0.6);
+
+  if (hat === "captain") {
+    ctx.save();
+    ctx.translate(hx - 1, hy - 8);
+    ctx.rotate(-0.12);
+    villainShape(() => {
+      ctx.moveTo(-9, 0);
+      ctx.quadraticCurveTo(-8, -8, 0, -9);
+      ctx.quadraticCurveTo(8, -8, 9, 0);
+      ctx.closePath();
+    }, "#f4f4f0");
+    villainShape(() => {
+      ctx.rect(-9, -2.5, 18, 3.5);
+    }, "#1d2b55");
+    villainShape(() => {
+      ctx.moveTo(4, 1);
+      ctx.quadraticCurveTo(12, 1, 14, 3);
+      ctx.quadraticCurveTo(8, 3.5, 4, 2.5);
+    }, "#111");
+    ctx.fillStyle = "#ffd34d";
+    ctx.beginPath();
+    ctx.arc(0, -5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (hat === "crown") {
+    ctx.save();
+    ctx.translate(hx - 1, hy - 9);
+    ctx.rotate(-0.12);
+    villainShape(() => {
+      ctx.moveTo(-8, 1);
+      ctx.lineTo(-9, -8);
+      ctx.lineTo(-4.5, -3.5);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(4.5, -3.5);
+      ctx.lineTo(9, -8);
+      ctx.lineTo(8, 1);
+      ctx.closePath();
+    }, "#ffcf3f");
+    ctx.fillStyle = "#e0365a";
+    ctx.beginPath();
+    ctx.arc(0, -2, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#4ec3ff";
+    ctx.beginPath();
+    ctx.arc(-5, -1.5, 1.3, 0, Math.PI * 2);
+    ctx.arc(5, -1.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Mole drawn facing right in a 44 x 30 box.
+function drawMoleFigure(phase, dying) {
+  const velvet = dying ? "#3d2e28" : "#4a3830";
+  const pink = "#f2a0a6";
+  const scurry = dying ? 0 : Math.sin(phase) * 1.5;
+  // Claws
+  const claw = (cx, cy, far) => {
+    villainShape(() => {
+      ctx.ellipse(cx, cy, 5, 3.4, 0.2, 0, Math.PI * 2);
+    }, far ? "#d88a91" : pink);
+    ctx.save();
+    ctx.strokeStyle = "#fff4f0";
+    ctx.lineWidth = 1.2;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + 3.5, cy + i * 1.6);
+      ctx.lineTo(cx + 6.5, cy + i * 2.1 + 0.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+  claw(30 + scurry, 27, true);
+  claw(12 - scurry, 27, true);
+  // Body
+  villainShape(() => {
+    ctx.moveTo(6, 26);
+    ctx.bezierCurveTo(1, 14, 12, 5, 24, 6);
+    ctx.bezierCurveTo(35, 7, 41, 15, 39, 24);
+    ctx.quadraticCurveTo(38, 29, 30, 29);
+    ctx.lineTo(12, 29);
+    ctx.quadraticCurveTo(7, 29, 6, 26);
+    ctx.closePath();
+  }, velvet);
+  ctx.save();
+  ctx.strokeStyle = "rgba(160, 130, 115, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(10, 14);
+  ctx.quadraticCurveTo(20, 7, 30, 10);
+  ctx.stroke();
+  ctx.restore();
+  // Tan belly
+  ctx.fillStyle = "#7a5c4c";
+  ctx.beginPath();
+  ctx.ellipse(22, 25, 12, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Snout and big pink nose
+  villainShape(() => {
+    ctx.moveTo(34, 12);
+    ctx.quadraticCurveTo(42, 13, 43, 17);
+    ctx.quadraticCurveTo(42, 21, 36, 21);
+  }, velvet);
+  villainShape(() => {
+    ctx.ellipse(43, 16.5, 3, 3.2, 0, 0, Math.PI * 2);
+  }, pink);
+  // Whiskers
+  ctx.save();
+  ctx.strokeStyle = "rgba(240, 225, 215, 0.8)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(39, 18);
+  ctx.lineTo(45, 21);
+  ctx.moveTo(39, 19);
+  ctx.lineTo(44, 23);
+  ctx.moveTo(39, 15);
+  ctx.lineTo(45, 12.5);
+  ctx.stroke();
+  ctx.restore();
+  // Squinty little eye with a grumpy brow
+  if (dying) {
+    villainEye(32, 12, 1.6, true, 0);
+  } else {
+    ctx.fillStyle = "#0e0806";
+    ctx.beginPath();
+    ctx.ellipse(32.5, 12.5, 1.5, 1.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(29.5, 9.5);
+    ctx.lineTo(35, 11);
+    ctx.stroke();
+  }
+  // Front claws (near)
+  claw(34 - scurry, 27.5, false);
+  claw(16 + scurry, 27.5, false);
+}
+
+// Mouse drawn facing right in a 36 x 24 box.
+function drawMouseFigure(phase, dying) {
+  const grey = dying ? "#5a5a5e" : "#8b8c94";
+  const pink = "#f3a6b4";
+  const scurry = dying ? 0 : Math.sin(phase * 1.4) * 1.4;
+  // Curly tail
+  ctx.save();
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(6, 18);
+  ctx.bezierCurveTo(-2, 16, -2, 6, 2, 7 + scurry);
+  ctx.stroke();
+  ctx.strokeStyle = pink;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+  // Feet
+  for (const fx of [10 - scurry, 24 + scurry]) {
+    villainShape(() => ctx.ellipse(fx, 22.5, 3.2, 1.6, 0, 0, Math.PI * 2), pink);
+  }
+  // Body: teardrop
+  villainShape(() => {
+    ctx.moveTo(5, 18);
+    ctx.bezierCurveTo(4, 8, 14, 5, 22, 7);
+    ctx.bezierCurveTo(30, 9, 34, 14, 35, 17);
+    ctx.quadraticCurveTo(33, 22, 24, 22);
+    ctx.lineTo(10, 22);
+    ctx.quadraticCurveTo(5, 22, 5, 18);
+    ctx.closePath();
+  }, grey);
+  ctx.fillStyle = "#d6d2d4";
+  ctx.beginPath();
+  ctx.ellipse(21, 19.5, 9, 2.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Big round ear
+  villainShape(() => ctx.ellipse(22, 5.5, 5.5, 5.8, -0.2, 0, Math.PI * 2), grey);
+  ctx.fillStyle = pink;
+  ctx.beginPath();
+  ctx.ellipse(22.3, 6, 3.4, 3.8, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // Nose
+  villainShape(() => ctx.arc(35, 16, 1.8, 0, Math.PI * 2), pink);
+  // Whiskers
+  ctx.save();
+  ctx.strokeStyle = "rgba(30, 30, 35, 0.7)";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(32, 16);
+  ctx.lineTo(38, 13.5);
+  ctx.moveTo(32, 17);
+  ctx.lineTo(38.5, 17.5);
+  ctx.moveTo(32, 18);
+  ctx.lineTo(37.5, 20.5);
+  ctx.stroke();
+  ctx.restore();
+  villainEye(28, 12, 2, dying, 0.5);
+}
+
 function drawEnemy(e) {
   const isDying = e.dying;
+  const phase = Date.now() * 0.02 + e.x * 0.05;
 
   if (e.kind === "mole") {
-    ctx.fillStyle = isDying ? "#4b3426" : "#62412b";
-    ctx.beginPath();
-    ctx.ellipse(e.x + e.w * 0.5, e.y + e.h * 0.64, e.w * 0.5, e.h * 0.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#8a6646";
-    ctx.beginPath();
-    ctx.ellipse(e.x + e.w * 0.5, e.y + e.h * 0.52, e.w * 0.34, e.h * 0.28, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#d8b498";
-    ctx.beginPath();
-    ctx.ellipse(e.x + e.w * (e.dir > 0 ? 0.72 : 0.28), e.y + e.h * 0.5, e.w * 0.14, e.h * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(e.x + (e.dir > 0 ? e.w * 0.56 : e.w * 0.24), e.y + e.h * 0.3, Math.max(4, e.w * 0.08), Math.max(4, e.h * 0.1));
-    ctx.fillStyle = "#e6c59d";
-    ctx.fillRect(e.x + e.w * 0.18, e.y + e.h * 0.8, e.w * 0.16, e.h * 0.08);
-    ctx.fillRect(e.x + e.w * 0.66, e.y + e.h * 0.8, e.w * 0.16, e.h * 0.08);
+    villainFrame(e, 46, 30, e.dir, () => drawMoleFigure(phase, isDying));
     return;
   }
 
   if (e.kind === "mouse") {
-    ctx.fillStyle = isDying ? "#474746" : "#676766";
-    ctx.beginPath();
-    ctx.ellipse(e.x + e.w * 0.5, e.y + e.h * 0.62, e.w * 0.42, e.h * 0.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(e.x + e.w * 0.3, e.y + e.h * 0.34, e.w * 0.12, 0, Math.PI * 2);
-    ctx.arc(e.x + e.w * 0.48, e.y + e.h * 0.28, e.w * 0.11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#c2b5aa";
-    ctx.beginPath();
-    ctx.ellipse(e.x + e.w * (e.dir > 0 ? 0.76 : 0.24), e.y + e.h * 0.54, e.w * 0.12, e.h * 0.09, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#d3a3b0";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    const tailStartX = e.dir > 0 ? e.x + e.w * 0.14 : e.x + e.w * 0.86;
-    const tailDir = e.dir > 0 ? -1 : 1;
-    ctx.moveTo(tailStartX, e.y + e.h * 0.56);
-    ctx.quadraticCurveTo(tailStartX + tailDir * 10, e.y + e.h * 0.34, tailStartX + tailDir * 18, e.y + e.h * 0.62);
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(e.x + (e.dir > 0 ? e.w * 0.58 : e.w * 0.28), e.y + e.h * 0.42, Math.max(3, e.w * 0.08), Math.max(3, e.h * 0.1));
+    villainFrame(e, 38, 24, e.dir, () => drawMouseFigure(phase, isDying));
     return;
   }
 
-  ctx.fillStyle = isDying ? "#4c2525" : e.giant ? "#824141" : "#6f2f2f";
-  ctx.fillRect(e.x, e.y, e.w, e.h);
-  ctx.fillStyle = e.giant ? "#efc496" : "#d6a574";
-  ctx.fillRect(e.x + e.w * 0.16, e.y + e.h * 0.2, e.w - e.w * 0.32, Math.max(10, e.h * 0.24));
-  if (!isDying) {
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(e.x + (e.dir > 0 ? e.w * 0.56 : e.w * 0.18), e.y + e.h * 0.2, Math.max(5, e.w * 0.12), Math.max(5, e.h * 0.12));
-  }
+  villainFrame(e, 64, 40, e.dir, () =>
+    drawCorgiFigure({
+      fur: isDying ? "#a7683a" : e.giant ? "#cf6b2c" : "#e0863a",
+      furDark: e.giant ? "#9e4c1f" : "#b9622a",
+      phase,
+      dying: isDying,
+      giant: e.giant,
+      snarl: e.giant,
+    })
+  );
 }
 
 function drawBoss(boss) {
   if (!boss || boss.dead) return;
   const isDying = boss.dying;
-  const telegraphing = Date.now() < boss.telegraphUntil;
-  const pulse = 0.5 + Math.sin(Date.now() * 0.03) * 0.5;
+  const now = Date.now();
+  const telegraphing = now < boss.telegraphUntil;
+  const pulse = 0.5 + Math.sin(now * 0.03) * 0.5;
 
   if (telegraphing) {
+    ctx.save();
     if (boss.telegraphType === "dash") {
       ctx.strokeStyle = `rgba(255, 105, 105, ${0.35 + pulse * 0.45})`;
       ctx.lineWidth = 5;
-      ctx.strokeRect(boss.x - 10, boss.y - 8, boss.w + 20, boss.h + 16);
+      ctx.beginPath();
+      ctx.ellipse(boss.x + boss.w / 2, boss.y + boss.h / 2, boss.w / 2 + 14, boss.h / 2 + 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
     } else {
       ctx.strokeStyle = `rgba(120, 255, 255, ${0.4 + pulse * 0.4})`;
       ctx.lineWidth = 4;
@@ -5533,20 +5949,43 @@ function drawBoss(boss) {
       ctx.arc(boss.x + boss.w / 2, boss.y + boss.h / 2, 42 + pulse * 8, 0, Math.PI * 2);
       ctx.stroke();
     }
+    ctx.restore();
   }
 
-  ctx.fillStyle = isDying ? "#5a3b2f" : boss.phase2 ? "#d06c2a" : "#ba7a3b";
-  ctx.fillRect(boss.x, boss.y, boss.w, boss.h);
-  ctx.fillStyle = "#f0cc96";
-  ctx.fillRect(boss.x + 14, boss.y + 12, boss.w - 28, 15);
-  ctx.fillStyle = "#2a1a12";
-  ctx.fillRect(boss.x + 8, boss.y + 30, 10, 16);
-  ctx.fillRect(boss.x + boss.w - 18, boss.y + 30, 10, 16);
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(boss.x + (boss.dir > 0 ? boss.w - 28 : 18), boss.y + 12, 7, 7);
+  const overlord = boss.name === "Corgi Overlord";
+  const dashing = now < (boss.dashUntil || 0);
+  villainFrame(boss, 64, 40, boss.dir, () => {
+    drawCorgiFigure({
+      fur: isDying ? "#8a5a3a" : boss.phase2 ? "#d0602a" : "#dc8a3e",
+      furDark: boss.phase2 ? "#9b4119" : "#b3672d",
+      phase: now * (dashing ? 0.04 : 0.02),
+      dying: isDying,
+      giant: overlord,
+      hat: overlord ? "crown" : "captain",
+      snarl: boss.phase2 || telegraphing || dashing,
+      glow: boss.phase2 && !isDying ? 0.6 + pulse * 0.4 : 0,
+    });
+    if (overlord && !isDying) {
+      // Royal cape flowing behind the Overlord.
+      const flutter = Math.sin(now * 0.015) * 3;
+      villainShape(() => {
+        ctx.moveTo(46, 11);
+        ctx.quadraticCurveTo(30, 4 - flutter, 6 - flutter, 8);
+        ctx.quadraticCurveTo(0 - flutter, 16, 4 - flutter * 0.6, 24);
+        ctx.quadraticCurveTo(14, 18, 24, 21);
+        ctx.quadraticCurveTo(36, 17, 46, 17);
+        ctx.closePath();
+      }, "#7b1f3d");
+      ctx.fillStyle = "#f6f1e8";
+      ctx.beginPath();
+      ctx.ellipse(46, 15.5, 2.6, 3.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
 }
 
 function drawBarkWave(wave) {
+
   const age = Date.now() - wave.bornAt;
   const alpha = 1 - age / BARK_WAVE_LIFETIME_MS;
   ctx.strokeStyle = `rgba(159, 246, 255, ${Math.max(alpha, 0)})`;
@@ -5580,10 +6019,33 @@ function drawBarkWave(wave) {
 }
 
 function drawBossProjectile(p) {
-  ctx.fillStyle = "#ff9a73";
-  ctx.fillRect(p.x, p.y, p.w, p.h);
-  ctx.fillStyle = "#fff4";
-  ctx.fillRect(p.x + 3, p.y + 3, p.w - 6, p.h - 6);
+  // Glowing bark blast with sound rings pointing the way it travels.
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  const ang = Math.atan2(p.vy || 0, p.vx || 1);
+  const t = Date.now() * 0.02;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(ang);
+  const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 12);
+  g.addColorStop(0, "#fff6d8");
+  g.addColorStop(0.5, "#ffb04d");
+  g.addColorStop(1, "rgba(255, 90, 50, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#ff6a3d";
+  ctx.lineCap = "round";
+  for (let i = 0; i < 3; i++) {
+    const r = 6 + i * 4 + (t % 4);
+    ctx.globalAlpha = 0.9 - i * 0.25;
+    ctx.lineWidth = 2.4 - i * 0.5;
+    ctx.beginPath();
+    ctx.arc(-4, 0, r, -0.8, 0.8);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawSleepwearPatch(x, y, w, h, stripeDirection = "vertical") {
