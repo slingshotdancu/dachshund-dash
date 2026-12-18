@@ -108,6 +108,7 @@
         <div class="mobile-controls-heading">
           <strong class="mobile-controls-title">On-screen controls</strong>
           <span id="mobile-controls-subtitle" class="mobile-controls-subtitle">▲ start · BARK attack · HENRY portal</span>
+          <button id="btn-fullscreen-mobile" class="utility-btn" type="button" aria-label="Toggle fullscreen">Play Fullscreen</button>
           <button id="btn-hide-touch-controls" class="utility-btn utility-btn-touch utility-btn-panel-hide" type="button" aria-label="Hide touch controls panel">Hide panel</button>
         </div>
 
@@ -166,17 +167,7 @@
             <button id="henry-progress-jump" class="henry-progress-action" type="button">Jump to default start</button>
           </div>
           <div class="henry-celebration" aria-hidden="true">
-            <div class="henry-dog dax-demo">
-              <span class="dax-body"></span>
-              <span class="dax-head"></span>
-              <span class="dax-ear"></span>
-              <span class="dax-tail"></span>
-              <span class="dax-leg l1"></span>
-              <span class="dax-leg l2"></span>
-            </div>
-            <div class="henry-bark bark-1"></div>
-            <div class="henry-bark bark-2"></div>
-            <div class="henry-bark bark-3"></div>
+            <canvas id="henry-portal-canvas" width="160" height="160"></canvas>
           </div>
           <div id="level-list" class="level-list"></div>
           <button id="close-level-select" class="close-level-select"><span>Close</span><span class="close-level-select-shortcut" aria-hidden="true">Esc</span></button>
