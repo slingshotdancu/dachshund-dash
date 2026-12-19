@@ -6922,48 +6922,62 @@ function drawHenryFigure(opts) {
   if (pajamas) drawNightCap(53, -2, 1);
 
   if (helmet) {
-    const hx = 63, hy = 7;
+    const hx = 63, hy = 5;
     ctx.save();
+    // Glow behind the dome
+    const glow = ctx.createRadialGradient(hx + 2, hy - 2, 8, hx + 2, hy - 2, 32);
+    glow.addColorStop(0, "rgba(140, 200, 255, 0.3)");
+    glow.addColorStop(1, "rgba(140, 200, 255, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(hx + 2, hy - 2, 32, 0, Math.PI * 2);
+    ctx.fill();
     // Outer helmet dome
     ctx.beginPath();
-    ctx.ellipse(hx + 2, hy - 1, 17, 16, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(190, 215, 245, 0.35)";
+    ctx.ellipse(hx + 2, hy - 2, 22, 20, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(190, 220, 250, 0.4)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(160, 200, 240, 0.85)";
-    ctx.lineWidth = 2.4;
+    ctx.shadowColor = "rgba(140, 200, 255, 0.6)";
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = "rgba(180, 220, 255, 0.9)";
+    ctx.lineWidth = 2.8;
     ctx.stroke();
+    ctx.shadowBlur = 0;
     // Glass visor shine
     ctx.beginPath();
-    ctx.ellipse(hx - 3, hy - 6, 8, 5, -0.3, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+    ctx.ellipse(hx - 4, hy - 9, 10, 6, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
     ctx.fill();
     // Secondary shine
     ctx.beginPath();
-    ctx.ellipse(hx + 8, hy - 3, 3, 2, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+    ctx.ellipse(hx + 10, hy - 4, 4, 2.5, 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
     ctx.fill();
     // Helmet collar ring
     ctx.beginPath();
-    ctx.ellipse(hx + 2, hy + 13, 14, 4, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(140, 160, 190, 0.75)";
+    ctx.ellipse(hx + 2, hy + 16, 17, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(140, 160, 195, 0.85)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(100, 130, 170, 0.8)";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(100, 130, 175, 0.9)";
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     // Antenna stalk
     ctx.beginPath();
-    ctx.moveTo(hx + 2, hy - 16);
-    ctx.lineTo(hx + 2, hy - 22);
-    ctx.strokeStyle = "rgba(140, 160, 190, 0.85)";
-    ctx.lineWidth = 1.8;
+    ctx.moveTo(hx + 2, hy - 21);
+    ctx.lineTo(hx + 2, hy - 29);
+    ctx.strokeStyle = "rgba(160, 180, 210, 0.9)";
+    ctx.lineWidth = 2;
     ctx.stroke();
-    // Antenna ball
+    // Antenna ball with glow
+    ctx.shadowColor = "rgba(255, 80, 80, 0.7)";
+    ctx.shadowBlur = 8;
     ctx.beginPath();
-    ctx.arc(hx + 2, hy - 23, 3, 0, Math.PI * 2);
-    ctx.fillStyle = "#ff6b6b";
+    ctx.arc(hx + 2, hy - 30, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#ff5555";
     ctx.fill();
-    ctx.strokeStyle = "#d94848";
-    ctx.lineWidth = 1;
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#cc3333";
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
     ctx.strokeStyle = HENRY_OUTLINE;
