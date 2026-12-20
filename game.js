@@ -2270,20 +2270,6 @@ function openLevelSelect() {
     currentBadge.textContent = state.mode === "start" ? "Default" : "Current";
     currentBadge.hidden = !isCurrentLevel;
 
-    const stage = document.createElement("span");
-    stage.className = "level-btn-stage";
-
-    const stageIcon = document.createElement("span");
-    stageIcon.className = "level-btn-stage-icon";
-    stageIcon.textContent = levelSelectStageIcon(lvl);
-    stageIcon.setAttribute("aria-hidden", "true");
-
-    const stageText = document.createElement("span");
-    stageText.className = "level-btn-stage-text";
-    stageText.textContent = levelSelectStageText(lvl);
-
-    stage.append(stageIcon, stageText);
-
     const pickupBits = [`${lvl.totalBones} bones`];
     if (lvl.hearts?.length) pickupBits.push(`${lvl.hearts.length} heart${lvl.hearts.length === 1 ? "" : "s"}`);
     if (lvl.capes?.length) pickupBits.push(`${lvl.capes.length} cape${lvl.capes.length === 1 ? "" : "s"}`);
@@ -2313,10 +2299,6 @@ function openLevelSelect() {
       stats.appendChild(pill);
     });
 
-    const tip = document.createElement("span");
-    tip.className = "level-btn-tip";
-    tip.textContent = levelSelectTipText(lvl);
-
     const badges = [];
     if (lvl.water) badges.push("Swim");
     if (lvl.moon) badges.push("Moon");
@@ -2329,11 +2311,7 @@ function openLevelSelect() {
     if (lvl.sirens?.length || lvl.toys?.length) badges.push("Toy");
     if (lvl.boss) badges.push("Boss");
 
-    const meta = document.createElement("span");
-    meta.className = "level-btn-meta";
-    meta.textContent = badges.length ? badges.join(" • ") : "Classic run";
-
-    btn.append(levelLabel, currentBadge, stage, tip, stats, meta);
+    btn.append(levelLabel, currentBadge, stats);
     btn.setAttribute(
       "aria-label",
       `${isCurrentLevel ? `${state.mode === "start" ? "Default start, " : "Current level, "}` : ""}${lvl.name}, ${levelSelectStageText(lvl)}, ${pickupBits.join(", ")}${badges.length ? `, ${badges.join(", ")}` : ", classic run"}`
