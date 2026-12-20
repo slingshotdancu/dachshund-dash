@@ -75,6 +75,31 @@ body.mobile-immersive #game {
   object-fit: contain;
 }
 
+main.game-shell:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+main.game-shell:fullscreen #game {
+  width: 100vw !important;
+  height: 100vh !important;
+  border-radius: 0;
+  border: none;
+  display: block;
+  object-fit: contain;
+}
+
+main.game-shell:fullscreen .level-select {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+}
+
 body.mobile-immersive {
   padding: 0;
   overflow: hidden;

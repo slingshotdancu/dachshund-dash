@@ -8826,7 +8826,7 @@ function startMobileCenterHold(tracked) {
 
 async function requestGameFullscreen() {
   if (!mobileControlState.enabled) return false;
-  const targetEl = canvas;
+  const targetEl = document.querySelector("main.game-shell") || canvas;
   try {
     if (document.fullscreenElement !== targetEl && targetEl.requestFullscreen) {
       await targetEl.requestFullscreen();
@@ -9223,7 +9223,7 @@ function startAfterFonts() {
 }
 
 if (fullscreenBtn) {
-  const targetEl = canvas;
+  const targetEl = document.querySelector("main.game-shell") || canvas;
   const updateLabel = () => {
     const active = document.fullscreenElement === targetEl;
     fullscreenBtn.textContent = active ? "⛶ Exit Fullscreen" : "⛶ Play Fullscreen";
@@ -9256,7 +9256,7 @@ if (fullscreenBtn) {
 
 const fullscreenMobileBtn = document.getElementById("btn-fullscreen-mobile");
 if (fullscreenMobileBtn) {
-  const targetEl = canvas;
+  const targetEl = document.querySelector("main.game-shell") || canvas;
   const updateMobileLabel = () => {
     const active = document.fullscreenElement === targetEl;
     fullscreenMobileBtn.textContent = active ? "Exit Fullscreen" : "Play Fullscreen";
