@@ -1,0 +1,38 @@
+# Dachshund Dash - Level Guide
+
+| # | Level Name | Theme | Description | Audio Track |
+|---|-----------|-------|-------------|-------------|
+| 1 | Level 1 | Classic Run | Introductory level. Simple platforms, spikes, and two corgi enemies. 5 bones to collect. Henry's first run! | `assets/levelone.wav` (Intro mix) |
+| 2 | Level 2 | Classic Run (Cape) | Longer classic platformer with tighter jumps, more spikes, and 4 enemies. Includes a cape pickup for temporary flight. 7 bones. | `assets/Henry.wav` (Classic mix) |
+| 3 | Level 3 | Water / Swim | Underwater level with currents. Tap-jump to swim and stay centered. Generated layout with increasing difficulty. | `assets/waterlevel.wav` (Swim mix) |
+| 4 | Level 4 | Moon / Space | Low-gravity moon level. Henry wears an astronaut helmet. Floaty jumps require early timing and soft landings. | `assets/moonlevel.wav` (Moon mix) |
+| 5 | Level 5 | Volcano / Lava | Volcanic terrain with lava pools between platforms. Dodge lava lanes while platforming. | `assets/lavalevel.wav` (Volcano mix) |
+| 6 | Level 6 | Giant Corgis | Oversized corgi enemies chase Henry. Standard platforms but bigger threats. | `assets/giantlevel.wav` (Big Corgi mix) |
+| 7 | Level 7 | Dark / Lights | Darkness level with light switches. Find and activate 3 switches to illuminate the path. Navigate carefully in the dark. | `assets/lightslevel.wav` (Lights mix) |
+| 8 | Level 8 | Cloud / Sky | Cloud platforms high in the sky. Some clouds vanish after being stepped on. 15 platforms total, 4 enemies, 8 bones. | `assets/newlevel.wav` (Cloud mix) |
+| 9 | Level 9 | Tunnel / Underground | Tunnel level with diggable dirt walls. Mole and mouse enemies patrol the corridors. 3 diggable barriers block progress. 8 bones. | `assets/Henry.wav` (Classic mix) |
+| 10 | Level 10 | Boss - Corgi Captain | First boss fight! Battle the Corgi Captain (8 HP, speed 1.7). Siren obstacle at midpoint. Defeat the boss to advance. | `assets/BossLevels.wav` (Boss mix) |
+| 11 | Level 11 | Night | Nighttime run with darker visuals. Standard platforming under the stars. | `assets/Henry.wav` (Classic mix) |
+| 12 | Level 12 | Wind Gusts | Periodic wind gusts push Henry sideways. 16-second wind cycle with 3-second gusts. Fight the wind to stay on platforms. | `assets/Henry.wav` (Classic mix) |
+| 13 | Level 13 | Storm | Storm conditions with escalating intensity over 45 seconds. Combines weather effects with platforming challenges. | `assets/Henry.wav` (Classic mix) |
+| 14 | Level 14 | Casino | Casino-themed level with ashtrays scattered across the ground (6 ashtrays). Neon-lit atmosphere. | `assets/Henry.wav` (Classic mix) |
+| 15 | Level 15 | Circus / Carnival | Triple-length circus level (10,200px wide). 6 flame hoops to jump through. 3 progressive ball-balancing challenges: balance 1 ball for 5s, then 2 balls for 10s, then 3 balls for 15s. Each station has a locked gate. 24 bones. | `assets/Henry.wav` (Classic mix) |
+| 16 | Level 16 | Underground Dig | Grid-based underground level. Dig through dirt blocks, avoid sleeping moles that wake when disturbed. Find the giant paw collectible. RLE-encoded map layout. 7 bones. | `assets/Henry.wav` (Classic mix) |
+| 17 | Level 17 | Classic Run | Generated platformer with increasing difficulty. More enemies, tighter spacing. | `assets/Henry.wav` (Classic mix) |
+| 18 | Level 18 | Classic Run | Generated platformer, harder still. More spikes and faster enemies. | `assets/Henry.wav` (Classic mix) |
+| 19 | Level 19 | Classic Run | Generated platformer, near-peak difficulty. Dense hazards. | `assets/Henry.wav` (Classic mix) |
+| 20 | Level 20 | Boss - Corgi Overlord | Final boss! Battle the Corgi Overlord (12 HP, speed 2.1). The ultimate challenge. Siren obstacle included. Defeat to win the game! | `assets/BossLevels.wav` (Boss mix) |
+
+## Audio Track Summary
+
+| Track File | Label | Used By |
+|-----------|-------|---------|
+| `assets/levelone.wav` | Intro mix | Level 1 only |
+| `assets/Henry.wav` | Classic mix | Levels 2, 11-14, 15-19 (default for non-themed levels) |
+| `assets/waterlevel.wav` | Swim mix | Level 3 (Water) |
+| `assets/moonlevel.wav` | Moon mix | Level 4 (Moon) |
+| `assets/lavalevel.wav` | Volcano mix | Level 5 (Volcano) |
+| `assets/giantlevel.wav` | Big Corgi mix | Level 6 (Giant Corgis) |
+| `assets/lightslevel.wav` | Lights mix | Level 7 (Dark) |
+| `assets/newlevel.wav` | Cloud mix | Level 8 (Cloud) |
+| `assets/BossLevels.wav` | Boss mix | Levels 10, 20 (Boss fights) |
