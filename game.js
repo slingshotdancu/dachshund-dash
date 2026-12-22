@@ -7691,14 +7691,14 @@ function drawHenryPortrait(c = ctx) {
     c.stroke();
     c.fillStyle = "#120c09";
     c.beginPath();
-    c.ellipse(ex + side * 1.5, ey + 1.5, 7, 8, 0, 0, Math.PI * 2);
+    c.ellipse(ex, ey + 1.5, 7, 8, 0, 0, Math.PI * 2);
     c.fill();
     c.fillStyle = "#fff";
     c.beginPath();
-    c.arc(ex + side * 1.5 + 2.5, ey - 2.5, 2.8, 0, Math.PI * 2);
+    c.arc(ex + 2.5, ey - 2.5, 2.8, 0, Math.PI * 2);
     c.fill();
     c.beginPath();
-    c.arc(ex + side * 1.5 - 2.5, ey + 4, 1.2, 0, Math.PI * 2);
+    c.arc(ex - 2.5, ey + 4, 1.2, 0, Math.PI * 2);
     c.fill();
   }
   c.lineWidth = 3.5;
