@@ -60,6 +60,7 @@ const CLOUD_LEVEL_MUSIC = "assets/newlevel.wav";
 const GIANT_LEVEL_MUSIC = "assets/giantlevel.wav";
 const LIGHTS_LEVEL_MUSIC = "assets/lightslevel.wav";
 const CIRCUS_LEVEL_MUSIC = "assets/carnivallevel.wav";
+const TUNNEL_LEVEL_MUSIC = "assets/tunnellevel.wav";
 const TUNNEL_ENEMY_BLUEPRINTS = [
   { kind: "mole", w: 42, h: 28 },
   { kind: "mouse", w: 34, h: 24 },
@@ -127,6 +128,13 @@ function levelMusicProfile(level) {
       src: CIRCUS_LEVEL_MUSIC,
       label: "Circus mix",
       description: "circus stage soundtrack",
+    };
+  }
+  if (level?.tunnel && !level?.underground) {
+    return {
+      src: TUNNEL_LEVEL_MUSIC,
+      label: "Tunnel mix",
+      description: "tunnel stage soundtrack",
     };
   }
   return {

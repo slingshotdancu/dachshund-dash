@@ -1,6 +1,14 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-23
+### Level 9 gets its own music
+- Level 9 (Tunnel) now loops `assets/tunnellevel.wav` instead of the classic track. Level 16, which also uses digging, keeps the classic track.
+- The sound button calls it "Tunnel mix".
+- Changed `game.js` and `LEVEL_GUIDE.md`, and added the audio file.
+- Verified with `node --check game.js` and `node tmp/verify-tunnel-music.js`.
+
+![Level 9 being played with the tunnel track running](changelog/2026-12-23-level-9-music.png)
+
 ### Level 15 gates can no longer be jumped, and the Secret Henry menu is stripped down
 - Level 15's three locked gates now reach the top of the tent and block at any height. Before, a super jump plus a double jump cleared them and skipped the seals.
 - The bone counter wraps onto a second row when it would run into the hearts (Level 15 has 24 bones).
