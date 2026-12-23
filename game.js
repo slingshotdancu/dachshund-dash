@@ -7030,8 +7030,8 @@ function drawDachshund(dog) {
   drawHenryFigure({
     pose: altPose ? "upright" : "stand",
     runPhase: now * 0.02,
-    moving: Math.abs(dog.vx) > 0.05 || dancing,
-    airborne: !dog.onGround && !altPose,
+    moving: Math.abs(dog.vx) > 0.05 || dancing || (levelRuntime.water && state.keys.jump),
+    airborne: !dog.onGround && !altPose && !levelRuntime.water,
     vy: dog.vy || 0,
     wag,
     pajamas: levelRuntime.id === 11,
