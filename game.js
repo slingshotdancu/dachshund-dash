@@ -285,6 +285,7 @@ function buildLavaPools(platforms, worldWidth) {
 }
 
 function remapPatrolToTunnelEnemy(enemy, index = 0) {
+  if (enemy.kind) return enemy;
   const blueprint = TUNNEL_ENEMY_BLUEPRINTS[index % TUNNEL_ENEMY_BLUEPRINTS.length];
   const originalW = enemy.w ?? blueprint.w;
   const originalH = enemy.h ?? blueprint.h;
@@ -652,7 +653,7 @@ if (LEVELS[8]) {
   LEVELS[8].boss = null;
 }
 
-// Level 15: circus. Flame hoops, three ball-on-nose balance challenges, then the flag.
+// Level 15: circus. Flame hoops, seal enemies that drop balls for gate-opening balances.
 if (LEVELS[14]) {
   const L = LEVELS[14];
   L.circus = true;
@@ -660,7 +661,14 @@ if (LEVELS[14]) {
   L.totalBones = 24;
   L.platforms = [{ x: 0, y: 500, w: 10200, h: 40 }];
   L.spikes = [];
-  L.enemies = [];
+  L.enemies = [
+    { x: 1700, y: 456, w: 50, h: 44, dir: 1, minX: 1500, maxX: 2100, speed: 1.2, kind: "seal", sealGate: 0 },
+    { x: 5000, y: 456, w: 50, h: 44, dir: -1, minX: 4800, maxX: 5400, speed: 1.2, kind: "seal", sealGate: 1 },
+    { x: 5300, y: 456, w: 50, h: 44, dir: 1, minX: 5100, maxX: 5700, speed: 1.3, kind: "seal", sealGate: 1 },
+    { x: 8400, y: 456, w: 50, h: 44, dir: -1, minX: 8200, maxX: 8700, speed: 1.1, kind: "seal", sealGate: 2 },
+    { x: 8700, y: 456, w: 50, h: 44, dir: 1, minX: 8500, maxX: 9000, speed: 1.3, kind: "seal", sealGate: 2 },
+    { x: 9000, y: 456, w: 50, h: 44, dir: -1, minX: 8800, maxX: 9300, speed: 1.2, kind: "seal", sealGate: 2 },
+  ];
   L.lavaPools = [];
   L.hearts = [{ x: 3300, y: 460, r: 10, taken: false }, { x: 6600, y: 460, r: 10, taken: false }];
   L.capes = [];
@@ -677,10 +685,10 @@ if (LEVELS[14]) {
     { x: 4220, y: 380, r: 78 }, { x: 4760, y: 380, r: 78 },
     { x: 7620, y: 380, r: 78 }, { x: 8160, y: 380, r: 78 },
   ];
-  L.circusStages = [
-    { ballCount: 1, balanceMs: 5000, station: { x: 1960, y: 470, w: 90, h: 30 }, gate: { x: 2420, y: 140, w: 22, h: 360 } },
-    { ballCount: 2, balanceMs: 10000, station: { x: 5360, y: 470, w: 90, h: 30 }, gate: { x: 5820, y: 140, w: 22, h: 360 } },
-    { ballCount: 3, balanceMs: 15000, station: { x: 8760, y: 470, w: 90, h: 30 }, gate: { x: 9220, y: 140, w: 22, h: 360 } },
+  L.circusSealGates = [
+    { sealCount: 1, balanceMs: 5000, gate: { x: 2420, y: 140, w: 22, h: 360 } },
+    { sealCount: 2, balanceMs: 10000, gate: { x: 5820, y: 140, w: 22, h: 360 } },
+    { sealCount: 3, balanceMs: 15000, gate: { x: 9420, y: 140, w: 22, h: 360 } },
   ];
   L.finishFlag = { x: 10080, y: 360, w: 16, h: 140 };
 }
@@ -1045,6 +1053,17 @@ function defeatEnemy(enemy, horizontalPush = 0) {
   enemy.dying = true;
   enemy.vy = -2.2;
   enemy.vx = horizontalPush;
+  if (enemy.kind === "seal" && enemy.sealGate != null && levelRuntime.circusSealGates) {
+    const sg = levelRuntime.circusSealGates[enemy.sealGate];
+    if (sg && !sg.complete) {
+      sg.droppedBalls.push({
+        x: enemy.x + enemy.w / 2,
+        y: levelRuntime.platforms[0].y - CIRCUS_BALL_R,
+        picked: false,
+      });
+      statusEl.textContent = `${levelRuntime.name}: Seal defeated! Pick up the ball`;
+    }
+  }
 }
 
 function barkReady() {
@@ -3045,7 +3064,7 @@ function hydrateLevelRuntime(level) {
     windNextAt: 0,
     windGustUntil: 0,
     stormStartedAt: 0,
-    circusBall: level.circus && !level.circusStages ? { phase: "station", x: 0, y: 0, vy: 0, vx: 0, balanceMs: 0, lastAt: 0, balancing: false, grounded: false } : null,
+    circusBall: level.circus && !level.circusStages && !level.circusSealGates ? { phase: "station", x: 0, y: 0, vy: 0, vx: 0, balanceMs: 0, lastAt: 0, balancing: false, grounded: false } : null,
     circusStages: level.circusStages ? level.circusStages.map((s) => ({
       ballCount: s.ballCount,
       balanceMs: s.balanceMs,
@@ -3055,6 +3074,17 @@ function hydrateLevelRuntime(level) {
       activeIndex: 0,
       complete: false,
     })) : null,
+    circusSealGates: level.circusSealGates ? level.circusSealGates.map((sg) => ({
+      sealCount: sg.sealCount,
+      balanceMs: sg.balanceMs,
+      gate: { ...sg.gate, open: false, openedAt: 0 },
+      droppedBalls: [],
+      heldBalls: 0,
+      balancingMs: 0,
+      balancing: false,
+      complete: false,
+    })) : null,
+    circusActiveSealGate: 0,
     circusActiveStage: 0,
     flameHoops: (level.flameHoops || []).map((h) => ({ ...h })),
     ballStation: level.ballStation ? { ...level.ballStation } : null,
@@ -3658,6 +3688,15 @@ function circusGetActiveBall(level) {
 }
 
 function resetCircusBall(level) {
+  if (level?.circusSealGates) {
+    const idx = level.circusActiveSealGate ?? 0;
+    const sg = level.circusSealGates[idx];
+    if (sg && !sg.complete) {
+      sg.balancing = false;
+      sg.balancingMs = 0;
+    }
+    return;
+  }
   if (level?.circusStages) {
     for (const stage of level.circusStages) {
       if (stage.complete) continue;
@@ -3921,8 +3960,69 @@ function updateCircusStage(level, stage, now) {
   }
 }
 
+function updateCircusSealGates(level, now) {
+  if (!level?.circusSealGates) return;
+  const dog = state.dog;
+  const idx = level.circusActiveSealGate ?? 0;
+  if (idx >= level.circusSealGates.length) return;
+  const sg = level.circusSealGates[idx];
+  if (sg.complete) return;
+  const dt = Math.min(64, now - (sg._lastAt || now));
+  sg._lastAt = now;
+
+  // Pick up dropped balls
+  for (const ball of sg.droppedBalls) {
+    if (ball.picked) continue;
+    if (Math.abs(dog.x + dog.w / 2 - ball.x) < 30 && Math.abs(dog.y + dog.h - ball.y) < 30) {
+      ball.picked = true;
+      sg.heldBalls++;
+      if (sg.heldBalls < sg.sealCount) {
+        statusEl.textContent = `${level.name}: Ball ${sg.heldBalls}/${sg.sealCount}. Defeat more seals!`;
+      } else {
+        statusEl.textContent = `${level.name}: All ${sg.sealCount} ball${sg.sealCount > 1 ? "s" : ""}! Hold Up to balance for ${sg.balanceMs / 1000}s`;
+      }
+    }
+  }
+
+  // Balance when all balls collected and holding up
+  if (sg.heldBalls >= sg.sealCount && !sg.balancing && dog.onGround && state.keys.jump) {
+    sg.balancing = true;
+    sg.balancingMs = 0;
+    state.jumpBufferedUntil = 0;
+    statusEl.textContent = `${level.name}: Balancing! Hold steady for ${sg.balanceMs / 1000}s`;
+  }
+
+  if (sg.balancing) {
+    state.jumpBufferedUntil = 0;
+    if (!dog.onGround || !state.keys.jump) {
+      sg.balancing = false;
+      sg.balancingMs = 0;
+      statusEl.textContent = `${level.name}: Dropped! Hold Up on the ground to balance again`;
+    } else {
+      sg.balancingMs += dt;
+      if (sg.balancingMs >= sg.balanceMs) {
+        sg.complete = true;
+        sg.balancing = false;
+        sg.gate.open = true;
+        sg.gate.openedAt = now;
+        if (idx + 1 < level.circusSealGates.length) {
+          level.circusActiveSealGate = idx + 1;
+          statusEl.textContent = `${level.name}: Gate ${idx + 1} open! Defeat the next seals`;
+        } else {
+          statusEl.textContent = `${level.name}: Final gate open!`;
+        }
+        playBoneSound();
+      }
+    }
+  }
+}
+
 function updateCircus(level, now) {
   if (!level?.circus) return;
+  if (level.circusSealGates) {
+    updateCircusSealGates(level, now);
+    return;
+  }
   if (level.circusStages) {
     const stage = circusGetActiveStage(level);
     if (stage && !stage.complete) updateCircusStage(level, stage, now);
@@ -4049,7 +4149,9 @@ function updateCircusHazards(level, now) {
     }
   }
 
-  const gates = level.circusStages
+  const gates = level.circusSealGates
+    ? level.circusSealGates.map((s) => s.gate)
+    : level.circusStages
     ? level.circusStages.map((s) => s.gate)
     : level.lockedGate ? [level.lockedGate] : [];
   for (const gate of gates) {
@@ -4097,15 +4199,6 @@ function drawCircusBackdrop(cam) {
   }
   ctx.restore();
 
-  // Seals on pedestals, some balancing balls.
-  const sealSpacing = 230;
-  const sealDrift = cam * 0.35;
-  const wrap = canvas.width + sealSpacing * 2;
-  const sealCount = Math.ceil(wrap / sealSpacing);
-  for (let i = 0; i < sealCount; i++) {
-    const x = ((i * sealSpacing - sealDrift) % wrap + wrap) % wrap - sealSpacing;
-    drawCircusSeal(x, 392, i, now);
-  }
 }
 
 function drawCircusSeal(x, y, i, now) {
@@ -4146,7 +4239,31 @@ function drawCircusSeal(x, y, i, now) {
 }
 
 function drawCircusProps(level, now) {
-  if (level.circusStages) {
+  if (level.circusSealGates) {
+    for (const sg of level.circusSealGates) {
+      drawLockedGate(sg.gate, now);
+      for (const ball of sg.droppedBalls) {
+        if (ball.picked) continue;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, CIRCUS_BALL_R, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff5c6e";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#d63b4f";
+        ctx.stroke();
+        const pulse = 0.6 + Math.sin(now * 0.008) * 0.3;
+        ctx.shadowColor = `rgba(255, 92, 110, ${pulse})`;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, CIRCUS_BALL_R + 2, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 92, 110, ${pulse * 0.5})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  } else if (level.circusStages) {
     for (const stage of level.circusStages) {
       const st = stage.station;
       ctx.fillStyle = "#b8232f";
@@ -4254,6 +4371,11 @@ function drawLockedGate(gate, now) {
 }
 
 function circusDogIsVertical(level) {
+  if (level?.circusSealGates) {
+    const idx = level.circusActiveSealGate ?? 0;
+    const sg = level.circusSealGates[idx];
+    return Boolean(sg && sg.balancing);
+  }
   if (level?.circusStages) {
     const stage = circusGetActiveStage(level);
     if (!stage || stage.complete) return false;
@@ -4281,6 +4403,44 @@ function drawCircusAwareDog(level) {
 }
 
 function drawCircusBallAndTimer(level, now) {
+  if (level.circusSealGates) {
+    const idx = level.circusActiveSealGate ?? 0;
+    if (idx < level.circusSealGates.length) {
+      const sg = level.circusSealGates[idx];
+      if (sg.balancing && sg.balancingMs > 0) {
+        const remaining = Math.max(1, Math.ceil((sg.balanceMs - sg.balancingMs) / 1000));
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "bold 34px 'Roboto', system-ui";
+        ctx.fillStyle = "#fff0a8";
+        ctx.shadowColor = "#ff3eaa";
+        ctx.shadowBlur = 14;
+        ctx.fillText(String(remaining), state.dog.x + state.dog.w + 22, state.dog.y + 10);
+        ctx.restore();
+      }
+      if (!sg.complete && sg.heldBalls > 0) {
+        const nose = circusNosePoint(state.dog, sg.balancing);
+        for (let i = 0; i < sg.heldBalls; i++) {
+          const bx = sg.balancing
+            ? nose.x + (i - (sg.heldBalls - 1) / 2) * (CIRCUS_BALL_R * 2.4)
+            : nose.x;
+          const by = sg.balancing
+            ? nose.y - i * (CIRCUS_BALL_R * 1.6)
+            : nose.y - i * (CIRCUS_BALL_R * 2.2);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(bx, by, CIRCUS_BALL_R, 0, Math.PI * 2);
+          ctx.fillStyle = CIRCUS_BALL_COLORS[i % CIRCUS_BALL_COLORS.length];
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = CIRCUS_BALL_STROKES[i % CIRCUS_BALL_STROKES.length];
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+    return;
+  }
   if (level.circusStages) {
     for (let si = 0; si < level.circusStages.length; si++) {
       const stage = level.circusStages[si];
@@ -6342,9 +6502,91 @@ function drawMouseFigure(phase, dying) {
   villainEye(28, 12, 2, dying, 0.5);
 }
 
+function drawSealFigure(phase, dying) {
+  const body = dying ? "#5a7080" : "#7f9bb0";
+  const belly = dying ? "#8a9ca8" : "#b8ccd8";
+  const dark = "#14202b";
+  const flap = dying ? 0 : Math.sin(phase * 0.8) * 0.3;
+  // Tail
+  ctx.save();
+  ctx.translate(6, 30);
+  ctx.rotate(0.3 + flap);
+  villainShape(() => {
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-10, -4, -14, 2);
+    ctx.quadraticCurveTo(-12, 8, -6, 6);
+    ctx.quadraticCurveTo(-2, 4, 0, 0);
+  }, body);
+  ctx.restore();
+  // Body: rounded torpedo shape
+  villainShape(() => {
+    ctx.moveTo(8, 34);
+    ctx.bezierCurveTo(2, 22, 6, 8, 20, 4);
+    ctx.bezierCurveTo(32, 1, 44, 4, 46, 14);
+    ctx.bezierCurveTo(48, 22, 46, 32, 38, 36);
+    ctx.quadraticCurveTo(24, 40, 8, 34);
+  }, body);
+  // Belly
+  ctx.fillStyle = belly;
+  ctx.beginPath();
+  ctx.ellipse(26, 30, 14, 5, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  // Front flipper
+  ctx.save();
+  ctx.translate(36, 28);
+  ctx.rotate(-0.2 + flap);
+  villainShape(() => {
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(10, -2, 12, 4);
+    ctx.quadraticCurveTo(10, 10, 4, 8);
+    ctx.quadraticCurveTo(-2, 6, 0, 0);
+  }, body);
+  ctx.restore();
+  // Head
+  villainShape(() => {
+    ctx.arc(42, 10, 10, 0, Math.PI * 2);
+  }, body);
+  // Snout
+  villainShape(() => {
+    ctx.ellipse(50, 12, 5, 3.5, 0, 0, Math.PI * 2);
+  }, belly);
+  // Nose
+  villainShape(() => {
+    ctx.arc(54, 11, 2, 0, Math.PI * 2);
+  }, dark);
+  // Eye
+  villainEye(44, 7, 2.2, dying, 0.4);
+  // Whiskers
+  ctx.save();
+  ctx.strokeStyle = "rgba(200, 220, 230, 0.7)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(50, 13); ctx.lineTo(58, 11);
+  ctx.moveTo(50, 14); ctx.lineTo(57, 16);
+  ctx.moveTo(50, 10); ctx.lineTo(57, 7);
+  ctx.stroke();
+  ctx.restore();
+  // Ball on nose (only when alive)
+  if (!dying) {
+    const ballBob = Math.sin(phase * 0.6 + 1.2) * 1.5;
+    ctx.fillStyle = "#ff5c6e";
+    ctx.beginPath();
+    ctx.arc(54, -2 + ballBob, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#d63b4f";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+}
+
 function drawEnemy(e) {
   const isDying = e.dying;
   const phase = Date.now() * 0.02 + e.x * 0.05;
+
+  if (e.kind === "seal") {
+    villainFrame(e, 58, 40, e.dir, () => drawSealFigure(phase, isDying));
+    return;
+  }
 
   if (e.kind === "mole") {
     villainFrame(e, 46, 30, e.dir, () => drawMoleFigure(phase, isDying));
