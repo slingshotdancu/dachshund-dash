@@ -13,6 +13,8 @@ const levelListEl = document.getElementById("level-list");
 const closeLevelSelectEl = document.getElementById("close-level-select");
 const startDesktopBtn = document.getElementById("btn-start-desktop");
 const pauseDesktopBtn = document.getElementById("btn-pause-desktop");
+const henryBonesEl = document.getElementById("henry-bones");
+const henryHeartsEl = document.getElementById("henry-hearts");
 const fullscreenBtn = document.getElementById("btn-fullscreen");
 const touchControlsBtn = document.getElementById("btn-touch-controls");
 const hideTouchControlsBtn = document.getElementById("btn-hide-touch-controls");
@@ -41,16 +43,6 @@ const summaryTipHazardsEl = document.getElementById("summary-tip-hazards");
 const summaryTipPickupsEl = document.getElementById("summary-tip-pickups");
 const summaryTipEl = document.getElementById("summary-tip");
 const startActionContextEl = document.getElementById("start-action-context");
-const henryProgressLevelEl = document.getElementById("henry-progress-level");
-const henryProgressThemeEl = document.getElementById("henry-progress-theme");
-const henryProgressChallengeEl = document.getElementById("henry-progress-challenge");
-const henryProgressLengthEl = document.getElementById("henry-progress-length");
-const henryProgressGoalEl = document.getElementById("henry-progress-goal");
-const henryProgressPickupsEl = document.getElementById("henry-progress-pickups");
-const henryProgressHazardsEl = document.getElementById("henry-progress-hazards");
-const henryProgressFocusEl = document.getElementById("henry-progress-focus");
-const henryProgressTipEl = document.getElementById("henry-progress-tip");
-const henryProgressJumpBtn = document.getElementById("henry-progress-jump");
 
 const bgMusic = { handle: null, started: false, token: 0, src: null, loadingToken: null };
 let capeAudio = null;
@@ -686,9 +678,9 @@ if (LEVELS[14]) {
     { x: 7620, y: 380, r: 78 }, { x: 8160, y: 380, r: 78 },
   ];
   L.circusSealGates = [
-    { sealCount: 1, balanceMs: 5000, gate: { x: 2420, y: 140, w: 22, h: 360 } },
-    { sealCount: 2, balanceMs: 10000, gate: { x: 5820, y: 140, w: 22, h: 360 } },
-    { sealCount: 3, balanceMs: 15000, gate: { x: 9420, y: 140, w: 22, h: 360 } },
+    { sealCount: 1, balanceMs: 5000, gate: { x: 2420, y: 0, w: 22, h: 500 } },
+    { sealCount: 2, balanceMs: 10000, gate: { x: 5820, y: 0, w: 22, h: 500 } },
+    { sealCount: 3, balanceMs: 15000, gate: { x: 9420, y: 0, w: 22, h: 500 } },
   ];
   L.finishFlag = { x: 10080, y: 360, w: 16, h: 140 };
 }
@@ -1521,20 +1513,6 @@ function levelSelectTipText(level) {
   return "Tip: Scoop the bones on your main path first, then finish with a clean flag dash.";
 }
 
-function levelSelectPortalTipText(level) {
-  if (!level) return "💡 Tip: Flag finish";
-  if (level.tunnel) return "💡 Tip: ↓ Dig · BARK fast";
-  if (level.water) return "💡 Tip: Tap swim · stay centered";
-  if (level.moon) return "💡 Tip: Early jumps · soft landings";
-  if (level.cloud) return "💡 Tip: Keep moving";
-  if (level.dark) return "💡 Tip: Find the switch fast";
-  if (level.volcano) return "💡 Tip: Keep rhythm over lava";
-  if (level.giantEnemies) return "💡 Tip: Give patrols room";
-  if (level.sirens?.length || level.toys?.length) return "💡 Tip: Grab the toy first";
-  if (level.boss) return "💡 Tip: Save bark for telegraphs";
-  return "💡 Tip: Path bones first";
-}
-
 function levelSelectFocusPill(level) {
   if (!level) return { icon: "🦴", text: "Path bones", label: "Focus: scoop the bones on your main path" };
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
@@ -1583,14 +1561,6 @@ function levelSelectPickupPills(level) {
     ...(level.capes?.length ? [{ icon: "🦸", text: String(level.capes.length), label: `${level.capes.length} cape${level.capes.length === 1 ? "" : "s"}` }] : []),
     ...((level.sirens?.length || level.toys?.length) ? [{ icon: "🧸", text: "Toy", label: "toy toss" }] : []),
   ];
-}
-
-function levelSelectPickupSummary(level) {
-  const pills = levelSelectPickupPills(level);
-  return {
-    text: pills.map(({ icon, text }) => `${icon} ${text}`).join(" • "),
-    label: `Pickups: ${pills.map(({ label }) => label).join(", ")}`,
-  };
 }
 
 function levelSelectLengthText(level) {
@@ -1695,10 +1665,16 @@ function runSummaryTheme(level = levelRuntime) {
   if (level?.water) labels.push("Swim");
   if (level?.moon) labels.push("Moon");
   if (level?.cloud) labels.push("Clouds");
-  if (level?.tunnel) labels.push("Tunnel");
+  if (level?.tunnel && !level?.underground) labels.push("Tunnel");
   if (level?.volcano) labels.push("Volcano");
   if (level?.giantEnemies) labels.push("Big Corgis");
   if (level?.dark) labels.push("Lights");
+  if (level?.night) labels.push("Night");
+  if (level?.windGusts) labels.push("Wind");
+  if (level?.storm) labels.push("Storm");
+  if (level?.casino) labels.push("Casino");
+  if (level?.circus) labels.push("Circus");
+  if (level?.underground) labels.push("Underground");
 
   if (!labels.length) {
     return { text: "Stage Classic", tone: "level" };
@@ -2144,116 +2120,17 @@ function goToStartScreen() {
   renderLaunchStatus();
 }
 
-function renderHenryProgress() {
-  const level = LEVELS[state.currentLevelIndex] || LEVELS[0];
-  const showingDefaultStart = !["playing", "paused", "dead"].includes(state.mode);
-  const levelText = `${showingDefaultStart ? "Default start" : "Current run"} · ${runSummaryLevelText(level)}`;
-  const themeKey = levelSelectThemeKey(level);
-  const themeText = levelSelectStageText(level);
-  const themeIcon = levelSelectStageIcon(level);
-  if (henryProgressLevelEl) {
-    const progressPercent = `${Math.min(100, Math.max(5, ((Math.max(0, state.currentLevelIndex || 0) + 1) / LEVELS.length) * 100))}%`;
-    henryProgressLevelEl.textContent = levelText;
-    henryProgressLevelEl.dataset.tone = showingDefaultStart ? "default" : "current";
-    henryProgressLevelEl.style.setProperty("--henry-progress-level-fill", progressPercent);
-    henryProgressLevelEl.setAttribute("aria-label", `${levelText}, campaign progress ${progressPercent}`);
-    henryProgressLevelEl.title = `Campaign progress ${progressPercent}`;
+// Bone and heart counts for the level highlighted in the Henry menu.
+function renderHenryLevelCounts(level) {
+  const bones = level?.totalBones || 0;
+  const hearts = level?.hearts?.length || 0;
+  if (henryBonesEl) {
+    henryBonesEl.textContent = `🦴 ${bones}`;
+    henryBonesEl.setAttribute("aria-label", `${bones} bone${bones === 1 ? "" : "s"}`);
   }
-  if (henryProgressThemeEl) {
-    const themeText = level?.boss?.name ? `Boss · ${level.boss.name}` : `Stage ${levelSelectStageText(level)}`;
-    henryProgressThemeEl.textContent = `${themeIcon} ${themeText}`;
-    henryProgressThemeEl.dataset.tone = "theme";
-    henryProgressThemeEl.dataset.theme = themeKey;
-    henryProgressThemeEl.setAttribute("aria-label", themeText);
-    henryProgressThemeEl.title = themeText;
-  }
-  if (henryProgressChallengeEl) {
-    const difficulty = levelSelectChallengeBadge(level, state.currentLevelIndex || 0);
-    henryProgressChallengeEl.textContent = difficulty.badgeText;
-    henryProgressChallengeEl.dataset.tone = "challenge";
-    henryProgressChallengeEl.dataset.challengeTone = difficulty.tone;
-    henryProgressChallengeEl.setAttribute("aria-label", difficulty.text);
-    henryProgressChallengeEl.title = difficulty.text;
-  }
-  if (henryProgressLengthEl) {
-    const length = levelSelectLengthBadge(level);
-    henryProgressLengthEl.textContent = `${length.icon} ${length.text}`;
-    henryProgressLengthEl.dataset.tone = "length";
-    henryProgressLengthEl.dataset.theme = themeKey;
-    henryProgressLengthEl.setAttribute("aria-label", length.label);
-    henryProgressLengthEl.title = length.label;
-  }
-  if (henryProgressGoalEl) {
-    const goalPreview = levelSelectGoalPreview(level);
-    henryProgressGoalEl.textContent = goalPreview.text;
-    henryProgressGoalEl.dataset.tone = "goal";
-    henryProgressGoalEl.dataset.theme = themeKey;
-    henryProgressGoalEl.setAttribute("aria-label", goalPreview.label);
-    henryProgressGoalEl.title = goalPreview.label;
-  }
-  if (henryProgressPickupsEl) {
-    const pickupSummary = levelSelectPickupSummary(level);
-    henryProgressPickupsEl.textContent = pickupSummary.text;
-    henryProgressPickupsEl.dataset.tone = "pickup";
-    henryProgressPickupsEl.dataset.theme = themeKey;
-    henryProgressPickupsEl.setAttribute("aria-label", pickupSummary.label);
-    henryProgressPickupsEl.title = pickupSummary.label;
-  }
-  if (henryProgressHazardsEl) {
-    const hazardPills = levelSelectHazardPills(level);
-    const hazardSummaryText = hazardPills.map(({ icon, text }) => `${icon} ${text}`).join(" • ");
-    const hazardSummaryLabel = `Hazards: ${hazardPills.map(({ label }) => label).join(", ")}`;
-    henryProgressHazardsEl.textContent = hazardSummaryText;
-    henryProgressHazardsEl.dataset.tone = "hazard";
-    henryProgressHazardsEl.dataset.theme = themeKey;
-    henryProgressHazardsEl.setAttribute("aria-label", hazardSummaryLabel);
-    henryProgressHazardsEl.title = hazardSummaryLabel;
-  }
-  if (henryProgressFocusEl) {
-    const focus = levelSelectFocusPill(level);
-    henryProgressFocusEl.textContent = `${focus.icon} ${focus.text}`;
-    henryProgressFocusEl.dataset.tone = "focus";
-    henryProgressFocusEl.dataset.theme = themeKey;
-    henryProgressFocusEl.setAttribute("aria-label", focus.label);
-    henryProgressFocusEl.title = focus.label;
-  }
-  if (henryProgressTipEl) {
-    const tipText = levelSelectTipText(level);
-    henryProgressTipEl.textContent = levelSelectPortalTipText(level);
-    henryProgressTipEl.dataset.tone = "tip";
-    henryProgressTipEl.dataset.theme = themeKey;
-    henryProgressTipEl.setAttribute("aria-label", tipText);
-    henryProgressTipEl.title = tipText;
-  }
-  if (henryProgressJumpBtn) {
-    const targetLevelLabel = `Level ${Math.max(1, (state.currentLevelIndex || 0) + 1)}`;
-    const runModeLabel = showingDefaultStart ? "Default start" : "Current run";
-    henryProgressJumpBtn.dataset.theme = themeKey;
-    henryProgressJumpBtn.dataset.mode = showingDefaultStart ? "default" : "current";
-    henryProgressJumpBtn.title = `${runModeLabel} · ${themeText} quick jump`;
-    henryProgressJumpBtn.replaceChildren();
-
-    const modeBadge = document.createElement("span");
-    modeBadge.className = "henry-progress-action-mode";
-    modeBadge.textContent = runModeLabel;
-    modeBadge.setAttribute("aria-hidden", "true");
-
-    const themeBadge = document.createElement("span");
-    themeBadge.className = "henry-progress-action-theme";
-    themeBadge.textContent = `${themeIcon} ${themeText}`;
-    themeBadge.setAttribute("aria-hidden", "true");
-
-    const label = document.createElement("span");
-    label.className = "henry-progress-action-label";
-    label.textContent = showingDefaultStart ? `Jump to ${targetLevelLabel}` : `Resume ${targetLevelLabel}`;
-
-    henryProgressJumpBtn.append(modeBadge, themeBadge, label);
-    henryProgressJumpBtn.setAttribute(
-      "aria-label",
-      showingDefaultStart
-        ? `Jump straight to the default start on ${targetLevelLabel}, ${themeText.toLowerCase()} stage`
-        : `Jump straight back into the current run on ${targetLevelLabel}, ${themeText.toLowerCase()} stage`
-    );
+  if (henryHeartsEl) {
+    henryHeartsEl.textContent = `❤️ ${hearts}`;
+    henryHeartsEl.setAttribute("aria-label", `${hearts} heart${hearts === 1 ? "" : "s"}`);
   }
 }
 
@@ -2263,18 +2140,8 @@ function openLevelSelect() {
   playUnlockSound();
   playSecretSound();
   setBgVolume(0.04);
-  levelSelectEl.style.backgroundImage = `url('${henryLogoUrl()}')`;
-  levelSelectEl.style.backgroundRepeat = "no-repeat";
-  levelSelectEl.style.backgroundPosition = "center";
-  levelSelectEl.style.backgroundSize = "50% auto";
   levelSelectEl.classList.remove("hidden");
-  const portalCanvas = document.getElementById("henry-portal-canvas");
-  if (portalCanvas) {
-    const pc = portalCanvas.getContext("2d");
-    pc.clearRect(0, 0, 160, 160);
-    drawLogo(80, 80, 0.3, pc);
-  }
-  renderHenryProgress();
+  renderHenryLevelCounts(LEVELS[state.currentLevelIndex] || LEVELS[0]);
   levelListEl.innerHTML = "";
   let currentLevelBtn = null;
 
@@ -2288,61 +2155,10 @@ function openLevelSelect() {
       btn.dataset.current = "true";
     }
 
-    const levelLabel = document.createElement("span");
-    levelLabel.className = "level-btn-number";
-    levelLabel.textContent = `Level ${idx + 1}`;
-
-    const currentBadge = document.createElement("span");
-    currentBadge.className = "level-btn-current";
-    currentBadge.textContent = state.mode === "start" ? "Default" : "Current";
-    currentBadge.hidden = !isCurrentLevel;
-
-    const pickupBits = [`${lvl.totalBones} bones`];
-    if (lvl.hearts?.length) pickupBits.push(`${lvl.hearts.length} heart${lvl.hearts.length === 1 ? "" : "s"}`);
-    if (lvl.capes?.length) pickupBits.push(`${lvl.capes.length} cape${lvl.capes.length === 1 ? "" : "s"}`);
-    if (lvl.sirens?.length || lvl.toys?.length) pickupBits.push("toy toss");
-
-    const stats = document.createElement("span");
-    stats.className = "level-btn-stats";
-    stats.setAttribute("aria-label", `Pickups: ${pickupBits.join(", ")}`);
-
-    const pickupPills = levelSelectPickupPills(lvl);
-
-    pickupPills.forEach(({ icon, text, label }) => {
-      const pill = document.createElement("span");
-      pill.className = "level-btn-stat-pill";
-      pill.setAttribute("aria-label", label);
-
-      const iconEl = document.createElement("span");
-      iconEl.className = "level-btn-stat-icon";
-      iconEl.textContent = icon;
-      iconEl.setAttribute("aria-hidden", "true");
-
-      const textEl = document.createElement("span");
-      textEl.className = "level-btn-stat-text";
-      textEl.textContent = text;
-
-      pill.append(iconEl, textEl);
-      stats.appendChild(pill);
-    });
-
-    const badges = [];
-    if (lvl.water) badges.push("Swim");
-    if (lvl.moon) badges.push("Moon");
-    if (lvl.cloud) badges.push("Clouds");
-    if (lvl.tunnel) badges.push("Tunnel");
-    if (lvl.volcano) badges.push("Volcano");
-    if (lvl.giantEnemies) badges.push("Big Corgis");
-    if (lvl.dark) badges.push("Lights");
-    if (lvl.capes?.length) badges.push("Cape");
-    if (lvl.sirens?.length || lvl.toys?.length) badges.push("Toy");
-    if (lvl.boss) badges.push("Boss");
-
-    btn.append(levelLabel, currentBadge, stats);
-    btn.setAttribute(
-      "aria-label",
-      `${isCurrentLevel ? `${state.mode === "start" ? "Default start, " : "Current level, "}` : ""}${lvl.name}, ${levelSelectStageText(lvl)}, ${pickupBits.join(", ")}${badges.length ? `, ${badges.join(", ")}` : ", classic run"}`
-    );
+    btn.textContent = `Level ${idx + 1}: ${levelSelectStageText(lvl)}`;
+    if (isCurrentLevel) btn.setAttribute("aria-current", "true");
+    btn.addEventListener("focus", () => renderHenryLevelCounts(lvl));
+    btn.addEventListener("pointerenter", () => renderHenryLevelCounts(lvl));
     if (isCurrentLevel) currentLevelBtn = btn;
     btn.addEventListener("click", () => {
       closeLevelSelect();
@@ -2362,7 +2178,6 @@ function closeLevelSelect() {
   if (!levelSelectEl) return;
   state.levelSelectOpen = false;
   levelSelectEl.classList.add("hidden");
-  levelSelectEl.style.backgroundImage = "";
   setBgVolume(0.18);
 }
 
@@ -4155,7 +3970,8 @@ function updateCircusHazards(level, now) {
     ? level.circusStages.map((s) => s.gate)
     : level.lockedGate ? [level.lockedGate] : [];
   for (const gate of gates) {
-    if (gate && !gate.open && intersects(dog, gate)) {
+    // Ignore height: a super jump plus a double jump would otherwise clear the gate.
+    if (gate && !gate.open && dog.x < gate.x + gate.w && dog.x + dog.w > gate.x) {
       const fromLeft = dog.x + dog.w / 2 < gate.x + gate.w / 2;
       dog.x = fromLeft ? gate.x - dog.w : gate.x + gate.w;
       dog.vx = 0;
@@ -7472,11 +7288,16 @@ function drawBonesHUD(total, collected) {
   const gap = 4;
   const w = 32;
   const margin = 12;
-  const startX = canvas.width - margin - total * (w + gap) + gap;
-  const y = 22;
+  const rowH = 26;
+  // Wrap onto extra rows instead of running into the hearts on the left.
+  const heartsRight = 136 + LEVEL_RESPAWNS * 28;
+  const maxPerRow = Math.max(1, Math.floor((canvas.width - margin - heartsRight + gap) / (w + gap)));
+  const rows = Math.max(1, Math.ceil(total / maxPerRow));
+  const perRow = Math.ceil(total / rows);
+  const startX = canvas.width - margin - perRow * (w + gap) + gap;
   for (let i = 0; i < total; i++) {
     ctx.save();
-    ctx.translate(startX + i * (w + gap) + w / 2, y);
+    ctx.translate(startX + (i % perRow) * (w + gap) + w / 2, 22 + Math.floor(i / perRow) * rowH);
     if (i < collected) drawBoneShape();
     else drawBoneShape("rgba(0, 0, 0, 0.35)", "rgba(255, 255, 255, 0.6)", false);
     ctx.restore();
@@ -8026,17 +7847,6 @@ function drawLogo(x, y, scale = 0.5, c = ctx) {
   c.scale(r / 95, r / 95);
   drawHenryPortrait(c);
   c.restore();
-}
-
-let henryLogoDataUrl = null;
-function henryLogoUrl() {
-  if (henryLogoDataUrl) return henryLogoDataUrl;
-  const off = document.createElement("canvas");
-  off.width = 400;
-  off.height = 400;
-  drawLogo(200, 200, 0.75, off.getContext("2d"));
-  henryLogoDataUrl = off.toDataURL("image/png");
-  return henryLogoDataUrl;
 }
 
 function drawOverlay() {
@@ -9440,15 +9250,6 @@ function noteJumpTap() {
 
 if (closeLevelSelectEl) {
   closeLevelSelectEl.addEventListener("click", () => closeLevelSelect());
-}
-if (henryProgressJumpBtn) {
-  henryProgressJumpBtn.addEventListener("click", () => {
-    const idx = Math.max(0, Math.min(LEVELS.length - 1, state.currentLevelIndex || 0));
-    const level = LEVELS[idx];
-    closeLevelSelect();
-    loadLevel(idx, { resetLives: true });
-    statusEl.textContent = `${level?.name || `Level ${idx + 1}`}: Quick jump activated.`;
-  });
 }
 if (levelSelectEl) {
   levelSelectEl.addEventListener("click", (e) => {

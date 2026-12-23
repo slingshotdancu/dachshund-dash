@@ -1,5 +1,18 @@
 # Dachshund Dash Changelog
 
+## 2026-12-23
+### Level 15 gates can no longer be jumped, and the Secret Henry menu is stripped down
+- Level 15's three locked gates now reach the top of the tent and block at any height. Before, a super jump plus a double jump cleared them and skipped the seals.
+- The bone counter wraps onto a second row when it would run into the hearts (Level 15 has 24 bones).
+- The Secret Henry menu now shows only a bone count, a heart count, and the level boxes. The counts follow the highlighted level. Each box reads "Level 4: Moon" and fits its text.
+- Levels 11-16 now have their own names (Night, Wind, Storm, Casino, Circus, Underground) instead of "Classic" or "Tunnel".
+- Changed `game.js`, `index.html`, and `styles.css`, and removed the code and styles only the old menu used.
+- Verified with `node --check game.js` and `node tmp/verify-henry-menu-and-circus-gates.js`.
+
+![Secret Henry menu with bone and heart counts and compact level boxes](changelog/2026-12-23-henry-menu.png)
+
+![Level 15 gate reaching the top of the tent, with the bone counter on two rows](changelog/2026-12-23-circus-gates.png)
+
 ## 2026-11-24
 ### Level 16 goes underground
 - Added a fully underground dig stage. Henry starts on a small surface ledge that is sealed by bedrock, so the only way forward is down. Hold Down to dig the dirt beneath him and drop into the hole; hold Down with Left or Right to dig sideways.

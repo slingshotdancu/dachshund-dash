@@ -147,27 +147,10 @@
 
       <section id="level-select" class="level-select hidden" aria-label="Cheat level select">
         <div class="level-select-card henry-unlocked">
-          <h2 class="henry-title">✨ HENRY CODE UNLOCKED ✨</h2>
-          <p class="henry-sub">Secret level portal discovered. Pick your start level:</p>
-          <p class="henry-shortcuts" aria-label="Level portal keyboard shortcuts">
-            <span class="henry-shortcut-chip"><kbd>← ↑ → ↓</kbd> move</span>
-            <span class="henry-shortcut-chip"><kbd>Enter</kbd> / <kbd>Space</kbd> jump in</span>
-            <span class="henry-shortcut-chip"><kbd>Esc</kbd> close</span>
-          </p>
-          <div id="henry-progress" class="henry-progress" aria-label="Current portal progress summary">
-            <span id="henry-progress-level" class="henry-progress-pill">Default start · Level 1 of 20</span>
-            <span id="henry-progress-theme" class="henry-progress-pill">★ Stage Classic</span>
-            <span id="henry-progress-challenge" class="henry-progress-pill">☀ Warmup</span>
-            <span id="henry-progress-length" class="henry-progress-pill">⚡ Short</span>
-            <span id="henry-progress-goal" class="henry-progress-pill">🦴 5 • 🏁 Flag</span>
-            <span id="henry-progress-pickups" class="henry-progress-pill">🦴 5</span>
-            <span id="henry-progress-hazards" class="henry-progress-pill">↔ Run</span>
-            <span id="henry-progress-focus" class="henry-progress-pill">🦴 Path bones</span>
-
-            <button id="henry-progress-jump" class="henry-progress-action" type="button">Jump to default start</button>
-          </div>
-          <div class="henry-celebration" aria-hidden="true">
-            <canvas id="henry-portal-canvas" width="160" height="160"></canvas>
+          <h2 class="henry-title">Secret Henry Menu</h2>
+          <div class="henry-counts" aria-live="polite">
+            <span id="henry-bones">🦴 5</span>
+            <span id="henry-hearts">❤️ 1</span>
           </div>
           <div id="level-list" class="level-list"></div>
           <button id="close-level-select" class="close-level-select"><span>Close</span><span class="close-level-select-shortcut" aria-hidden="true">Esc</span></button>

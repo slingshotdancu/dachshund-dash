@@ -16,7 +16,7 @@
 | 12 | Level 12 | Wind Gusts | Periodic wind gusts push Henry sideways. 16-second wind cycle with 3-second gusts. Fight the wind to stay on platforms. | `assets/Henry.wav` (Classic mix) |
 | 13 | Level 13 | Storm | Storm conditions with escalating intensity over 45 seconds. Combines weather effects with platforming challenges. | `assets/Henry.wav` (Classic mix) |
 | 14 | Level 14 | Casino | Casino-themed level with ashtrays scattered across the ground (6 ashtrays). Neon-lit atmosphere. | `assets/Henry.wav` (Classic mix) |
-| 15 | Level 15 | Circus / Carnival | Triple-length circus level (10,200px wide). 6 flame hoops to jump through. 3 progressive ball-balancing challenges: balance 1 ball for 5s, then 2 balls for 10s, then 3 balls for 15s. Each station has a locked gate. 24 bones. | `assets/Henry.wav` (Classic mix) |
+| 15 | Level 15 | Circus / Carnival | Triple-length circus level (10,200px wide). 6 flame hoops to jump through. 3 locked gates guarded by 1, 2, then 3 seals: defeat the seals, pick up the balls they drop, then hold Up to balance for 5s, 10s, and 15s. 24 bones. | `assets/carnivallevel.wav` (Circus mix) |
 | 16 | Level 16 | Underground Dig | Grid-based underground level. Dig through dirt blocks, avoid sleeping moles that wake when disturbed. Find the giant paw collectible. RLE-encoded map layout. 7 bones. | `assets/Henry.wav` (Classic mix) |
 | 17 | Level 17 | Classic Run | Generated platformer with increasing difficulty. More enemies, tighter spacing. | `assets/Henry.wav` (Classic mix) |
 | 18 | Level 18 | Classic Run | Generated platformer, harder still. More spikes and faster enemies. | `assets/Henry.wav` (Classic mix) |
@@ -28,7 +28,8 @@
 | Track File | Label | Used By |
 |-----------|-------|---------|
 | `assets/levelone.wav` | Intro mix | Level 1 only |
-| `assets/Henry.wav` | Classic mix | Levels 2, 11-14, 15-19 (default for non-themed levels) |
+| `assets/Henry.wav` | Classic mix | Levels 2, 9, 11-14, 16-19 (default for non-themed levels) |
+| `assets/carnivallevel.wav` | Circus mix | Level 15 (Circus) |
 | `assets/waterlevel.wav` | Swim mix | Level 3 (Water) |
 | `assets/moonlevel.wav` | Moon mix | Level 4 (Moon) |
 | `assets/lavalevel.wav` | Volcano mix | Level 5 (Volcano) |
