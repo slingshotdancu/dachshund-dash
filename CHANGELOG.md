@@ -1,5 +1,24 @@
 # Dachshund Dash Changelog
 
+## 2026-12-24
+### Hearts show health, cleaner barks, and a faster dark level
+- The hearts at the top of the screen now show health: one empties per hit and pickups refill it. Lives still appear on the You Fainted screen. The snapshot card there says "Hearts" instead of "Lives" for health.
+- Removed the "Continue keeps this level progress..." line from the You Fainted screen; it ran past the edge of the card.
+- Barks no longer draw a circle or tinted box, only the sound waves. The super bark's expanding white circle is now large sound waves going out both ways.
+- Level 7 with the lights off drew Henry twice per frame with a live blur on every shape, which slowed the whole game. Henry is now drawn once over a glow that is painted once and reused.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-hearts-bark-dark.js`. On a slowed-down CPU, lights-off speed went from 68% to 81% of lights-on speed.
+
+![Two of three hearts left after one hit](changelog/2026-12-24-hearts.png)
+
+![You Fainted screen without the bottom line](changelog/2026-12-24-fainted.png)
+
+![Bark with only sound waves](changelog/2026-12-24-bark.png)
+
+![Super bark with large sound waves](changelog/2026-12-24-super-bark.png)
+
+![Level 7 with the lights off](changelog/2026-12-24-lights-off.png)
+
 ## 2026-12-23
 ### Level 9 gets its own music
 - Level 9 (Tunnel) now loops `assets/tunnellevel.wav` instead of the classic track. Level 16, which also uses digging, keeps the classic track.

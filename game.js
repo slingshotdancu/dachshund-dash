@@ -5799,9 +5799,32 @@ function drawLightSwitch(light) {
   ctx.fill();
 }
 
+function isLevelDark(level, now) {
+  return Boolean(level.dark) && !(level.darkRevealUntil > now);
+}
+
+// Warm halo behind Henry in the dark, painted once and reused. A live canvas shadow
+// here blurs every shape of the dog each frame, which slows the whole game down.
+let darkDogGlowSprite = null;
+function drawDarkDogGlow(dog) {
+  const size = 128;
+  if (!darkDogGlowSprite) {
+    darkDogGlowSprite = document.createElement("canvas");
+    darkDogGlowSprite.width = size;
+    darkDogGlowSprite.height = size;
+    const g = darkDogGlowSprite.getContext("2d");
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, "rgba(255, 243, 189, 0.85)");
+    grad.addColorStop(0.55, "rgba(255, 243, 189, 0.5)");
+    grad.addColorStop(1, "rgba(255, 243, 189, 0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  }
+  ctx.drawImage(darkDogGlowSprite, dog.x - 24, dog.y - 24, dog.w + 48, dog.h + 48);
+}
+
 function drawDarknessOverlay(level) {
-  if (!level.dark) return;
-  if (level.darkRevealUntil > Date.now()) return;
+  if (!isLevelDark(level, Date.now())) return;
   const lights = level.lightSwitches || [];
   const onCount = lights.filter((light) => light.on).length;
 
@@ -5825,6 +5848,7 @@ function drawDarknessOverlay(level) {
     const x = light.x + light.w / 2 - state.cameraX;
     const y = light.y + light.h / 2;
     const radius = light.on ? 120 : DARK_SWITCH_BEACON_RADIUS + Math.sin(Date.now() * 0.008) * 6;
+    if (x + radius < 0 || x - radius > canvas.width) continue;
     const innerRadius = light.on ? 12 : 6;
     const centerAlpha = light.on ? 0.95 : 0.58;
     const edgeAlpha = light.on ? 0 : 0.06;
@@ -6520,9 +6544,25 @@ function drawBarkWave(wave) {
       ctx.stroke();
     }
   }
+}
 
-  ctx.fillStyle = `rgba(159, 246, 255, ${Math.max(alpha * 0.15, 0)})`;
-  ctx.fillRect(wave.x, wave.y, wave.w, wave.h);
+// Super bark: sound waves sweeping out from Henry to both sides of the screen.
+function drawSuperBarkWaves(cx, cy, progress) {
+  const reach = progress * canvas.width;
+  ctx.save();
+  ctx.strokeStyle = `rgba(159, 246, 255, ${1 - progress})`;
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 4; i++) {
+    const r = reach - i * 34;
+    if (r < 30) break;
+    for (const facing of [0, Math.PI]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, facing - 0.5, facing + 0.5);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 function drawBossProjectile(p) {
@@ -7036,13 +7076,6 @@ function drawHenryFigure(opts) {
     ctx.lineWidth = 1.6;
   }
 
-  if (barkFlash) {
-    ctx.fillStyle = "#bff8ff";
-    ctx.beginPath();
-    ctx.arc(89, 12, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
   if (sneezing) {
     ctx.fillStyle = "rgba(200, 220, 255, 0.75)";
     for (let i = 0; i < 3; i++) {
@@ -7071,10 +7104,6 @@ function drawDachshund(dog) {
 
   ctx.save();
   if (invulnerable && Math.floor(now / 80) % 2 === 0) ctx.globalAlpha *= 0.45;
-  if (levelRuntime.dark && !(levelRuntime.darkRevealUntil > now)) {
-    ctx.shadowColor = "rgba(255, 243, 189, 0.7)";
-    ctx.shadowBlur = 18;
-  }
   if (backflipping) {
     const duration = 900;
     const progress = 1 - Math.max(0, state.backflipUntil - now) / duration;
@@ -7235,9 +7264,9 @@ function drawCapeIcon(x, y, active, secondsLeft) {
 }
 
 function drawLivesHUD() {
-  // Remaining continues shown as hearts, placed to the right of the bark/cape icons.
-  const total = LEVEL_RESPAWNS;
-  const left = Math.max(0, state.levelRespawnsLeft);
+  // Current health shown as hearts, placed to the right of the bark/cape icons.
+  const total = MAX_LIVES;
+  const left = Math.max(0, state.lives);
   ctx.save();
   for (let i = 0; i < total; i++) {
     ctx.save();
@@ -7298,7 +7327,7 @@ function drawBonesHUD(total, collected) {
   const margin = 12;
   const rowH = 26;
   // Wrap onto extra rows instead of running into the hearts on the left.
-  const heartsRight = 136 + LEVEL_RESPAWNS * 28;
+  const heartsRight = 136 + MAX_LIVES * 28;
   const maxPerRow = Math.max(1, Math.floor((canvas.width - margin - heartsRight + gap) / (w + gap)));
   const rows = Math.max(1, Math.ceil(total / maxPerRow));
   const perRow = Math.ceil(total / rows);
@@ -7620,7 +7649,7 @@ function drawRunSnapshotCard(level, options = {}) {
   const showAbilities = options.showAbilities !== false;
   const cardW = 370;
   const extraLines = (showAbilities ? 1 : 0) + (bossLine ? 1 : 0) + (footer ? 1 : 0);
-  const cardH = 74 + extraLines * 24;
+  const cardH = 88 + extraLines * 24;
   const x = canvas.width / 2 - cardW / 2;
 
   ctx.save();
@@ -7640,7 +7669,7 @@ function drawRunSnapshotCard(level, options = {}) {
   ctx.font = "15px 'Roboto', system-ui";
   ctx.fillStyle = "#d9fbff";
   ctx.fillText(`Bones: ${state.bonesCollected}/${state.totalBones}`, x + 16, y + 52);
-  ctx.fillText(`Lives: ${state.lives}/${MAX_LIVES} • Continues: ${state.levelRespawnsLeft}`, x + 16, y + 74);
+  ctx.fillText(`Hearts: ${Math.max(0, state.lives)}/${MAX_LIVES} • Continues: ${state.levelRespawnsLeft}`, x + 16, y + 74);
 
   let lineY = y + 98;
   if (showAbilities) {
@@ -7979,8 +8008,7 @@ function drawOverlay() {
     drawRunSnapshotCard(levelRuntime, {
       title: `${levelRuntime.name} recovery snapshot`,
       y: canvas.height / 2 + 32,
-      accent: "rgba(255, 205, 132, 0.36)",
-      footer: state.levelRespawnsLeft > 0 ? "Continue keeps this level progress. Quit returns to the title screen." : "No continues remain for this level."
+      accent: "rgba(255, 205, 132, 0.36)"
     });
     drawDeadDog(canvas.width / 2, canvas.height / 2 + 196);
     ctx.textAlign = "start";
@@ -8189,7 +8217,8 @@ function render() {
   if (state.toyProjectile) drawToyProjectile(state.toyProjectile);
   drawFlag(level.finishFlag);
   drawPawAura(state.dog);
-  drawCircusAwareDog(level);
+  // In the dark, Henry is drawn once, on top of the darkness overlay.
+  if (!isLevelDark(level, now)) drawCircusAwareDog(level);
   drawCircusHoopFronts(level, now);
   drawCircusBallAndTimer(level, now);
 
@@ -8223,11 +8252,10 @@ function render() {
     ctx.stroke();
     ctx.restore();
   }
-  if (level.dark && !(level.darkRevealUntil > Date.now())) {
+  if (isLevelDark(level, now)) {
     ctx.save();
     ctx.translate(-state.cameraX, 0);
-    ctx.shadowColor = "rgba(255, 243, 189, 0.78)";
-    ctx.shadowBlur = 22;
+    drawDarkDogGlow(state.dog);
     drawDachshund(state.dog);
     ctx.restore();
   }
@@ -8250,18 +8278,9 @@ function render() {
   if (state.barkBlast) {
     const elapsed = now - state.barkBlast.startedAt;
     const progress = Math.min(1, elapsed / state.barkBlast.duration);
-    const maxR = Math.hypot(canvas.width, canvas.height) * 1.2;
-    const r = progress * maxR;
     const cx = state.dog.x + state.dog.w * 0.5 - state.cameraX;
-    const cy = state.dog.y + state.dog.h * 0.5;
-    const grad = ctx.createRadialGradient(cx, cy, Math.max(6, r * 0.06), cx, cy, r);
-    grad.addColorStop(0, "rgba(255,255,255,0.7)");
-    grad.addColorStop(0.35, "rgba(255,255,255,0.35)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    const cy = state.dog.y + state.dog.h * 0.5 - state.cameraY;
+    drawSuperBarkWaves(cx, cy, progress);
     if (elapsed >= state.barkBlast.duration) state.barkBlast = null;
   }
 
