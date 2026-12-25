@@ -9570,214 +9570,311 @@ function drawRunSnapshotCard(level, options = {}) {
   ctx.restore();
 }
 
-// Cartoon portrait of Henry (front view) matching the in-game character, centered at (0, 0), ~200px tall.
-function drawHenryPortrait(c = ctx) {
-  const fur = "#211a17";
-  const earFur = "#17110f";
-  const tan = "#b8763a";
-  const tanHi = "#d89a55";
-  const outline = "#0c0908";
-  c.lineJoin = "round";
-  c.lineCap = "round";
-  c.strokeStyle = outline;
-  c.lineWidth = 3.5;
+// ---- Sausage lettering: hand-drawn alphabet used for the logo and big titles ----
+// Each glyph is [width, stroke path] on a 100-unit tall centre line.
+const SAUSAGE_GLYPHS = {
+  A: [68, "M0 100L34 0L68 100M12 66H56"],
+  B: [56, "M0 0V100H30C66 100 66 49 30 49H0H26C58 49 58 0 26 0H0"],
+  C: [60, "M60 18C44 -8 0 -8 0 50C0 108 44 108 60 82"],
+  D: [64, "M0 0V100H22C78 100 78 0 22 0Z"],
+  E: [50, "M50 0H0V100H50M0 50H42"],
+  F: [50, "M50 0H0V100M0 50H42"],
+  G: [64, "M62 18C46 -8 0 -8 0 50C0 108 64 110 64 58H42"],
+  H: [60, "M0 0V100M60 0V100M0 50H60"],
+  I: [0, "M0 0V100"],
+  J: [44, "M44 0V68C44 110 0 110 0 76"],
+  K: [56, "M0 0V100M54 0L2 58M22 42L56 100"],
+  L: [46, "M0 0V100H46"],
+  M: [78, "M0 100V0L39 62L78 0V100"],
+  N: [60, "M0 100V0L60 100V0"],
+  O: [68, "M34 0C-11 0 -11 100 34 100C79 100 79 0 34 0Z"],
+  P: [56, "M0 100V0H28C66 0 66 58 28 58H0"],
+  Q: [68, "M34 0C-11 0 -11 100 34 100C79 100 79 0 34 0ZM44 74L68 104"],
+  R: [56, "M0 100V0H28C66 0 66 56 28 56H0M28 56L56 100"],
+  S: [56, "M54 16C42 -7 0 -7 2 24C4 54 56 44 56 76C56 108 8 107 0 83"],
+  T: [62, "M0 0H62M31 0V100"],
+  U: [60, "M0 0V62C0 113 60 113 60 62V0"],
+  V: [64, "M0 0L32 100L64 0"],
+  W: [88, "M0 0L20 100L44 28L68 100L88 0"],
+  X: [58, "M0 0L58 100M58 0L0 100"],
+  Y: [60, "M0 0L30 50L60 0M30 50V100"],
+  Z: [54, "M0 0H54L0 100H54"],
+  0: [58, "M29 0C-10 0 -10 100 29 100C68 100 68 0 29 0Z"],
+  1: [20, "M0 18L20 0V100"],
+  2: [56, "M2 22C8 -10 56 -8 54 26C53 52 0 76 0 100H56"],
+  3: [54, "M2 12C18 -9 54 -4 51 24C49 44 34 48 22 48C38 48 56 54 54 76C52 106 14 108 0 86"],
+  4: [62, "M46 100V0L0 68H62"],
+  5: [54, "M50 0H8L4 46C24 32 56 40 54 70C52 104 14 108 0 88"],
+  6: [56, "M46 0C16 10 0 40 0 68C0 111 56 111 56 70C56 32 8 34 1 64"],
+  7: [54, "M0 0H54L18 100"],
+  8: [56, "M28 48C-6 46 -2 0 28 0C58 0 62 46 28 48C-10 50 -10 100 28 100C66 100 66 50 28 48Z"],
+  9: [56, "M10 100C40 90 56 60 56 32C56 -11 0 -11 0 30C0 68 48 66 55 36"],
+  "!": [0, "M0 0V56M0 99V100"],
+  "-": [30, "M0 52H30"],
+  "'": [0, "M0 0V16"],
+};
+// Logo letters whose crossbar is replaced by something drawn separately.
+const SAUSAGE_OPEN_A = [68, "M0 100L34 0L68 100"];
+const SAUSAGE_OPEN_H = [60, "M0 0V100M60 0V100"];
+const SAUSAGE_STROKE = 27;
+const SAUSAGE_GAP = 12;
+const SAUSAGE_COLORS = {
+  mustard: ["#fff0a0", "#ffc93a", "#f0901c"],
+  ketchup: ["#ff9a78", "#f2503a", "#c4222c"],
+};
+const sausagePathCache = new Map();
 
-  const ear = (side) => {
-    c.save();
-    c.scale(side, 1);
-    c.beginPath();
-    c.moveTo(-30, -44);
-    c.bezierCurveTo(-62, -46, -78, -10, -76, 30);
-    c.bezierCurveTo(-75, 52, -70, 66, -64, 74);
-    c.quadraticCurveTo(-58, 84, -52, 74);
-    c.quadraticCurveTo(-46, 86, -40, 72);
-    c.quadraticCurveTo(-32, 80, -30, 64);
-    c.bezierCurveTo(-36, 40, -40, 10, -34, -10);
-    c.closePath();
-    c.fillStyle = earFur;
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#3b2f2a";
-    c.lineWidth = 2.4;
-    for (const [x0, x1] of [[-62, -64], [-52, -54], [-43, -44]]) {
-      c.beginPath();
-      c.moveTo(x0 + 4, -14);
-      c.quadraticCurveTo(x0 - 4, 20, x1, 60);
-      c.stroke();
-    }
-    c.strokeStyle = outline;
-    c.lineWidth = 3.5;
-    c.restore();
-  };
-  ear(-1);
-  ear(1);
-
-  // Head
-  c.beginPath();
-  c.moveTo(0, -66);
-  c.bezierCurveTo(30, -66, 46, -42, 44, -14);
-  c.bezierCurveTo(42, 14, 34, 40, 0, 52);
-  c.bezierCurveTo(-34, 40, -42, 14, -44, -14);
-  c.bezierCurveTo(-46, -42, -30, -66, 0, -66);
-  c.closePath();
-  c.fillStyle = fur;
-  c.fill();
-  c.stroke();
-  c.strokeStyle = "#3b2f2a";
-  c.lineWidth = 3;
-  c.beginPath();
-  c.moveTo(-16, -56);
-  c.quadraticCurveTo(0, -62, 16, -56);
-  c.stroke();
-  c.strokeStyle = outline;
-  c.lineWidth = 3.5;
-
-  // Tan muzzle
-  c.fillStyle = tan;
-  c.beginPath();
-  c.moveTo(-24, 14);
-  c.bezierCurveTo(-26, 0, -12, -6, 0, -6);
-  c.bezierCurveTo(12, -6, 26, 0, 24, 14);
-  c.bezierCurveTo(22, 34, 12, 46, 0, 48);
-  c.bezierCurveTo(-12, 46, -22, 34, -24, 14);
-  c.closePath();
-  c.fill();
-  c.fillStyle = tanHi;
-  c.beginPath();
-  c.ellipse(0, 6, 12, 6, 0, 0, Math.PI * 2);
-  c.fill();
-  // Dark stripe down the bridge of the nose
-  c.fillStyle = fur;
-  c.beginPath();
-  c.moveTo(-6, -8);
-  c.quadraticCurveTo(0, 2, 6, -8);
-  c.lineTo(4, -30);
-  c.lineTo(-4, -30);
-  c.closePath();
-  c.fill();
-
-  // Tan eyebrows
-  c.fillStyle = tanHi;
-  for (const side of [-1, 1]) {
-    c.beginPath();
-    c.ellipse(side * 19, -38, 7, 4.5, side * 0.25, 0, Math.PI * 2);
-    c.fill();
-  }
-
-  // Eyes
-  for (const side of [-1, 1]) {
-    const ex = side * 19;
-    const ey = -20;
-    c.fillStyle = "#fdf6e8";
-    c.beginPath();
-    c.ellipse(ex, ey, 10, 11.5, 0, 0, Math.PI * 2);
-    c.fill();
-    c.lineWidth = 2.5;
-    c.stroke();
-    c.fillStyle = "#120c09";
-    c.beginPath();
-    c.ellipse(ex, ey + 1.5, 7, 8, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "#fff";
-    c.beginPath();
-    c.arc(ex + 2.5, ey - 2.5, 2.8, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.arc(ex - 2.5, ey + 4, 1.2, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.lineWidth = 3.5;
-
-  // Open smiling mouth with tongue
-  c.fillStyle = "#4a1414";
-  c.beginPath();
-  c.moveTo(-15, 22);
-  c.quadraticCurveTo(0, 30, 15, 22);
-  c.quadraticCurveTo(12, 40, 0, 41);
-  c.quadraticCurveTo(-12, 40, -15, 22);
-  c.closePath();
-  c.fill();
-  c.lineWidth = 2.5;
-  c.stroke();
-  c.fillStyle = "#ef6f86";
-  c.beginPath();
-  c.moveTo(-9, 30);
-  c.quadraticCurveTo(0, 26, 9, 30);
-  c.bezierCurveTo(10, 44, 6, 52, 0, 52);
-  c.bezierCurveTo(-6, 52, -10, 44, -9, 30);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.strokeStyle = "#c24a62";
-  c.lineWidth = 1.8;
-  c.beginPath();
-  c.moveTo(0, 33);
-  c.lineTo(0, 45);
-  c.stroke();
-  c.strokeStyle = outline;
-
-  // Nose
-  c.fillStyle = "#070505";
-  c.beginPath();
-  c.moveTo(0, 18);
-  c.bezierCurveTo(-12, 16, -14, 4, -8, 2);
-  c.quadraticCurveTo(0, 0, 8, 2);
-  c.bezierCurveTo(14, 4, 12, 16, 0, 18);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "rgba(255,255,255,0.55)";
-  c.beginPath();
-  c.ellipse(-3, 5.5, 4, 2, -0.2, 0, Math.PI * 2);
-  c.fill();
+function sausagePath(d) {
+  if (!sausagePathCache.has(d)) sausagePathCache.set(d, new Path2D(d));
+  return sausagePathCache.get(d);
 }
 
-function drawLogo(x, y, scale = 0.5, c = ctx) {
-  // scale kept for compatibility: 0.35 gives the default ~150px badge.
-  const r = 210 * scale;
-  c.save();
-  const glow = c.createRadialGradient(x, y, r * 0.6, x, y, r * 1.6);
-  glow.addColorStop(0, "rgba(121, 225, 255, 0.22)");
-  glow.addColorStop(1, "rgba(121, 225, 255, 0)");
-  c.fillStyle = glow;
-  c.beginPath();
-  c.arc(x, y, r * 1.6, 0, Math.PI * 2);
-  c.fill();
+// Paints one glyph layer in glyph units; callers set the transform.
+function paintSausageGlyph(glyph, layer, colors) {
+  const path = sausagePath(glyph[1]);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (layer === "outline") {
+    ctx.strokeStyle = HENRY_OUTLINE;
+    ctx.lineWidth = SAUSAGE_STROKE + 13;
+    ctx.stroke(path);
+    ctx.save();
+    ctx.translate(0, 9);
+    ctx.stroke(path);
+    ctx.restore();
+    return;
+  }
+  const grad = ctx.createLinearGradient(0, -14, 0, 114);
+  grad.addColorStop(0, colors[0]);
+  grad.addColorStop(0.45, colors[1]);
+  grad.addColorStop(1, colors[2]);
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = SAUSAGE_STROKE;
+  ctx.stroke(path);
+  ctx.save();
+  ctx.translate(-4, -5);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+  ctx.lineWidth = 4.5;
+  ctx.stroke(path);
+  ctx.restore();
+}
 
-  const bg = c.createLinearGradient(x, y - r, x, y + r);
-  bg.addColorStop(0, "#9fe2ff");
-  bg.addColorStop(1, "#4fa6e0");
-  c.fillStyle = bg;
-  c.strokeStyle = "#e9f8ff";
-  c.lineWidth = 5;
-  c.beginPath();
-  c.arc(x, y, r, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
+function layoutSausageText(glyphs) {
+  let x = SAUSAGE_STROKE / 2;
+  const placed = glyphs.map((glyph) => {
+    if (!glyph) {
+      x += 48;
+      return null;
+    }
+    const at = x;
+    x += glyph[0] + SAUSAGE_STROKE + SAUSAGE_GAP;
+    return { glyph, x: at };
+  }).filter(Boolean);
+  return { placed, width: x - SAUSAGE_GAP - SAUSAGE_STROKE / 2 };
+}
 
-  c.beginPath();
-  c.arc(x, y, r - 2.5, 0, Math.PI * 2);
-  c.clip();
-  c.translate(x, y + r * 0.08);
-  c.scale(r / 95, r / 95);
-  drawHenryPortrait(c);
-  c.restore();
+// Draws a centred title. `height` is the full letter height; `baseline` its bottom edge.
+function drawSausageText(text, cx, baseline, height, colors = SAUSAGE_COLORS.mustard) {
+  const { placed, width } = layoutSausageText([...text.toUpperCase()].map((ch) => SAUSAGE_GLYPHS[ch]));
+  const scale = Math.min(height / (100 + SAUSAGE_STROKE), (canvas.width - 60) / width);
+  ctx.save();
+  ctx.translate(cx - (width * scale) / 2, baseline - (100 + SAUSAGE_STROKE / 2) * scale);
+  ctx.scale(scale, scale);
+  for (const layer of ["outline", "fill"]) {
+    placed.forEach(({ glyph, x }, i) => {
+      ctx.save();
+      ctx.translate(x, i % 2 ? 3 : -3);
+      paintSausageGlyph(glyph, layer, colors);
+      ctx.restore();
+    });
+  }
+  ctx.restore();
+}
+
+// Henry with an extra-long middle. x/y is the figure origin; `stretch` is in figure units.
+function drawStretchedHenry(x, y, scale, stretch, now) {
+  const runPhase = now * 0.014;
+  const wag = Math.sin(now * 0.02) * 0.7;
+  const rearCut = 26;
+  const frontCut = 42;
+  const mid = stretch + frontCut - rearCut;
+  // The lower clip is wider so a swinging paw is never cut off.
+  const half = (clipX, offset) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clipX, -60, 100, 92.6);
+    ctx.rect(clipX - 9, 32.6, 118, 60);
+    ctx.clip();
+    ctx.translate(offset, 0);
+    drawHenryFigure({ runPhase, moving: true, wag, now });
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Middle section, matching the back line and belly fringe of drawHenryFigure.
+  // It runs slightly under both ends so no seam shows.
+  ctx.save();
+  const scallops = Math.max(1, Math.round(mid / 8));
+  const step = mid / scallops;
+  ctx.translate(rearCut, Math.abs(Math.sin(runPhase)) * -1.2);
+  const belly = () => {
+    for (let i = scallops; i > 0; i--) {
+      ctx.quadraticCurveTo((i - 0.5) * step, 32.5, (i - 1) * step, 29);
+    }
+  };
+  ctx.fillStyle = HENRY_FUR;
+  ctx.beginPath();
+  ctx.moveTo(-1.5, 8.4);
+  ctx.lineTo(mid + 1.5, 8.2);
+  ctx.lineTo(mid + 1.5, 29);
+  ctx.lineTo(mid, 29);
+  belly();
+  ctx.lineTo(-1.5, 29);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-1.5, 8.4);
+  ctx.lineTo(mid + 1.5, 8.2);
+  ctx.moveTo(mid, 29);
+  belly();
+  ctx.stroke();
+  ctx.strokeStyle = HENRY_FUR_HI;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0, 10.7);
+  ctx.lineTo(mid, 10.6);
+  ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let sx = 6; sx < mid - 4; sx += 11) {
+    ctx.moveTo(sx, 16);
+    ctx.quadraticCurveTo(sx + 4, 18, sx + 2, 23);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  half(rearCut - 100, 0);
+  half(rearCut + mid, stretch);
+  ctx.restore();
+}
+
+// The game's wordmark: "DACHSHUND" over a "DASH" whose A and H crossbars are Henry himself.
+function drawWordmark(cx, top, now) {
+  // Top word, arched, with a bone for the A's crossbar.
+  const word = [..."DACHSHUND"].map((ch) => (ch === "A" ? SAUSAGE_OPEN_A : SAUSAGE_GLYPHS[ch]));
+  const upper = layoutSausageText(word);
+  const upperScale = 0.68;
+  const eachUpper = (draw) => {
+    upper.placed.forEach(({ glyph, x }, i) => {
+      const mid = x + glyph[0] / 2 - upper.width / 2;
+      const t = mid / (upper.width / 2);
+      ctx.save();
+      ctx.translate(cx + mid * upperScale, top + 10 + t * t * 26 + Math.sin(now * 0.003 + i * 0.6) * 2);
+      ctx.rotate(t * 0.12);
+      ctx.scale(upperScale, upperScale);
+      ctx.translate(-glyph[0] / 2, 0);
+      draw(glyph);
+      ctx.restore();
+    });
+  };
+  eachUpper((glyph) => paintSausageGlyph(glyph, "outline"));
+  eachUpper((glyph) => {
+    paintSausageGlyph(glyph, "fill", SAUSAGE_COLORS.ketchup);
+    if (glyph === SAUSAGE_OPEN_A) {
+      ctx.translate(34, 68);
+      ctx.rotate(-0.08);
+      ctx.scale(2.7, 2.7);
+      drawBoneShape();
+    }
+  });
+
+  // Big word, leaning into the run. Henry goes behind D and S, in front of A and H.
+  const lower = layoutSausageText([SAUSAGE_GLYPHS.D, SAUSAGE_OPEN_A, SAUSAGE_GLYPHS.S, SAUSAGE_OPEN_H]);
+  const scale = 1.3;
+  const left = cx - (lower.width * scale) / 2 - 14;
+  const lowerTop = top + 142;
+  const eachLower = (which, layer) => {
+    for (const i of which) {
+      const { glyph, x } = lower.placed[i];
+      ctx.save();
+      ctx.translate(left + x * scale, lowerTop);
+      ctx.transform(1, 0, -0.1, 1, 6, 0);
+      ctx.scale(scale, scale);
+      paintSausageGlyph(glyph, layer, SAUSAGE_COLORS.mustard);
+      ctx.restore();
+    }
+  };
+  const henryScale = 2.3;
+  const henryX = left - 72;
+  const headX = left + lower.width * scale + 4;
+  eachLower([1, 3], "outline");
+  eachLower([1, 3], "fill");
+  drawStretchedHenry(henryX, lowerTop + 24, henryScale, (headX - henryX) / henryScale - 46, now);
+  eachLower([0, 2], "outline");
+  eachLower([0, 2], "fill");
+}
+
+// Sunny backdrop for the start screen, scrolling by as the logo's Henry runs.
+function drawStartBackdrop(now) {
+  const w = canvas.width;
+  const h = canvas.height;
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, "#4fa9e2");
+  sky.addColorStop(1, "#d3f1fb");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.translate(w / 2, 220);
+  ctx.rotate(now * 0.00004);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.13)";
+  for (let i = 0; i < 14; i++) {
+    ctx.rotate((Math.PI * 2) / 14);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(700, -78);
+    ctx.lineTo(700, 78);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const hills = (color, spacing, radius, y, speed) => {
+    ctx.fillStyle = color;
+    const shift = (now * speed) % spacing;
+    for (let x = -shift - spacing; x < w + spacing * 2; x += spacing) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius, radius * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  hills("#8cc98a", 300, 210, 500, 0.012);
+  hills("#5fa866", 240, 165, 530, 0.03);
+
+  const groundY = h - 44;
+  ctx.fillStyle = "#8a5a3c";
+  ctx.fillRect(0, groundY, w, 44);
+  ctx.fillStyle = "#6fc25a";
+  ctx.fillRect(0, groundY, w, 12);
+  ctx.fillStyle = HENRY_OUTLINE;
+  ctx.fillRect(0, groundY - 3, w, 3);
+  ctx.fillStyle = "#6d432b";
+  for (let x = -((now * 0.09) % 80); x < w; x += 80) {
+    ctx.fillRect(x, groundY + 22, 26, 5);
+    ctx.fillRect(x + 42, groundY + 33, 16, 4);
+  }
 }
 
 function drawOverlay() {
   if (state.mode === "playing") return;
 
   if (state.mode === "start") {
-    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    grad.addColorStop(0, "#0a0f1e");
-    grad.addColorStop(1, "#0f1c35");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const bob = Math.sin(Date.now() * 0.003) * 4;
-    drawLogo(canvas.width / 2, canvas.height / 2 - 60 + bob, 0.52);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "300 56px 'Roboto Light', 'Roboto', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText("Dachshund Dash", canvas.width / 2, canvas.height / 2 + 104);
+    const now = Date.now();
+    drawStartBackdrop(now);
+    drawWordmark(canvas.width / 2, 48, now);
     drawStartPromptCard(canvas.height / 2 + 160, "▶ Start");
     ctx.textAlign = "start";
     return;
@@ -9787,13 +9884,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "300 52px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.shadowColor = "rgba(6, 18, 40, 0.75)";
-    ctx.shadowBlur = 10;
-    ctx.fillText(levelRuntime.name, canvas.width / 2, canvas.height / 2);
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
+    drawSausageText(levelRuntime.name, canvas.width / 2, canvas.height / 2 + 8, 82);
     const tags = [];
     if (levelRuntime.water) tags.push("Swim");
     if (levelRuntime.moon) tags.push("Moon");
@@ -9823,13 +9915,7 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#d9fbff";
-    ctx.font = "300 42px 'Roboto Light', 'Roboto', system-ui";
-    ctx.textAlign = "center";
-    ctx.shadowColor = "rgba(6, 18, 40, 0.75)";
-    ctx.shadowBlur = 10;
-    ctx.fillText(`${levelRuntime.name} CLEAR!`, canvas.width / 2, 96);
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
+    drawSausageText(`${levelRuntime.name} CLEAR!`, canvas.width / 2, 126, 66);
     ctx.textAlign = "start";
     return;
   }
@@ -9838,9 +9924,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "300 48px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2 - 108);
+    drawSausageText("PAUSED", canvas.width / 2, canvas.height / 2 - 82, 78);
     ctx.font = "22px 'Roboto', 'Roboto', system-ui";
     if (state.pauseMenu === "main") {
       const sel = state.pauseOptionIndex || 0;
@@ -9881,9 +9966,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "300 44px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("YOU FAINTED", canvas.width / 2, canvas.height / 2 - 70);
+    drawSausageText("YOU FAINTED", canvas.width / 2, canvas.height / 2 - 76, 70, SAUSAGE_COLORS.ketchup);
     ctx.font = "20px 'Roboto', 'Roboto', system-ui";
     ctx.fillText(`Lives left: ${"🐶".repeat(Math.max(0, state.levelRespawnsLeft))}`, canvas.width / 2, canvas.height / 2 - 42);
     ctx.fillText(`C to Continue (${state.levelRespawnsLeft} left) • Q to Quit`, canvas.width / 2, canvas.height / 2 - 16);
@@ -9904,9 +9988,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "300 50px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 56);
+    drawSausageText("GAME OVER", canvas.width / 2, canvas.height / 2 - 62, 78, SAUSAGE_COLORS.ketchup);
     ctx.font = "20px 'Roboto', 'Roboto', system-ui";
     ctx.fillText("No continues left this run.", canvas.width / 2, canvas.height / 2 - 26);
     ctx.fillText("Keyboard: Q / Enter / Space to restart", canvas.width / 2, canvas.height / 2);
@@ -9928,9 +10011,8 @@ function drawOverlay() {
   ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#fff";
-  ctx.font = "300 46px 'Roboto Light', 'Roboto', system-ui";
   ctx.textAlign = "center";
-  ctx.fillText(state.mode === "won" ? "ALL LEVELS CLEAR!" : "YOU LOST", canvas.width / 2, canvas.height / 2 - 10);
+  drawSausageText(state.mode === "won" ? "ALL LEVELS CLEAR!" : "YOU LOST", canvas.width / 2, canvas.height / 2 - 14, 76);
   ctx.font = "22px 'Roboto', 'Roboto', system-ui";
   ctx.fillText("Press R (or tap ▲) to restart", canvas.width / 2, canvas.height / 2 + 30);
   ctx.textAlign = "start";
@@ -10154,8 +10236,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
-    ctx.font = "300 52px 'Roboto Light', 'Roboto', system-ui";
-    ctx.fillText("NOON SIREN!", canvas.width / 2, canvas.height / 2 - 10);
+    drawSausageText("NOON SIREN!", canvas.width / 2, canvas.height / 2 - 20, 80, SAUSAGE_COLORS.ketchup);
     ctx.font = "20px 'Roboto', system-ui";
     ctx.fillText("Throw the toy to defeat the paralyzing howl-inducing machine!", canvas.width / 2, canvas.height / 2 + 24);
     ctx.restore();
@@ -11200,10 +11281,8 @@ function startAfterFonts() {
     requestAnimationFrame(loop);
   };
   if (document.fonts && document.fonts.load) {
-    Promise.all([
-      document.fonts.load("16px 'Roboto'"),
-      document.fonts.load("300 56px 'Roboto Light'"),
-    ])
+    document.fonts
+      .load("16px 'Roboto'")
       .then(() => document.fonts.ready)
       .then(begin)
       .catch(begin);
