@@ -1,6 +1,17 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-25
+### Custom Dachshund Dash logo and lettering
+- The start screen now shows a hand-drawn logo. An extra-long Henry runs through "DASH", and his body forms the crossbars of the A and the H. A bone forms the crossbar of the A in "DACHSHUND".
+- Replaced the dark start screen and round portrait badge with a sunny backdrop that scrolls by as Henry runs.
+- Level names, level clear, pause, fainted, game over, win and noon siren titles use the same chunky lettering. It is drawn in canvas, so it needs no font file.
+- Changed `game.js` and `styles.css`.
+- Verified with `node --check game.js` and `node tmp/verify-logo.js`.
+
+![Start screen with Henry running through the logo](changelog/2026-12-25-logo-start.png)
+
+![Level name in the new lettering](changelog/2026-12-25-logo-level.png)
+
 ### Same game speed on every screen
 - The game moved a fixed amount per screen refresh, so it ran twice as fast on a 120 Hz display as on a 60 Hz one. The main loop now always runs 60 updates per second, whatever the refresh rate.
 - After a long stall, such as a hidden tab, it skips the lost time instead of racing to catch up.
