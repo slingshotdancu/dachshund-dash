@@ -99,6 +99,7 @@ If iPhone Safari warns about the certificate, install and trust `.cert/cert.pem`
 
 ### Level 20 Boss — The Mailman
 - One-screen arena: a living room with a bay window
+- Jump and bark to knock him down (one super bark or three regular barks); his mail spills into the room
 - Face his letters to catch them in Henry's mouth (up to 3); letters that hit Henry's back hurt
 - Bark to throw a letter back; 5 hits break the window
 - Then jump and grab his shorts; 5 rips win the level (no bones or flag)

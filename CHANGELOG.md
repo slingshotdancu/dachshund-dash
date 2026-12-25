@@ -1,6 +1,23 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-25
+### Mailman level: new opening, new art, and a mail truck getaway
+- The level now opens with the mailman strolling past with a handful of mail. Jump and bark to knock him down: one super bark or three regular barks. Barks from the floor pass under the window.
+- When he goes down, seven letters flutter into the room. Spilled mail never hurts and can be picked up off the floor. He then gets up and throws letters as before.
+- His lines are printed straight on the screen instead of in a speech bubble.
+- Redrew the houses, trees, street and mailman with the outlines, shading and rounded shapes used for Henry and the villains, over the same sky and hills as the outdoor levels.
+- After the fifth rip he runs to his mail truck, promises to be back tomorrow, and drives off.
+- Changed `game.js`, `README.md`, and `LEVEL_GUIDE.md`.
+- Verified with `node --check game.js` and `node tmp/verify-mailman.js`, which plays the level through with key presses.
+
+![Mailman strolling past with a handful of mail](changelog/2026-12-25-mailman-v2-stroll.png)
+
+![Mailman knocked down with his mail flying](changelog/2026-12-25-mailman-v2-down.png)
+
+![Henry hanging from the mailman's shorts](changelog/2026-12-25-mailman-v2-rip.png)
+
+![Mailman driving off in his truck](changelog/2026-12-25-mailman-v2-truck.png)
+
 ### Level 15 hearts can be picked up
 - Both hearts in Level 15 had no size, so Henry walked through them. They now restore a heart like the others.
 - Changed `game.js`.
