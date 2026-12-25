@@ -1,6 +1,12 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-25
+### Same game speed on every screen
+- The game moved a fixed amount per screen refresh, so it ran twice as fast on a 120 Hz display as on a 60 Hz one. The main loop now always runs 60 updates per second, whatever the refresh rate.
+- After a long stall, such as a hidden tab, it skips the lost time instead of racing to catch up.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-frame-rate.js`, which compares running, jumping and enemy movement from 30 to 240 Hz.
+
 ### Mailman level: new opening, new art, and a mail truck getaway
 - The level now opens with the mailman strolling past with a handful of mail. Jump and bark to knock him down: one super bark or three regular barks. Barks from the floor pass under the window.
 - When he goes down, seven letters flutter into the room. Spilled mail never hurts and can be picked up off the floor. He then gets up and throws letters as before.

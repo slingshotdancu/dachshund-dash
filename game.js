@@ -10399,11 +10399,31 @@ function render() {
   ctx.restore();
 }
 
-function loop() {
-  update();
+// Movement is tuned in pixels per update, so update() must run 60 times a second
+// no matter how often the screen refreshes.
+const STEP_MS = 1000 / 60;
+const STEP_TOLERANCE_MS = 1.5; // absorbs refresh-timestamp jitter
+const MAX_STEPS_PER_FRAME = 5; // after a long stall, drop time instead of racing to catch up
+let lastFrameAt = null;
+let pendingStepMs = 0;
+
+function loop(frameAt) {
+  requestAnimationFrame(loop);
+  const elapsed = lastFrameAt === null ? STEP_MS : Math.max(0, frameAt - lastFrameAt);
+  lastFrameAt = frameAt;
+  // Treat a roughly 60 Hz frame as exactly one step so motion stays even.
+  pendingStepMs += Math.abs(elapsed - STEP_MS) <= STEP_TOLERANCE_MS ? STEP_MS : elapsed;
+  pendingStepMs = Math.min(pendingStepMs, STEP_MS * MAX_STEPS_PER_FRAME);
+
+  let stepped = false;
+  while (pendingStepMs >= STEP_MS - STEP_TOLERANCE_MS) {
+    pendingStepMs -= STEP_MS;
+    update();
+    stepped = true;
+  }
+  if (!stepped) return;
   render();
   document.body.classList.toggle("start-screen", state.mode === "start");
-  requestAnimationFrame(loop);
 }
 
 function setKey(code, value) {
@@ -11169,7 +11189,7 @@ if (levelSelectEl) {
 function startAfterFonts() {
   const begin = () => {
     goToStartScreen();
-    loop();
+    requestAnimationFrame(loop);
   };
   if (document.fonts && document.fonts.load) {
     document.fonts
