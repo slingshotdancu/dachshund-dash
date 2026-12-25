@@ -670,7 +670,7 @@ if (LEVELS[14]) {
     { x: 9000, y: 456, w: 50, h: 44, dir: -1, minX: 8800, maxX: 9300, speed: 1.2, kind: "seal", sealGate: 2 },
   ];
   L.lavaPools = [];
-  L.hearts = [{ x: 3300, y: 460, r: 10, taken: false }, { x: 6600, y: 460, r: 10, taken: false }];
+  L.hearts = [{ x: 3300, y: 460, w: 24, h: 24 }, { x: 6600, y: 460, w: 24, h: 24 }];
   L.capes = [];
   L.sirens = [];
   L.toys = [];

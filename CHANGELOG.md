@@ -1,6 +1,11 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-25
+### Level 15 hearts can be picked up
+- Both hearts in Level 15 had no size, so Henry walked through them. They now restore a heart like the others.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-circus-hearts.js`.
+
 ### Level 20 is now a mailman boss fight
 - New one-screen level: Henry is in a living room in front of a three-part bay window with a leather armchair he can stand on.
 - The mailman walks past outside and throws letters. A letter that lands on Henry's back costs a heart; one that reaches his mouth is caught (up to three). Bark throws a letter back without using up the super bark.
