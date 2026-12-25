@@ -1,7 +1,7 @@
 @font-face {
-  font-family: "Flubby";
-  src: url("assets/fonts/flubby-regular.ttf") format("truetype");
-  font-weight: 400;
+  font-family: "Roboto Light";
+  src: url("assets/fonts/roboto-light.ttf") format("truetype");
+  font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
@@ -111,7 +111,8 @@ body.mobile-immersive .game-shell {
 }
 
 h1 {
-  font-family: "Flubby", "Roboto", Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+  font-family: "Roboto Light", "Roboto", Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+  font-weight: 300;
 }
 
 .game-shell {

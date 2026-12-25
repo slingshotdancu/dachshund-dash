@@ -1,6 +1,16 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-25
+### Thin sans serif titles
+- Replaced the decorative title font with Roboto Light everywhere it appeared: the opening title, page heading, level names, level clear, pause, fainted, game over, win and noon siren screens.
+- Added a soft shadow behind the level name and level clear titles so the thin letters stay readable against the sky.
+- Changed `game.js` and `styles.css`.
+- Verified with `node --check game.js` and `node tmp/verify-title-font.js`.
+
+![Opening title in Roboto Light](changelog/2026-12-25-title-font-start.png)
+
+![Level name in Roboto Light](changelog/2026-12-25-title-font-level.png)
+
 ### Same game speed on every screen
 - The game moved a fixed amount per screen refresh, so it ran twice as fast on a 120 Hz display as on a 60 Hz one. The main loop now always runs 60 updates per second, whatever the refresh rate.
 - After a long stall, such as a hidden tab, it skips the lost time instead of racing to catch up.

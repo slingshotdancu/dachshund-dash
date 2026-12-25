@@ -9775,7 +9775,7 @@ function drawOverlay() {
     const bob = Math.sin(Date.now() * 0.003) * 4;
     drawLogo(canvas.width / 2, canvas.height / 2 - 60 + bob, 0.52);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 56px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "300 56px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
     ctx.fillText("Dachshund Dash", canvas.width / 2, canvas.height / 2 + 104);
     drawStartPromptCard(canvas.height / 2 + 160, "▶ Start");
@@ -9787,9 +9787,13 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 52px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "300 52px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(6, 18, 40, 0.75)";
+    ctx.shadowBlur = 10;
     ctx.fillText(levelRuntime.name, canvas.width / 2, canvas.height / 2);
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
     const tags = [];
     if (levelRuntime.water) tags.push("Swim");
     if (levelRuntime.moon) tags.push("Moon");
@@ -9819,9 +9823,13 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#d9fbff";
-    ctx.font = "bold 42px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "300 42px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
+    ctx.shadowColor = "rgba(6, 18, 40, 0.75)";
+    ctx.shadowBlur = 10;
     ctx.fillText(`${levelRuntime.name} CLEAR!`, canvas.width / 2, 96);
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
     ctx.textAlign = "start";
     return;
   }
@@ -9830,7 +9838,7 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 48px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "300 48px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
     ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2 - 108);
     ctx.font = "22px 'Roboto', 'Roboto', system-ui";
@@ -9873,7 +9881,7 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 44px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "300 44px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
     ctx.fillText("YOU FAINTED", canvas.width / 2, canvas.height / 2 - 70);
     ctx.font = "20px 'Roboto', 'Roboto', system-ui";
@@ -9896,7 +9904,7 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 50px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "300 50px 'Roboto Light', 'Roboto', system-ui";
     ctx.textAlign = "center";
     ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 56);
     ctx.font = "20px 'Roboto', 'Roboto', system-ui";
@@ -9920,7 +9928,7 @@ function drawOverlay() {
   ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#fff";
-  ctx.font = "bold 46px 'Flubby', 'Roboto', system-ui";
+  ctx.font = "300 46px 'Roboto Light', 'Roboto', system-ui";
   ctx.textAlign = "center";
   ctx.fillText(state.mode === "won" ? "ALL LEVELS CLEAR!" : "YOU LOST", canvas.width / 2, canvas.height / 2 - 10);
   ctx.font = "22px 'Roboto', 'Roboto', system-ui";
@@ -10146,7 +10154,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
-    ctx.font = "bold 52px 'Flubby', 'Roboto', system-ui";
+    ctx.font = "300 52px 'Roboto Light', 'Roboto', system-ui";
     ctx.fillText("NOON SIREN!", canvas.width / 2, canvas.height / 2 - 10);
     ctx.font = "20px 'Roboto', system-ui";
     ctx.fillText("Throw the toy to defeat the paralyzing howl-inducing machine!", canvas.width / 2, canvas.height / 2 + 24);
@@ -11192,8 +11200,10 @@ function startAfterFonts() {
     requestAnimationFrame(loop);
   };
   if (document.fonts && document.fonts.load) {
-    document.fonts
-      .load("16px 'Roboto'")
+    Promise.all([
+      document.fonts.load("16px 'Roboto'"),
+      document.fonts.load("300 56px 'Roboto Light'"),
+    ])
       .then(() => document.fonts.ready)
       .then(begin)
       .catch(begin);
