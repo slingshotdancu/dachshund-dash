@@ -827,8 +827,9 @@ Object.assign(LEVELS[15], {
 });
 
 // ---- Level 20: the mailman (one-screen boss fight in front of a bay window) ----
-// Catch letters and throw them back until the window breaks, then rip his shorts.
+// Jump and bark to knock him down so his mail spills, throw letters at him until the window breaks, then rip his shorts.
 // The previous Level 20 (Corgi Overlord) is kept in saved-levels/level-20-corgi-overlord.js.
+const MAIL_BARKS_NEEDED = 3; // or one super bark; either way Henry has to be in the air
 const MAIL_RETURNS_NEEDED = 5;
 const MAIL_RIPS_NEEDED = 5;
 const MAIL_MAX_HELD = 3;
@@ -838,6 +839,10 @@ const MAIL_LETTER_GRAVITY = 0.12;
 const MAIL_BREAK_TICKS = 90;
 const MAIL_GRAB_TICKS = 34;
 const MAIL_STUN_TICKS = 70;
+const MAIL_DOWN_TICKS = 330; // how long he sits dazed after being knocked down
+const MAIL_SPILL_COUNT = 7;
+const MAIL_SPILL_REST_TICKS = 420; // spilled mail stays on the floor this long
+const MAIL_TRUCK_X = 800;
 const MAIL_PANIC_TICKS = 100; // after a rip he runs with his arms up and can't be grabbed
 // Side windows are a quarter-screen section each, the middle one is half. x ranges of the openings:
 const MAIL_WINDOWS = [
@@ -868,7 +873,7 @@ Object.assign(LEVELS[19], {
 
 function createMailFight() {
   return {
-    phase: "window", // window -> break -> shorts -> flee
+    phase: "stroll", // stroll -> down -> window -> break -> shorts -> flee -> truck
     phaseTicks: 0,
     x: -110,
     y: MAIL_OUTSIDE_Y,
@@ -876,6 +881,10 @@ function createMailFight() {
     speed: 0,
     walk: 0,
     wait: 0,
+    barkHits: 0,
+    fall: 0,
+    scale: 1,
+    truck: { x: MAIL_TRUCK_X, vx: 0 },
     turnIn: 160,
     returned: 0,
     rips: 0,
@@ -891,8 +900,8 @@ function createMailFight() {
     grabFacing: 1,
     grabReady: true,
     panic: 0,
-    bubble: "",
-    bubbleTicks: 0,
+    line: "",
+    lineTicks: 0,
   };
 }
 
@@ -1512,7 +1521,7 @@ function levelProgressPercent() {
 
 function levelSelectGoalText(level) {
   if (!level) return "Goal: finish the run";
-  if (level.mailman) return "Goal: return the letters • rip the mailman's shorts";
+  if (level.mailman) return "Goal: knock down the mailman • return the letters • rip his shorts";
   const steps = [`${level.totalBones} bones`];
   if (level.tunnel) steps.push("dig dirt");
   if (level.dark) {
@@ -1530,7 +1539,7 @@ function levelSelectGoalPreview(level) {
     return { text: "🏁 Finish", label: "Goal: finish the run" };
   }
   if (level.mailman) {
-    return { text: "✉ Return letters • ✂ Rip shorts", label: "Goal: return the letters • rip the mailman's shorts" };
+    return { text: "💥 Knock him down • ✉ Return letters • ✂ Rip shorts", label: "Goal: knock down the mailman • return the letters • rip his shorts" };
   }
 
   const steps = [{ icon: "🦴", text: String(level.totalBones || 0), label: `${level.totalBones || 0} bone${level.totalBones === 1 ? "" : "s"}` }];
@@ -1591,7 +1600,7 @@ function levelSelectTipText(level) {
   if (level.volcano) return "Tip: Keep a forward rhythm over lava gaps so you do not lose speed on the hottest jumps.";
   if (level.giantEnemies) return "Tip: Give the bigger patrols extra room, then bark or stomp once their lane opens.";
   if (level.sirens?.length || level.toys?.length) return "Tip: Grab the toy toss pickup quickly to shut down the siren slow before the chase gets messy.";
-  if (level.mailman) return "Tip: Face the letters to catch them, bark to throw them back, then jump for his shorts.";
+  if (level.mailman) return "Tip: Jump and bark to knock him down, bark again to throw the letters you catch, then jump for his shorts.";
   if (level.boss) return "Tip: Save a bark for the boss telegraph, then punish the opening before the next attack starts.";
   return "Tip: Scoop the bones on your main path first, then finish with a clean flag dash.";
 }
@@ -2905,13 +2914,13 @@ function triggerSuperBark() {
   }
   // Clear projectiles and give a brief freeze + shake.
   state.bossProjectiles = [];
-  if (levelRuntime.mail) levelRuntime.mail.letters = [];
   state.freezeUntil = now + SUPER_BARK_FREEZE_MS;
   state.shakeUntil = now + SUPER_BARK_FREEZE_MS;
   state.shakeIntensity = SUPER_BARK_SHAKE_INTENSITY;
   state.barkBlast = { startedAt: now, duration: SUPER_BARK_BLAST_MS };
 
   statusEl.textContent = `${levelRuntime.name}: SUPER BARK! Screen clear!`;
+  superBarkMailman();
 }
 
 function hydrateLevelRuntime(level) {
@@ -3064,7 +3073,7 @@ function levelPreviewRows(level) {
   if (level.boss) threats.push(level.boss.name);
 
   const goal = level.mailman
-    ? "return the letters • rip the mailman's shorts"
+    ? "knock down the mailman • return the letters • rip his shorts"
     : level.boss
     ? `${level.totalBones} bones • defeat ${level.boss.name} • finish flag`
     : `${level.totalBones} bones + finish flag`;
@@ -3326,7 +3335,7 @@ function beginLevelPlay() {
   if (levelRuntime.storm) levelRuntime.stormStartedAt = Date.now();
   const bossHint = levelRuntime.boss ? ` • BOSS LEVEL: ${levelRuntime.boss.name}` : "";
   statusEl.textContent = levelRuntime.mail
-    ? `${levelRuntime.name}: Catch the mailman's letters in your mouth and bark to throw them back!`
+    ? `${levelRuntime.name}: Jump and bark at the mailman to knock him down!`
     : `${levelRuntime.name}: Collect ${state.totalBones} bones and reach the flag!${bossHint}`;
 }
 
@@ -4880,15 +4889,21 @@ function update() {
 
 // ---- Level 20: the mailman ----
 function mailSay(m, text, ticks = 60) {
-  m.bubble = text;
-  m.bubbleTicks = ticks;
+  m.line = text;
+  m.lineTicks = ticks;
 }
 
 function mailShortsRect(m) {
   return { x: m.x - 44, y: m.y - 228, w: 88, h: 104 };
 }
 
+// True until the window breaks away.
+function mailBehindWindow(m) {
+  return m.phase === "stroll" || m.phase === "down" || m.phase === "window";
+}
+
 function mailBodyRect(m) {
+  if (m.phase === "down") return { x: m.x - 60, y: m.y - 195, w: 120, h: 195 };
   return { x: m.x - 46, y: m.y - 230, w: 92, h: 230 };
 }
 
@@ -4925,9 +4940,9 @@ function mailBurst(m, x, y, count, colors, spread = 7) {
 function throwMailLetter() {
   const m = levelRuntime.mail;
   if (state.mode !== "playing" || !m || m.held <= 0 || m.grab > 0) return false;
-  if (m.phase !== "window" && m.phase !== "shorts") return false;
+  if (!["down", "window", "shorts"].includes(m.phase)) return false;
   const from = mailMouthPoint(state.dog);
-  const targetY = m.y - 170;
+  const targetY = m.y - (m.phase === "down" ? 110 : 170);
   const ticks = Math.max(12, Math.hypot(m.x - from.x, targetY - from.y) / 13);
   // Lead him a little, but never aim past the edge of the screen.
   const targetX = Math.max(30, Math.min(930, m.x + m.speed * m.dir * ticks));
@@ -4936,6 +4951,62 @@ function throwMailLetter() {
   state.combat.barkFlashUntil = Date.now() + 140;
   playShortBarkSound();
   return true;
+}
+
+function knockMailmanDown(level, m) {
+  m.phase = "down";
+  m.phaseTicks = 0;
+  m.speed = 0;
+  m.stun = 0;
+  for (let i = 0; i < MAIL_SPILL_COUNT; i++) {
+    // Fan the letters out across the room.
+    const landX = 90 + (780 * (i + Math.random() * 0.6)) / (MAIL_SPILL_COUNT - 0.4);
+    const x = m.x + m.dir * 40;
+    m.letters.push({
+      x,
+      y: m.y - 230,
+      vx: (landX - x) / 210,
+      vy: -3.5 - Math.random() * 2,
+      angle: Math.random() * 3,
+      spin: 0.12,
+      landed: 0,
+      spill: true,
+      sway: Math.random() * 6,
+    });
+  }
+  mailBurst(m, m.x, m.y - 200, 14, ["#ffffff", "#f5e9c8", "#ffd45e"], 6);
+  state.shakeUntil = Math.max(state.shakeUntil, Date.now() + 300);
+  state.shakeIntensity = 6;
+  playKillSound();
+  mailSay(m, "Whoa! My mail!", 100);
+  statusEl.textContent = `${level.name}: Down he goes! Grab the letters and bark to throw them!`;
+}
+
+// Regular barks land one hit each; three knock him down. Barks from the floor pass under the window.
+function updateMailBarkHits(level, m) {
+  if (m.phase !== "stroll" || m.stun > 0) return;
+  for (const wave of state.combat.barkWaves) {
+    if (wave.mailHit || !intersects(wave, mailBodyRect(m))) continue;
+    wave.mailHit = true;
+    m.barkHits += 1;
+    if (m.barkHits >= MAIL_BARKS_NEEDED) {
+      knockMailmanDown(level, m);
+      return;
+    }
+    m.stun = 24;
+    playHitSound();
+    mailSay(m, ["Hey! Quiet down!", "Easy, mutt!"][m.barkHits - 1], 70);
+    statusEl.textContent = `${level.name}: Bark hit! ${m.barkHits}/${MAIL_BARKS_NEEDED}`;
+  }
+}
+
+function superBarkMailman() {
+  const m = levelRuntime.mail;
+  if (!m) return;
+  m.letters = m.letters.filter((l) => l.spill);
+  if (m.phase !== "stroll" || state.dog.onGround || m.x < 0 || m.x > canvas.width) return;
+  m.barkHits = MAIL_BARKS_NEEDED;
+  knockMailmanDown(levelRuntime, m);
 }
 
 function mailWindowAt(x, margin = 0) {
@@ -4962,7 +5033,7 @@ function mailThrowAtDog(m, dog) {
 }
 
 function updateMailWalk(m) {
-  if (m.phase === "window") {
+  if (mailBehindWindow(m)) {
     // He strolls past the window, off one side, then back again.
     m.speed = 2.3 + m.returned * 0.25;
     if (m.wait > 0) {
@@ -5006,13 +5077,13 @@ function breakMailWindow(level, m) {
   state.shakeIntensity = 7;
   tone(1500, 260, "sawtooth", 0.04, 300);
   playHitSound();
-  mailSay(m, "MY LETTERS!", 80);
+  mailSay(m, "You broke the window!", 100);
   statusEl.textContent = `${level.name}: The window is gone! Jump up and grab his shorts!`;
 }
 
 function finishMailRip(level, m, dog) {
   m.rips += 1;
-  mailBurst(m, m.x, m.y - 170, 16, ["#34466b", "#4a5f8c", "#26334f"], 6);
+  mailBurst(m, m.x, m.y - 170, 16, [MAIL_NAVY, "#5a73a8", MAIL_NAVY_FAR], 6);
   dog.vx = -m.grabFacing * 5;
   dog.vy = -4;
   dog.onGround = false;
@@ -5025,7 +5096,7 @@ function finishMailRip(level, m, dog) {
     if (m.x < 260) m.dir = 1;
     else if (m.x > 700) m.dir = -1;
     m.turnIn = MAIL_PANIC_TICKS + 40;
-    mailSay(m, ["YIKES!", "MY SHORTS!", "BAD DOG!", "NOT AGAIN!"][m.rips - 1]);
+    mailSay(m, ["Yikes!", "My shorts!", "Bad dog!", "Not again!"][m.rips - 1]);
     statusEl.textContent = `${level.name}: RIIIP! ${m.rips}/${MAIL_RIPS_NEEDED}`;
     return;
   }
@@ -5034,9 +5105,10 @@ function finishMailRip(level, m, dog) {
   m.letters = [];
   m.thrown = [];
   m.held = 0;
-  m.dir = m.x < canvas.width / 2 ? -1 : 1;
-  mailSay(m, "I QUIT!", 200);
-  statusEl.textContent = `${level.name}: The mailman's shorts are gone! He's running for it!`;
+  m.runFrom = { x: m.x, y: m.y };
+  m.dir = m.x < m.truck.x ? 1 : -1;
+  mailSay(m, "My good shorts!", 80);
+  statusEl.textContent = `${level.name}: The mailman's shorts are gone! He's running for his truck!`;
 }
 
 function updateMailGrab(level, m, dog) {
@@ -5067,15 +5139,25 @@ function updateMailLetters(level, m, dog) {
   m.letters = m.letters.filter((l) => {
     if (l.landed > 0) {
       l.landed -= 1;
-      return l.landed > 0;
+      if (l.landed === 0) return false;
+      if (!l.spill) return true;
+    } else {
+      l.vy += MAIL_LETTER_GRAVITY;
+      if (l.spill) {
+        // Spilled mail flutters down slowly.
+        l.vy = Math.min(1.7, l.vy);
+        l.sway += 0.07;
+        l.x += Math.sin(l.sway) * 1.6;
+        l.angle = Math.sin(l.sway) * 0.5;
+      }
+      l.x += l.vx;
+      l.y += l.vy;
+      l.angle += l.spin;
     }
-    l.vy += MAIL_LETTER_GRAVITY;
-    l.x += l.vx;
-    l.y += l.vy;
-    l.angle += l.spin;
     if (m.grab > 0) return l.y < 560;
     const box = { x: l.x - 13, y: l.y - 9, w: 26, h: 18 };
     if (Date.now() >= state.hitControlLockUntil && intersects(box, mailMouthRect(dog))) {
+      if (m.held >= MAIL_MAX_HELD && l.spill) return true;
       if (m.held >= MAIL_MAX_HELD) {
         // Mouth full: the letter bounces off harmlessly.
         l.vy = -4;
@@ -5089,14 +5171,14 @@ function updateMailLetters(level, m, dog) {
       statusEl.textContent = `${level.name}: Caught one! Bark to throw it back.`;
       return false;
     }
-    if (intersects(box, mailBackRect(dog))) {
+    if (!l.spill && intersects(box, mailBackRect(dog))) {
       takeHit("Paper cut!");
       return false;
     }
-    if (l.y >= 494) {
+    if (l.y >= 494 && l.landed <= 0) {
       l.y = 494;
       l.angle = 0;
-      l.landed = 40;
+      l.landed = l.spill ? MAIL_SPILL_REST_TICKS : 40;
     }
     return l.x > -60 && l.x < 1020;
   });
@@ -5105,30 +5187,48 @@ function updateMailLetters(level, m, dog) {
     l.x += l.vx;
     l.y += l.vy;
     l.angle += 0.35;
-    if ((m.phase === "window" || m.phase === "shorts") && intersects({ x: l.x - 13, y: l.y - 9, w: 26, h: 18 }, mailBodyRect(m))) {
+    if (["down", "window", "shorts"].includes(m.phase) && intersects({ x: l.x - 13, y: l.y - 9, w: 26, h: 18 }, mailBodyRect(m))) {
       mailBurst(m, l.x, l.y, 7, ["#ffffff", "#f5e9c8", "#e2584d"], 4);
       playHitSound();
       m.stun = MAIL_STUN_TICKS;
       m.windup = 0;
-      if (m.phase === "window") {
-        m.stun = 24;
+      if (m.phase !== "shorts") {
+        m.stun = m.phase === "window" ? 24 : 0;
         m.returned += 1;
-        mailSay(m, ["OUCH!", "HEY!", "STOP THAT!", "RETURN TO SENDER?!"][m.returned - 1] || "", 50);
+        mailSay(m, ["Ouch!", "Hey!", "Stop that!", "Return to sender?!"][m.returned - 1] || "", 50);
         statusEl.textContent = `${level.name}: Special delivery! ${m.returned}/${MAIL_RETURNS_NEEDED}`;
       } else {
-        mailSay(m, "OOF!", 50);
+        mailSay(m, "Oof!", 50);
       }
       return false;
     }
     return l.x > -60 && l.x < 1020 && l.y > -60;
   });
-  if (m.phase === "window" && m.returned >= MAIL_RETURNS_NEEDED) breakMailWindow(level, m);
+  if ((m.phase === "window" || m.phase === "down") && m.returned >= MAIL_RETURNS_NEEDED) breakMailWindow(level, m);
+}
+
+// Run from the window to the parked truck, shrinking with distance.
+function updateMailEscape(m) {
+  const wait = 45;
+  if (m.phaseTicks < wait) return;
+  const ticks = Math.max(80, Math.abs(m.truck.x - m.runFrom.x) / 5);
+  const t = Math.min(1, (m.phaseTicks - wait) / ticks);
+  m.x = m.runFrom.x + (m.truck.x - 30 - m.runFrom.x) * t;
+  m.y = m.runFrom.y + (346 - m.runFrom.y) * t;
+  m.scale = 1 - 0.64 * t;
+  m.walk += 0.3;
+  if (t >= 1) {
+    m.phase = "truck";
+    m.phaseTicks = 0;
+    mailSay(m, "I'll be back tomorrow, dog! You'll see!", 400);
+    tone(90, 400, "sawtooth", 0.04, 60);
+  }
 }
 
 function updateMailman(level, dog) {
   const m = level.mail;
   m.phaseTicks += 1;
-  if (m.bubbleTicks > 0) m.bubbleTicks -= 1;
+  if (m.lineTicks > 0) m.lineTicks -= 1;
   if (m.panic > 0) m.panic -= 1;
   m.bits = m.bits.filter((b) => {
     b.vy += 0.3;
@@ -5138,6 +5238,10 @@ function updateMailman(level, dog) {
     b.life -= 1;
     return b.life > 0;
   });
+
+  const sitting = m.phase === "down" && m.phaseTicks < MAIL_DOWN_TICKS;
+  m.fall = sitting ? Math.min(1, m.fall + 0.07) : Math.max(0, m.fall - 0.05);
+  updateMailBarkHits(level, m);
 
   if (m.phase === "break") {
     const t = Math.min(1, m.phaseTicks / MAIL_BREAK_TICKS);
@@ -5150,10 +5254,20 @@ function updateMailman(level, dog) {
       m.throwIn = 70;
       level.hearts.push({ x: 468, y: 396, w: 24, h: 24, taken: false });
     }
+  } else if (m.phase === "down") {
+    if (m.phaseTicks === MAIL_DOWN_TICKS) mailSay(m, "Now you're gonna get it!", 90);
+    if (m.phaseTicks > MAIL_DOWN_TICKS && m.fall <= 0) {
+      m.phase = "window";
+      m.phaseTicks = 0;
+      m.throwIn = 40;
+    }
   } else if (m.phase === "flee") {
-    m.x += m.dir * 6.5;
-    m.walk += 0.3;
-    if (m.x < -160 || m.x > 1120) {
+    updateMailEscape(m);
+  } else if (m.phase === "truck") {
+    if (m.phaseTicks > 50) m.truck.vx = Math.max(-9, m.truck.vx - 0.05);
+    m.truck.x += m.truck.vx;
+    if (m.phaseTicks % 7 === 0) tone(62 - m.truck.vx * 5, 90, "sawtooth", 0.02, 50);
+    if (m.truck.x < -230) {
       level.boss.dead = true;
       level.boss.health = 0;
       startLevelCelebration();
@@ -5164,7 +5278,9 @@ function updateMailman(level, dog) {
     m.speed = 0;
   } else if (m.grab <= 0) {
     updateMailWalk(m);
-    if (m.panic > 0) {
+    if (m.phase === "stroll") {
+      if (m.phaseTicks === 80) mailSay(m, "Just the mail, pup.", 110);
+    } else if (m.panic > 0) {
       m.windup = 0;
     } else if (m.windup > 0) {
       m.windup -= 1;
@@ -5210,70 +5326,396 @@ const MAIL_WINDOW_SHAPES = [
 ];
 const MAIL_OPEN_SHAPE = [[30, 74], [240, 84], [720, 84], [930, 74], [930, 494], [720, 468], [240, 468], [30, 494]];
 
-function paintMailOutside(c) {
-  const sky = c.createLinearGradient(0, 60, 0, 310);
-  sky.addColorStop(0, "#7fc4ee");
-  sky.addColorStop(1, "#dff3fb");
-  c.fillStyle = sky;
-  c.fillRect(0, 0, 960, 320);
-  c.fillStyle = "rgba(255,255,255,0.85)";
-  for (const [x, y, s] of [[110, 140, 1], [330, 150, 0.8], [610, 135, 1.1], [860, 155, 0.9]]) {
+const MAIL_ART_OUTLINE = "#3a241a"; // scenery outline, a step lighter than the characters'
+
+function mailScenePath(c, fill, pathFn, lineWidth = 2) {
+  c.beginPath();
+  pathFn();
+  c.fillStyle = fill;
+  c.fill();
+  if (lineWidth) {
+    c.strokeStyle = MAIL_ART_OUTLINE;
+    c.lineWidth = lineWidth;
+    c.stroke();
+  }
+}
+
+// Overlapping circles drawn as one outlined puffy shape (tree tops, bushes).
+function paintMailPuff(c, circles, base, light, dark) {
+  c.fillStyle = MAIL_ART_OUTLINE;
+  for (const [x, y, r] of circles) {
     c.beginPath();
-    c.ellipse(x, y, 40 * s, 13 * s, 0, 0, Math.PI * 2);
-    c.ellipse(x - 16 * s, y - 9 * s, 18 * s, 13 * s, 0, 0, Math.PI * 2);
-    c.ellipse(x + 12 * s, y - 12 * s, 21 * s, 16 * s, 0, 0, Math.PI * 2);
+    c.arc(x, y, r + 2, 0, Math.PI * 2);
     c.fill();
   }
-  // Houses across the street
-  for (const [x, wall, roof] of [[60, "#e8c9a0", "#a3543f"], [330, "#c9d8df", "#56677a"], [560, "#eadfb8", "#8a5a3c"], [790, "#d9b7a8", "#6b4a58"]]) {
-    c.fillStyle = wall;
-    c.fillRect(x, 226, 130, 74);
-    c.fillStyle = roof;
-    mailPoly(c, [[x - 12, 228], [x + 65, 180], [x + 142, 228]]);
-    c.fill();
-    c.fillStyle = "#6d93a8";
-    c.fillRect(x + 16, 244, 26, 24);
-    c.fillRect(x + 88, 244, 26, 24);
-    c.fillStyle = "#7a4a30";
-    c.fillRect(x + 54, 252, 22, 48);
+  c.save();
+  c.beginPath();
+  for (const [x, y, r] of circles) {
+    c.moveTo(x + r, y);
+    c.arc(x, y, r, 0, Math.PI * 2);
   }
-  for (const [x, r] of [[20, 34], [262, 40], [512, 30], [746, 42], [948, 34]]) {
-    c.fillStyle = "#6b4a30";
-    c.fillRect(x - 5, 250, 10, 50);
-    c.fillStyle = "#4f9a4b";
+  c.fillStyle = dark;
+  c.fill();
+  c.clip();
+  for (const [x, y, r] of circles) {
+    c.fillStyle = base;
     c.beginPath();
-    c.arc(x, 236, r, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "rgba(255,255,255,0.12)";
-    c.beginPath();
-    c.arc(x - r * 0.3, 236 - r * 0.3, r * 0.5, 0, Math.PI * 2);
+    c.arc(x - r * 0.12, y - r * 0.2, r * 0.95, 0, Math.PI * 2);
     c.fill();
   }
-  const lawn = c.createLinearGradient(0, 296, 0, 500);
-  lawn.addColorStop(0, "#8fcf6a");
-  lawn.addColorStop(1, "#4f9a45");
-  c.fillStyle = lawn;
-  c.fillRect(0, 296, 960, 244);
-  c.fillStyle = "#7d8790";
-  c.fillRect(0, 308, 960, 26);
-  c.fillStyle = "#f3e3a0";
-  for (let x = 10; x < 960; x += 70) c.fillRect(x, 320, 34, 3);
-  c.fillStyle = "#d8d2c4";
-  c.fillRect(0, 350, 960, 30);
-  c.fillStyle = "#b9b2a2";
-  c.fillRect(0, 378, 960, 4);
-  for (let x = 40; x < 960; x += 92) c.fillRect(x, 350, 2, 30);
-  c.strokeStyle = "rgba(38, 92, 38, 0.45)";
-  c.lineWidth = 2;
-  for (let i = 0; i < 110; i++) {
-    const x = (i * 89) % 960;
-    const y = 398 + ((i * 53) % 96);
+  for (const [x, y, r] of circles) {
+    c.fillStyle = light;
+    c.beginPath();
+    c.ellipse(x - r * 0.28, y - r * 0.42, r * 0.48, r * 0.32, -0.4, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.strokeStyle = "rgba(20, 60, 30, 0.35)";
+  c.lineWidth = 1.5;
+  c.lineCap = "round";
+  for (const [x, y, r] of circles) {
+    for (const [dx, dy] of [[0.3, 0.1], [-0.3, 0.3], [0.05, 0.55]]) {
+      c.beginPath();
+      c.arc(x + r * dx, y + r * dy, 4, 0.2, Math.PI - 0.2);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+function paintMailTree(c, x, base, s, tones) {
+  c.save();
+  c.translate(x, base);
+  c.scale(s, s);
+  c.lineJoin = "round";
+  mailScenePath(c, "#7a5233", () => {
+    c.moveTo(-15, 2);
+    c.quadraticCurveTo(-7, -8, -8, -44);
+    c.lineTo(-20, -66);
+    c.lineTo(-13, -68);
+    c.lineTo(-2, -54);
+    c.lineTo(12, -72);
+    c.lineTo(18, -68);
+    c.lineTo(8, -44);
+    c.quadraticCurveTo(7, -8, 16, 2);
+    c.closePath();
+  });
+  c.strokeStyle = "rgba(40, 22, 10, 0.5)";
+  c.lineWidth = 1.5;
+  for (const lx of [-3, 2]) {
+    c.beginPath();
+    c.moveTo(lx, -4);
+    c.quadraticCurveTo(lx - 2, -20, lx + 1, -38);
+    c.stroke();
+  }
+  paintMailPuff(c, [[-30, -78, 24], [30, -78, 23], [-20, -104, 25], [20, -106, 25], [0, -124, 23], [0, -86, 28]], ...tones);
+  c.restore();
+}
+
+function paintMailBush(c, x, base, s) {
+  c.save();
+  c.translate(x, base);
+  c.scale(s, s);
+  c.beginPath();
+  c.rect(-60, -60, 120, 60);
+  c.clip();
+  paintMailPuff(c, [[-20, -8, 14], [20, -8, 14], [0, -14, 18]], "#5fae5c", "#8bcf78", "#3f8748");
+  c.fillStyle = "#f27f9a";
+  for (const [fx, fy] of [[-18, -12], [-4, -22], [9, -12], [22, -13]]) {
+    c.beginPath();
+    c.arc(fx, fy, 2.6, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+function paintMailHouse(c, x, w, h, look) {
+  const base = 298;
+  const top = base - h;
+  const mid = x + w / 2;
+  const peak = top - w * 0.36;
+  c.save();
+  c.lineJoin = "round";
+  // Chimney
+  mailScenePath(c, "#b5654a", () => c.rect(x + w * 0.72, peak + 6, 18, 40));
+  c.strokeStyle = "rgba(70, 28, 16, 0.45)";
+  c.lineWidth = 1;
+  for (let y = peak + 13; y < peak + 40; y += 7) {
+    c.beginPath();
+    c.moveTo(x + w * 0.72, y);
+    c.lineTo(x + w * 0.72 + 18, y);
+    c.stroke();
+  }
+  mailScenePath(c, "#8f4a35", () => c.roundRect(x + w * 0.72 - 3, peak + 1, 24, 7, 2));
+  // Wall with siding
+  mailScenePath(c, look.wall, () => {
+    c.moveTo(x, base);
+    c.lineTo(x, top);
+    c.lineTo(mid, peak + 10);
+    c.lineTo(x + w, top);
+    c.lineTo(x + w, base);
+    c.closePath();
+  });
+  c.save();
+  c.clip();
+  c.strokeStyle = "rgba(70, 45, 25, 0.16)";
+  c.lineWidth = 1.2;
+  for (let y = peak + 14; y < base; y += 8) {
     c.beginPath();
     c.moveTo(x, y);
-    c.lineTo(x + 3, y - 8);
-    c.moveTo(x + 4, y);
-    c.lineTo(x + 9, y - 6);
+    c.lineTo(x + w, y);
     c.stroke();
+  }
+  const shade = c.createLinearGradient(x, 0, x + w, 0);
+  shade.addColorStop(0, "rgba(255, 255, 255, 0.25)");
+  shade.addColorStop(0.6, "rgba(255, 255, 255, 0)");
+  shade.addColorStop(1, "rgba(60, 35, 20, 0.22)");
+  c.fillStyle = shade;
+  c.fillRect(x, peak, w, base - peak);
+  c.fillStyle = "rgba(60, 35, 20, 0.2)"; // shadow under the eaves
+  mailPoly(c, [[x, top], [mid, peak + 10], [x + w, top], [x + w, top + 12], [mid, peak + 24], [x, top + 12]]);
+  c.fill();
+  c.restore();
+  // Roof: two thick shingled slopes
+  for (const side of [-1, 1]) {
+    const ex = mid + side * (w / 2 + 14);
+    const ey = top + 9;
+    mailScenePath(c, look.roof, () => {
+      c.moveTo(mid, peak - 8);
+      c.lineTo(ex, ey - 8);
+      c.quadraticCurveTo(ex + side * 3, ey + 2, ex - side * 5, ey + 5);
+      c.lineTo(mid, peak + 13);
+      c.closePath();
+    });
+    c.save();
+    c.clip();
+    c.strokeStyle = "rgba(30, 14, 10, 0.4)";
+    c.lineWidth = 1.3;
+    for (let i = 0; i < 12; i++) {
+      const t = i / 11;
+      c.beginPath();
+      c.arc(mid + (ex - mid) * t, peak + 2 + (ey - peak - 4) * t, 7, 0, Math.PI);
+      c.stroke();
+    }
+    c.strokeStyle = "rgba(255, 255, 255, 0.3)";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(mid, peak - 6);
+    c.lineTo(ex, ey - 6);
+    c.stroke();
+    c.restore();
+  }
+  // Round attic window
+  mailScenePath(c, "#fff8e8", () => c.arc(mid, top - 4, 10, 0, Math.PI * 2));
+  mailScenePath(c, "#8ec9e2", () => c.arc(mid, top - 4, 6.5, 0, Math.PI * 2), 1.4);
+  // Windows with shutters, curtains and flower boxes
+  const windowAt = (wx, wy) => {
+    for (const sx of [wx - 9, wx + 27]) {
+      mailScenePath(c, look.shutter, () => c.roundRect(sx, wy - 1, 8, 30, 2), 1.6);
+      c.strokeStyle = "rgba(20, 10, 5, 0.35)";
+      c.lineWidth = 1;
+      for (let y = wy + 4; y < wy + 27; y += 4) {
+        c.beginPath();
+        c.moveTo(sx + 2, y);
+        c.lineTo(sx + 6, y);
+        c.stroke();
+      }
+    }
+    mailScenePath(c, "#fff8e8", () => c.roundRect(wx - 1, wy - 2, 28, 32, 3), 1.8);
+    c.fillStyle = "#7fbddb";
+    c.fillRect(wx + 2, wy + 1, 22, 26);
+    c.fillStyle = "#fff3d2";
+    mailPoly(c, [[wx + 2, wy + 1], [wx + 11, wy + 1], [wx + 2, wy + 20]]);
+    c.fill();
+    mailPoly(c, [[wx + 24, wy + 1], [wx + 15, wy + 1], [wx + 24, wy + 20]]);
+    c.fill();
+    c.strokeStyle = "#fff8e8";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(wx + 13, wy + 1);
+    c.lineTo(wx + 13, wy + 27);
+    c.moveTo(wx + 2, wy + 14);
+    c.lineTo(wx + 24, wy + 14);
+    c.stroke();
+    mailScenePath(c, "#9a6238", () => c.roundRect(wx - 3, wy + 30, 32, 7, 2), 1.5);
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = i % 2 ? "#ffd45e" : "#f0627f";
+      c.beginPath();
+      c.arc(wx + 1 + i * 6, wy + 28, 3, 0, Math.PI * 2);
+      c.fill();
+    }
+  };
+  windowAt(x + 18, base - 64);
+  windowAt(x + w - 44, base - 64);
+  // Front door, awning and step
+  mailScenePath(c, "#fff8e8", () => c.roundRect(mid - 16, base - 57, 32, 57, [14, 14, 0, 0]));
+  mailScenePath(c, look.door, () => c.roundRect(mid - 12, base - 53, 24, 53, [11, 11, 0, 0]), 1.6);
+  mailScenePath(c, "#ffe9a8", () => c.roundRect(mid - 7, base - 46, 14, 13, [7, 7, 1, 1]), 1.2);
+  c.strokeStyle = "rgba(20, 10, 5, 0.35)";
+  c.lineWidth = 1.3;
+  c.strokeRect(mid - 7, base - 27, 14, 17);
+  c.fillStyle = "#ffd45e";
+  c.beginPath();
+  c.arc(mid + 8, base - 27, 2, 0, Math.PI * 2);
+  c.fill();
+  mailScenePath(c, "#cfc6b6", () => c.roundRect(mid - 22, base - 5, 44, 7, 2), 1.6);
+  c.restore();
+}
+
+function paintMailOutside(c) {
+  // Same sky, clouds and round hills as the outdoor levels
+  const sky = c.createLinearGradient(0, 0, 0, 420);
+  sky.addColorStop(0, "#7fd0ff");
+  sky.addColorStop(1, "#d4f2ff");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 960, 540);
+  c.fillStyle = "rgba(255, 255, 255, 0.75)";
+  for (const [x, y, s] of [[110, 126, 0.7], [370, 146, 0.8], [620, 122, 0.75], [880, 138, 0.7]]) {
+    c.beginPath();
+    c.ellipse(x, y, 56 * s, 24 * s, 0, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.ellipse(x + 42 * s, y - 8 * s, 40 * s, 20 * s, 0, 0, Math.PI * 2);
+    c.ellipse(x - 40 * s, y - 5 * s, 34 * s, 18 * s, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = "#9dd59f";
+  for (const x of [60, 380, 700, 1000]) {
+    c.beginPath();
+    c.arc(x, 330, 160, Math.PI, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = "#6db77d";
+  for (const x of [-40, 230, 520, 830]) {
+    c.beginPath();
+    c.arc(x, 330, 118, Math.PI, Math.PI * 2);
+    c.fill();
+  }
+
+  // Far lawns
+  c.fillStyle = "#86cb72";
+  c.fillRect(0, 288, 960, 30);
+  // Picket fence between the houses
+  for (let x = -4; x < 960; x += 13) {
+    mailScenePath(c, "#fdf8ec", () => {
+      c.moveTo(x, 300);
+      c.lineTo(x, 276);
+      c.lineTo(x + 4.5, 270);
+      c.lineTo(x + 9, 276);
+      c.lineTo(x + 9, 300);
+      c.closePath();
+    }, 1.3);
+  }
+  mailScenePath(c, "#fdf8ec", () => c.rect(-5, 282, 970, 4), 1.2);
+
+  const green = ["#5cab5d", "#8ed27c", "#3c8147"];
+  const lime = ["#7dbb52", "#b0dc78", "#518c3c"];
+  paintMailTree(c, 238, 300, 0.95, green);
+  paintMailTree(c, 494, 300, 0.92, lime);
+  paintMailTree(c, 720, 300, 1, green);
+  paintMailHouse(c, 48, 140, 80, { wall: "#f3cf9c", roof: "#b8543f", door: "#3f7f86", shutter: "#3f7f86" });
+  paintMailHouse(c, 292, 150, 84, { wall: "#cfe0ea", roof: "#54708f", door: "#c4503f", shutter: "#3d5877" });
+  paintMailHouse(c, 548, 140, 80, { wall: "#f6e6a9", roof: "#97603a", door: "#4f7f4a", shutter: "#4f7f4a" });
+  paintMailHouse(c, 776, 146, 82, { wall: "#ecbfae", roof: "#76506a", door: "#6a4a33", shutter: "#76506a" });
+  for (const [x, s] of [[52, 0.8], [182, 0.75], [298, 0.8], [438, 0.8], [552, 0.75], [686, 0.8], [780, 0.8], [918, 0.8]]) paintMailBush(c, x, 301, s);
+
+  // Road with a curb, worn patches and lane marks
+  mailScenePath(c, "#ddd6c8", () => c.rect(-5, 306, 970, 7), 1.6);
+  const road = c.createLinearGradient(0, 312, 0, 352);
+  road.addColorStop(0, "#6c7480");
+  road.addColorStop(1, "#858d98");
+  c.fillStyle = road;
+  c.fillRect(0, 313, 960, 38);
+  c.fillStyle = "rgba(40, 46, 56, 0.16)";
+  for (const [x, y, rx] of [[150, 322, 46], [420, 342, 60], [640, 320, 44], [860, 341, 52]]) {
+    c.beginPath();
+    c.ellipse(x, y, rx, 5, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.strokeStyle = "rgba(36, 40, 50, 0.45)";
+  c.lineWidth = 1.3;
+  for (const x of [94, 330, 590, 890]) {
+    c.beginPath();
+    c.moveTo(x, 314);
+    c.lineTo(x + 7, 321);
+    c.lineTo(x + 3, 326);
+    c.lineTo(x + 12, 334);
+    c.stroke();
+  }
+  for (let x = 6; x < 960; x += 64) mailScenePath(c, "#ffd968", () => c.roundRect(x, 330, 34, 4, 2), 0);
+  mailScenePath(c, "#596069", () => c.ellipse(312, 342, 17, 4.5, 0, 0, Math.PI * 2), 1.6);
+  // Near curb and sidewalk
+  mailScenePath(c, "#cfc7b8", () => c.rect(-5, 350, 970, 6), 1.6);
+  c.fillStyle = "#e6dfd0";
+  c.fillRect(0, 356, 960, 26);
+  c.strokeStyle = "rgba(90, 74, 54, 0.45)";
+  c.lineWidth = 1.6;
+  for (let x = 30; x < 980; x += 84) {
+    c.beginPath();
+    c.moveTo(x, 356);
+    c.lineTo(x - 7, 382);
+    c.stroke();
+  }
+  // Hydrant and mailbox on the far curb, so the truck passes in front of them
+  c.save();
+  c.translate(196, 311);
+  mailScenePath(c, "#d8443c", () => c.roundRect(-9, -26, 18, 28, 3));
+  mailScenePath(c, "#e8584c", () => c.arc(0, -26, 9, Math.PI, Math.PI * 2));
+  mailScenePath(c, "#f0c24a", () => c.roundRect(-13, -19, 26, 7, 3), 1.6);
+  mailScenePath(c, "#b8342e", () => c.roundRect(-12, 0, 24, 5, 2), 1.6);
+  c.restore();
+  c.save();
+  c.translate(458, 311);
+  mailScenePath(c, "#8a5a34", () => c.rect(-3, -30, 6, 32));
+  mailScenePath(c, "#5a7fc0", () => c.roundRect(-17, -48, 34, 20, [10, 10, 2, 2]));
+  mailScenePath(c, "#e4483f", () => c.rect(10, -54, 4, 14), 1.4);
+  c.restore();
+
+  // Front lawn, with tufts, flowers and stepping stones
+  const lawn = c.createLinearGradient(0, 382, 0, 500);
+  lawn.addColorStop(0, "#8ed27c");
+  lawn.addColorStop(1, "#58a75f");
+  mailScenePath(c, lawn, () => {
+    c.moveTo(-5, 382);
+    for (let x = -5; x < 965; x += 10) c.quadraticCurveTo(x + 5, 377, x + 10, 382);
+    c.lineTo(970, 545);
+    c.lineTo(-5, 545);
+    c.closePath();
+  }, 1.4);
+  for (const [x, y, rx] of [[190, 398, 26], [214, 424, 32], [196, 456, 38], [706, 402, 27], [734, 430, 33]]) {
+    mailScenePath(c, "#cfc6b6", () => c.ellipse(x, y, rx, rx * 0.26, 0, 0, Math.PI * 2), 1.6);
+    c.fillStyle = "rgba(255, 255, 255, 0.35)";
+    c.beginPath();
+    c.ellipse(x - rx * 0.2, y - 2, rx * 0.55, rx * 0.1, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.lineCap = "round";
+  for (let i = 0; i < 80; i++) {
+    const x = (i * 89) % 960;
+    const y = 400 + ((i * 53) % 94);
+    c.strokeStyle = i % 3 ? "rgba(38, 104, 56, 0.6)" : "rgba(200, 240, 160, 0.7)";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.quadraticCurveTo(x - 1, y - 6, x - 5, y - 8);
+    c.moveTo(x + 2, y);
+    c.lineTo(x + 3, y - 10);
+    c.moveTo(x + 4, y);
+    c.quadraticCurveTo(x + 5, y - 6, x + 9, y - 7);
+    c.stroke();
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = 40 + ((i * 173) % 890);
+    const y = 404 + ((i * 41) % 80);
+    c.fillStyle = ["#fff", "#ffd45e", "#f48aa4"][i % 3];
+    for (let k = 0; k < 5; k++) {
+      c.beginPath();
+      c.arc(x + Math.cos(k * 1.257) * 3.4, y + Math.sin(k * 1.257) * 3.4, 2.4, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = "#e08a2c";
+    c.beginPath();
+    c.arc(x, y, 2, 0, Math.PI * 2);
+    c.fill();
   }
 }
 
@@ -5464,8 +5906,9 @@ function drawMailBackdrop(level) {
   }
   const m = level.mail;
   ctx.drawImage(mailLayers.outside, 0, 0);
+  drawMailTruck(m);
   if (!level.boss.dead) drawMailman(m);
-  ctx.drawImage(m.phase === "window" ? mailLayers.room : mailLayers.open, 0, 0);
+  ctx.drawImage(mailBehindWindow(m) ? mailLayers.room : mailLayers.open, 0, 0);
   if (m.phase === "break" && m.phaseTicks < 14) {
     ctx.fillStyle = `rgba(255, 255, 255, ${0.8 * (1 - m.phaseTicks / 14)})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -5483,166 +5926,370 @@ function mailHeartPrint(x, y) {
   ctx.fill();
 }
 
-function drawMailLeg(m, swing, far) {
-  const bare = m.rips >= MAIL_RIPS_NEEDED;
-  const skin = far ? "#c98f68" : "#e8b088";
-  ctx.save();
-  ctx.translate(far ? 5 : -4, -208);
-  ctx.rotate(-swing * 0.42);
-  const limb = (len, width, color) => {
-    ctx.strokeStyle = VILLAIN_OUTLINE;
-    ctx.lineWidth = width + 5;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, len);
-    ctx.stroke();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  };
-  ctx.save();
-  ctx.translate(0, 102);
-  ctx.rotate(Math.max(0, swing) * 0.3 + (swing < 0 ? -swing * 0.25 : 0));
-  limb(84, 19, skin);
-  ctx.translate(0, 52);
-  limb(32, 21, far ? "#c9ccd2" : "#f4f5f7");
-  ctx.strokeStyle = "#3b5fa6";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-10, 2);
-  ctx.lineTo(10, 2);
-  ctx.stroke();
-  // Shoe
-  ctx.strokeStyle = VILLAIN_OUTLINE;
-  ctx.lineWidth = 2.5;
-  ctx.fillStyle = far ? "#1b1b20" : "#2b2b33";
-  ctx.beginPath();
-  ctx.moveTo(-14, 34);
-  ctx.quadraticCurveTo(6, 26, 14, 36);
-  ctx.quadraticCurveTo(36, 40, 36, 54);
-  ctx.lineTo(-15, 54);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-  limb(102, 24, skin);
+const MAIL_SKIN = "#eab48c";
+const MAIL_SKIN_FAR = "#cf9670";
+const MAIL_NAVY = "#3a4f7c";
+const MAIL_NAVY_FAR = "#2a3a5e";
+const MAIL_SHIRT = "#a9c8ec";
+const MAIL_SHIRT_FAR = "#83a4cc";
 
-  // Shorts leg, more ragged with each rip; heart boxers underneath at the end.
-  const len = bare ? 42 : 84 - m.rips * 7;
-  const jag = bare ? 0 : m.rips * 2.6;
-  ctx.fillStyle = bare ? (far ? "#dcdce2" : "#ffffff") : far ? "#26334f" : "#34466b";
+// Outline first, then fill, so jointed limbs read as one smooth shape.
+function mailLimb(path, fill, width = 5) {
   ctx.strokeStyle = VILLAIN_OUTLINE;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = width;
+  ctx.stroke(path);
+  ctx.fillStyle = fill;
+  ctx.fill(path);
+}
+
+function mailShade(path, color, pathFn) {
+  ctx.save();
+  ctx.clip(path);
+  ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(-25, -10);
-  ctx.lineTo(-24, len);
-  for (let i = 1; i <= 6; i++) ctx.lineTo(-24 + i * 8.3, len + (i % 2 ? jag : -jag));
-  ctx.lineTo(25, -10);
-  ctx.closePath();
+  pathFn();
   ctx.fill();
-  ctx.stroke();
-  if (!far && bare) for (const [x, y] of [[-12, 12], [8, 4], [0, 26]]) mailHeartPrint(x, y);
-  if (!far && !bare) {
-    ctx.strokeStyle = "#8fb3e0";
+  ctx.restore();
+}
+
+// hip and knee are angles in radians; positive hip swings the leg forward.
+function drawMailLeg(m, hip, knee, far) {
+  const bare = m.rips >= MAIL_RIPS_NEEDED;
+  ctx.save();
+  ctx.translate(far ? 6 : -5, -208);
+  ctx.rotate(-hip);
+
+  const thigh = new Path2D("M -17 0 C -18 40 -14 70 -12 104 C -10 116 11 116 12 104 C 15 70 19 40 18 0 Z");
+  const calf = new Path2D("M -12 -4 C -21 18 -17 46 -9 66 L -8 92 L 9 92 L 9 60 C 12 40 13 18 12 -4 C 9 -12 -9 -12 -12 -4 Z");
+  const kneeTurn = new DOMMatrix().translate(0, 104).rotate((knee * 180) / Math.PI);
+  const leg = new Path2D();
+  leg.addPath(thigh);
+  leg.addPath(calf, kneeTurn);
+  mailLimb(leg, far ? MAIL_SKIN_FAR : MAIL_SKIN);
+
+  // Shin: calf shading, leg hair, sock and shoe
+  ctx.save();
+  ctx.translate(0, 104);
+  ctx.rotate(knee);
+  mailShade(calf, "rgba(150, 80, 44, 0.28)", () => {
+    ctx.moveTo(-24, -10);
+    ctx.quadraticCurveTo(-4, 30, -4, 96);
+    ctx.lineTo(-24, 96);
+  });
+  ctx.lineCap = "round";
+  if (!far) {
+    ctx.strokeStyle = "rgba(90, 50, 28, 0.55)";
+    ctx.lineWidth = 1.3;
+    for (const [x, y] of [[1, 16], [6, 23], [-3, 28], [4, 34], [-8, 20]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 2, y + 5);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(120, 62, 34, 0.7)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(3, -1, 7, 0.2, 2.2);
+    ctx.stroke();
+  }
+  const sock = new Path2D("M -13 47 Q 0 52 12 46 L 10 94 L -10 94 L -9 68 Z");
+  mailLimb(sock, far ? "#cdd2da" : "#f8f9fb", 4);
+  mailShade(sock, "rgba(70, 84, 110, 0.18)", () => ctx.rect(-14, 44, 9, 54));
+  for (const [y, color] of [[55, "#d8443c"], [61, "#3f66b0"]]) {
+    ctx.strokeStyle = color;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-2, 0);
-    ctx.lineTo(-2, len - 6 - jag);
+    ctx.moveTo(-10, y);
+    ctx.quadraticCurveTo(0, y + 3, 10, y - 1);
+    ctx.stroke();
+  }
+  const shoe = new Path2D("M -14 82 C -17 92 -17 98 -16 103 L 37 103 C 39 92 28 88 18 86 C 12 84 11 80 9 78 C 2 83 -8 83 -14 82 Z");
+  mailLimb(shoe, far ? "#23232b" : "#33343f", 4.5);
+  mailShade(shoe, "rgba(255, 255, 255, 0.24)", () => ctx.ellipse(20, 91, 11, 3, 0.25, 0, Math.PI * 2));
+  ctx.fillStyle = "#8a5a34";
+  ctx.beginPath();
+  ctx.roundRect(-17, 100, 56, 6, 3);
+  ctx.fill();
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = "#dfe3ea";
+  ctx.lineWidth = 1.8;
+  for (const x of [8, 13]) {
+    ctx.beginPath();
+    ctx.moveTo(x - 2, 90);
+    ctx.lineTo(x + 4, 85);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Shorts leg: more ragged with every rip, then heart boxers.
+  const len = bare ? 42 : 86 - m.rips * 7;
+  const jag = bare ? 0 : m.rips * 2.6;
+  const cloth = new Path2D();
+  cloth.moveTo(-26, -12);
+  cloth.quadraticCurveTo(-24, len * 0.5, -27, len);
+  for (let i = 1; i <= 6; i++) cloth.lineTo(-27 + i * 9, len + 3 * Math.sin((i / 6) * Math.PI) + (jag ? (i % 2 ? jag : -jag) : 0));
+  cloth.quadraticCurveTo(25, len * 0.5, 26, -12);
+  cloth.closePath();
+  mailLimb(cloth, bare ? (far ? "#dfe0e8" : "#ffffff") : far ? MAIL_NAVY_FAR : MAIL_NAVY);
+  mailShade(cloth, bare ? "rgba(90, 100, 140, 0.18)" : "rgba(10, 16, 40, 0.28)", () => {
+    ctx.moveTo(-32, -14);
+    ctx.quadraticCurveTo(-10, len * 0.5, -14, len + 20);
+    ctx.lineTo(-34, len + 20);
+  });
+  if (!far && bare) for (const [x, y] of [[-14, 14], [8, 5], [0, 28], [16, 24]]) mailHeartPrint(x, y);
+  if (!far && !bare) {
+    ctx.save();
+    ctx.clip(cloth);
+    ctx.strokeStyle = "#a9c8ec";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(4, -8);
+    ctx.quadraticCurveTo(6, len * 0.5, 3, len + 8);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(10, 16, 40, 0.5)";
+    ctx.lineWidth = 1.8;
+    if (!jag) {
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(-26, len - 7);
+      ctx.quadraticCurveTo(0, len - 3, 26, len - 7);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    for (const [x, y] of [[14, 14], [18, 26]]) {
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y);
+      ctx.quadraticCurveTo(x, y + 4, x - 4, y + 1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// holding: "" | "letter" | "stack"
+function drawMailArm(shoulderX, angle, elbow, far, holding = "") {
+  const skin = far ? MAIL_SKIN_FAR : MAIL_SKIN;
+  ctx.save();
+  ctx.translate(shoulderX, -302);
+  ctx.rotate(-angle);
+  const upper = new Path2D("M -9 0 C -11 20 -9 34 -8 46 C -6 53 6 53 8 46 C 10 34 11 20 10 0 Z");
+  const fore = new Path2D("M -8 -2 C -11 12 -7 30 -5 40 L 5 40 C 8 28 9 12 8 -2 C 6 -9 -6 -9 -8 -2 Z");
+  const bend = new DOMMatrix().translate(0, 46).rotate((-elbow * 180) / Math.PI);
+  const arm = new Path2D();
+  arm.addPath(upper);
+  arm.addPath(fore, bend);
+  mailLimb(arm, skin);
+
+  ctx.save();
+  ctx.translate(0, 46);
+  ctx.rotate(-elbow);
+  mailShade(fore, "rgba(150, 80, 44, 0.28)", () => ctx.rect(-12, -10, 8, 56));
+  if (holding === "letter") drawMailLetter(3, 56, 0.2);
+  if (holding === "stack") {
+    ctx.save();
+    ctx.translate(2, 56);
+    ctx.scale(1.25, 1.25);
+    for (let i = 4; i >= 0; i--) {
+      ctx.save();
+      ctx.rotate(-1.5 + i * 0.42);
+      drawMailLetter(0, 16, Math.PI / 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  // Mitten hand with thumb and finger lines
+  const hand = new Path2D("M -7 38 C -13 46 -11 58 -2 60 C 8 62 13 54 10 45 C 9 40 6 38 5 37 Z M 6 42 C 13 40 17 45 14 50 C 12 53 8 52 6 50 Z");
+  mailLimb(hand, skin, 4.5);
+  ctx.strokeStyle = "rgba(110, 56, 30, 0.7)";
+  ctx.lineWidth = 1.5;
+  for (const x of [-4, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 59);
+    ctx.lineTo(x + 0.5, 52);
+    ctx.stroke();
+  }
+  if (!far) {
+    ctx.fillStyle = "#2b2b33";
+    ctx.beginPath();
+    ctx.roundRect(-8, 30, 15, 6, 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffd45e";
+    ctx.beginPath();
+    ctx.arc(1, 33, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const sleeve = new Path2D("M -14 -10 C -19 8 -17 22 -15 34 Q 0 40 15 33 C 17 18 17 4 13 -10 C 6 -18 -8 -18 -14 -10 Z");
+  mailLimb(sleeve, far ? MAIL_SHIRT_FAR : MAIL_SHIRT);
+  mailShade(sleeve, "rgba(40, 66, 110, 0.22)", () => ctx.rect(-20, -20, 11, 64));
+  ctx.strokeStyle = far ? "#55749e" : "#6d90be";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-14, 27);
+  ctx.quadraticCurveTo(0, 33, 14, 26);
+  ctx.stroke();
+  if (!far) {
+    ctx.fillStyle = "#fffdf3";
+    ctx.strokeStyle = MAIL_NAVY;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-7, 4, 14, 11, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-6, 5);
+    ctx.lineTo(0, 10);
+    ctx.lineTo(6, 5);
     ctx.stroke();
   }
   ctx.restore();
 }
 
-function drawMailArm(shoulderX, angle, elbow, far, withLetter) {
-  ctx.save();
-  ctx.translate(shoulderX, -302);
-  ctx.rotate(-angle);
-  const part = (from, to, width, color) => {
-    ctx.strokeStyle = VILLAIN_OUTLINE;
-    ctx.lineWidth = width + 5;
-    ctx.beginPath();
-    ctx.moveTo(0, from);
-    ctx.lineTo(0, to);
-    ctx.stroke();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  };
-  ctx.save();
-  ctx.translate(0, 44);
-  ctx.rotate(-elbow);
-  part(0, 42, 13, far ? "#c98f68" : "#e8b088");
-  if (withLetter) drawMailLetter(4, 56, 0.2);
-  ctx.fillStyle = far ? "#c98f68" : "#e8b088";
-  ctx.strokeStyle = VILLAIN_OUTLINE;
-  ctx.lineWidth = 2.5;
+function drawMailSatchel() {
+  const out = (path, fill) => mailLimb(path, fill, 4.5);
+  drawMailLetter(-56, -252, -0.15);
+  drawMailLetter(-34, -254, 0.18);
+  out(new Path2D("M -72 -250 L -66 -272 L -56 -270 L -58 -246 Z"), "#e8e2d2"); // rolled paper
+  out(new Path2D("M -78 -240 C -82 -210 -80 -192 -72 -186 L -20 -186 C -12 -194 -12 -214 -14 -240 Z"), "#96622f");
+  out(new Path2D("M -80 -246 Q -46 -254 -12 -246 C -10 -230 -14 -218 -22 -214 L -70 -214 C -80 -218 -82 -230 -80 -246 Z"), "#b97c42");
+  ctx.strokeStyle = "rgba(70, 38, 14, 0.7)";
+  ctx.lineWidth = 1.8;
+  ctx.setLineDash([4, 3]);
   ctx.beginPath();
-  ctx.arc(0, 46, 9, 0, Math.PI * 2);
+  ctx.moveTo(-75, -240);
+  ctx.quadraticCurveTo(-76, -222, -68, -219);
+  ctx.lineTo(-24, -219);
+  ctx.quadraticCurveTo(-16, -222, -17, -240);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#ffd45e";
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-52, -221, 12, 13, 3);
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
-  part(0, 36, 20, far ? "#7f9cc2" : "#a9c4e6");
+}
+
+function drawMailHead(m, panic) {
+  const dizzy = m.phase === "down" || m.stun > 0;
+  const skinLine = "rgba(110, 56, 30, 0.75)";
+  mailLimb(new Path2D("M -10 -330 L -10 -312 Q 2 -304 14 -312 L 14 -330 Z"), MAIL_SKIN_FAR, 4.5);
+  // Collar
+  mailLimb(new Path2D("M -14 -318 L 2 -306 L -8 -300 L -20 -314 Z M 4 -306 L 18 -318 L 22 -310 L 12 -299 Z"), "#c4dbf5", 4);
+  const face = new Path2D("M -20 -358 C -24 -340 -20 -322 -6 -318 C 6 -315 20 -318 25 -328 C 29 -336 29 -350 27 -360 Z");
+  mailLimb(face, MAIL_SKIN);
+  mailShade(face, "rgba(150, 80, 44, 0.22)", () => ctx.ellipse(-14, -326, 16, 26, 0.3, 0, Math.PI * 2));
+  mailShade(face, "rgba(238, 96, 84, 0.35)", () => ctx.ellipse(10, -336, 7, 5, 0, 0, Math.PI * 2));
+  // Hair, sideburn and ear
+  mailLimb(new Path2D("M -22 -360 C -28 -346 -26 -334 -18 -330 C -14 -336 -14 -344 -8 -346 L -7 -360 Z"), "#6b4527", 4);
+  mailLimb(new Path2D("M -10 -346 C -19 -350 -21 -334 -11 -332 C -6 -332 -6 -345 -10 -346 Z"), MAIL_SKIN, 4);
+  ctx.strokeStyle = skinLine;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(-12, -339, 3.4, 0.4, 4.4);
+  ctx.stroke();
+  // Mouth
+  if (panic || dizzy) {
+    mailLimb(new Path2D("M 9 -328 C 12 -333 23 -333 24 -328 C 24 -319 11 -318 9 -328 Z"), "#6b1f1f", 3.5);
+    ctx.fillStyle = "#f08a86";
+    ctx.beginPath();
+    ctx.ellipse(16, -322.5, 5, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = VILLAIN_OUTLINE;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(10, -325);
+    ctx.quadraticCurveTo(16, -329, 22, -325);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  villainEye(15, -348, 5.6, dizzy, panic ? 0 : 0.5);
+  if (panic) {
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(9, -358);
+    ctx.quadraticCurveTo(16, -363, 23, -357);
+    ctx.stroke();
+  }
+  // Nose over a bushy mustache
+  mailLimb(new Path2D("M 6 -333 C 8 -341 18 -342 22 -338 C 28 -342 35 -338 34 -332 C 29 -329 26 -331 22 -330 C 16 -326 9 -327 6 -333 Z"), "#6b4527", 3.5);
+  mailLimb(new Path2D("M 22 -346 C 30 -350 41 -346 39 -339 C 37 -333 27 -334 23 -338 Z"), "#f0a582", 4);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.beginPath();
+  ctx.ellipse(33, -343, 3, 1.7, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  // Cap
+  const cap = new Path2D("M -25 -356 C -28 -376 -12 -382 5 -381 C 22 -380 31 -371 30 -358 Q 2 -364 -25 -356 Z");
+  mailLimb(cap, MAIL_NAVY);
+  mailShade(cap, "rgba(255, 255, 255, 0.2)", () => ctx.ellipse(-2, -376, 16, 5, -0.05, 0, Math.PI * 2));
+  mailShade(cap, "#a9c8ec", () => {
+    ctx.moveTo(-28, -362);
+    ctx.quadraticCurveTo(2, -371, 32, -364);
+    ctx.lineTo(32, -360);
+    ctx.quadraticCurveTo(2, -367, -28, -358);
+  });
+  mailLimb(new Path2D("M 14 -359 C 28 -366 50 -362 53 -355 C 44 -351 24 -352 12 -354 Z"), MAIL_NAVY_FAR, 4);
+  ctx.save();
+  ctx.translate(15, -371);
+  ctx.scale(0.42, 0.42);
+  drawMailLetter(0, 0, 0.08);
   ctx.restore();
 }
 
-// Mailman facing right, feet at (0, 0), about 378 px tall.
+// Mailman facing right, feet at (0, 0), about 380 px tall. m.fall 0..1 sits him on the ground.
 function drawMailman(m) {
-  if (m.x < -170 || m.x > 1130) return;
-  const swing = Math.sin(m.walk);
-  const fleeing = m.phase === "flee";
+  if (m.x < -170 || m.x > 1130 || m.phase === "truck") return;
+  const swing = Math.sin(m.walk) * (1 - m.fall);
   const shaking = m.grab > 0 ? Math.sin(m.grab * 1.5) * 4 : m.stun > 0 ? Math.sin(m.stun) * 2 : 0;
+  const bare = m.rips >= MAIL_RIPS_NEEDED;
+  const down = m.phase === "down";
+  const panic = m.phase === "flee" || m.grab > 0 || m.panic > 0 || m.phase === "break";
   ctx.save();
   ctx.translate(m.x + shaking, m.y - Math.abs(swing) * 3);
-  ctx.scale(m.dir < 0 ? -1 : 1, 1);
+  ctx.scale((m.dir < 0 ? -1 : 1) * m.scale, m.scale);
+  // Knocked down: hips to the ground, leaning back, legs out in front.
+  ctx.translate(-30 * m.fall, 186 * m.fall);
+  if (m.fall > 0) {
+    const tip = -0.55 * Math.sin(Math.PI * m.fall) - 0.12 * m.fall;
+    ctx.translate(0, -200);
+    ctx.rotate(tip);
+    ctx.translate(0, 200);
+  }
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Satchel
-  ctx.strokeStyle = VILLAIN_OUTLINE;
-  ctx.lineWidth = 2.5;
-  ctx.fillStyle = "#f7f1e0";
-  ctx.beginPath();
-  ctx.rect(-68, -256, 26, 22);
-  ctx.rect(-54, -262, 24, 24);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#8a5a30";
-  ctx.beginPath();
-  ctx.roundRect(-76, -244, 62, 58, 8);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#a87242";
-  ctx.beginPath();
-  ctx.roundRect(-78, -246, 66, 26, 8);
-  ctx.fill();
-  ctx.stroke();
+  const farArm = panic ? 2.1 + swing * 0.2 : down ? 0.9 : -swing * 0.5;
+  drawMailArm(12, farArm, down ? 0.9 : 0.35, true);
+  drawMailSatchel();
+  const legAngles = (s, sit) => [s * 0.42 * (1 - m.fall) + sit * m.fall, (Math.max(0, s) * 0.3 + Math.max(0, -s) * 0.45) * (1 - m.fall) + 0.2 * m.fall];
+  drawMailLeg(m, ...legAngles(-swing, 1.3), true);
+  drawMailLeg(m, ...legAngles(swing, 1.5), false);
 
-  const panic = fleeing || m.grab > 0 || m.panic > 0 || m.phase === "break";
-  drawMailArm(10, panic ? 2.1 + swing * 0.2 : -swing * 0.5, 0.35, true, false);
-  drawMailLeg(m, -swing, true);
-  drawMailLeg(m, swing, false);
-
-  // Hips
-  const bare = m.rips >= MAIL_RIPS_NEEDED;
-  ctx.strokeStyle = VILLAIN_OUTLINE;
-  ctx.lineWidth = 2.5;
-  ctx.fillStyle = bare ? "#ffffff" : "#34466b";
-  ctx.beginPath();
-  ctx.moveTo(-33, -226);
-  ctx.lineTo(33, -226);
-  ctx.lineTo(32, -196);
-  ctx.quadraticCurveTo(0, -176, -32, -196);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  // Seat of the shorts
+  const hips = new Path2D("M -35 -228 L 35 -228 C 37 -212 34 -200 31 -194 Q 0 -176 -33 -194 C -38 -204 -37 -216 -35 -228 Z");
+  mailLimb(hips, bare ? "#ffffff" : MAIL_NAVY);
+  mailShade(hips, bare ? "rgba(90, 100, 140, 0.18)" : "rgba(10, 16, 40, 0.28)", () => ctx.ellipse(-34, -206, 16, 26, 0, 0, Math.PI * 2));
   if (bare) {
-    for (const [x, y] of [[-18, -214], [2, -208], [20, -214]]) mailHeartPrint(x, y);
+    for (const [x, y] of [[-20, -214], [2, -208], [22, -215]]) mailHeartPrint(x, y);
   } else {
+    ctx.strokeStyle = "rgba(10, 16, 40, 0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(18, -222);
+    ctx.quadraticCurveTo(20, -208, 32, -206);
+    ctx.stroke();
     // Holes that show the heart boxers underneath
     const holes = [[-14, -196], [14, -204], [-6, -168], [6, -184]];
     for (let i = 0; i < m.rips; i++) {
       const [x, y] = holes[i];
       ctx.fillStyle = "#fff";
+      ctx.strokeStyle = VILLAIN_OUTLINE;
       ctx.lineWidth = 2;
       mailPoly(ctx, [[x - 11, y - 5], [x - 3, y - 10], [x + 4, y - 6], [x + 12, y - 9], [x + 9, y + 3], [x + 12, y + 9], [x + 1, y + 7], [x - 6, y + 11], [x - 8, y + 3]]);
       ctx.fill();
@@ -5651,82 +6298,188 @@ function drawMailman(m) {
     }
   }
 
-  // Shirt, belt and strap
-  ctx.lineWidth = 2.5;
-  ctx.fillStyle = "#a9c4e6";
+  // Shirt
+  const shirt = new Path2D("M -34 -226 C -40 -254 -40 -280 -36 -300 C -30 -316 -14 -321 2 -320 C 22 -321 34 -312 37 -298 C 47 -268 47 -244 35 -226 Q 0 -219 -34 -226 Z");
+  mailLimb(shirt, MAIL_SHIRT);
+  mailShade(shirt, "rgba(40, 66, 110, 0.22)", () => {
+    ctx.moveTo(-46, -325);
+    ctx.quadraticCurveTo(-14, -270, -20, -215);
+    ctx.lineTo(-46, -215);
+  });
+  mailShade(shirt, "rgba(255, 255, 255, 0.3)", () => ctx.ellipse(28, -276, 9, 26, -0.1, 0, Math.PI * 2));
+  ctx.strokeStyle = "#6d90be";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(-34, -224);
-  ctx.lineTo(-36, -296);
-  ctx.quadraticCurveTo(-32, -320, -8, -320);
-  ctx.lineTo(12, -320);
-  ctx.quadraticCurveTo(34, -318, 36, -292);
-  ctx.quadraticCurveTo(44, -254, 34, -224);
-  ctx.closePath();
-  ctx.fill();
+  ctx.moveTo(17, -306);
+  ctx.quadraticCurveTo(31, -266, 24, -230);
+  ctx.moveTo(-28, -238);
+  ctx.quadraticCurveTo(-16, -232, -8, -236);
+  ctx.moveTo(34, -240);
+  ctx.quadraticCurveTo(26, -236, 20, -240);
   ctx.stroke();
-  ctx.fillStyle = "#1f2430";
-  ctx.fillRect(-34, -231, 68, 9);
-  ctx.fillStyle = "#e9c24a";
-  ctx.fillRect(12, -232, 12, 11);
-  ctx.strokeStyle = "#6e4522";
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.moveTo(18, -316);
-  ctx.lineTo(-34, -236);
-  ctx.stroke();
-
-  // Head
-  ctx.strokeStyle = VILLAIN_OUTLINE;
-  ctx.lineWidth = 2.5;
-  ctx.fillStyle = "#e8b088";
-  ctx.fillRect(-7, -326, 18, 12);
-  ctx.beginPath();
-  ctx.ellipse(4, -344, 24, 24, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(30, -342, 9, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  villainEye(16, -350, 5, m.stun > 0, panic ? 0 : 0.4);
-  ctx.fillStyle = "#5a3a22";
-  ctx.beginPath();
-  ctx.ellipse(20, -333, 12, 4.5, -0.1, 0, Math.PI * 2);
-  ctx.fill();
-  if (panic) {
-    ctx.fillStyle = "#5e1b1b";
+  ctx.fillStyle = "#fffdf3";
+  for (const [x, y] of [[25, -290], [29, -270], [29, -250]]) {
     ctx.beginPath();
-    ctx.ellipse(16, -326, 6, 5, 0, 0, Math.PI * 2);
+    ctx.arc(x, y, 2.4, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Belt
+  mailLimb(new Path2D("M -36 -234 Q 0 -226 38 -234 L 37 -223 Q 0 -215 -35 -223 Z"), "#6b3f22", 4);
+  ctx.fillStyle = "#ffd45e";
   ctx.strokeStyle = VILLAIN_OUTLINE;
-  ctx.lineWidth = 2.5;
-  ctx.fillStyle = "#34466b";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(-22, -355);
-  ctx.quadraticCurveTo(-24, -378, 4, -378);
-  ctx.quadraticCurveTo(28, -378, 29, -357);
-  ctx.closePath();
+  ctx.roundRect(15, -234, 15, 13, 3);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = "#26334f";
-  ctx.beginPath();
-  ctx.ellipse(34, -357, 17, 4.5, 0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  // Satchel strap
+  mailLimb(new Path2D("M 14 -320 L 23 -317 L -31 -232 L -39 -236 Z"), "#96622f", 3.5);
 
-  // Near arm: swings while walking, winds up before a throw
+  drawMailHead(m, panic);
+
   let angle = swing * 0.5;
   let elbow = 0.35;
+  let holding = "";
   if (panic) {
     angle = -2.2 - swing * 0.2;
     elbow = -0.35;
+  } else if (down) {
+    angle = -0.75;
+    elbow = -0.1;
+  } else if (m.phase === "stroll") {
+    angle = 0.4 + swing * 0.12;
+    elbow = 0.2;
+    holding = "stack";
   } else if (m.windup > 0) {
     const t = 1 - m.windup / 26;
     angle = t < 0.65 ? -t * 1.3 : -0.85 + ((t - 0.65) / 0.35) * 1.9;
     elbow = 0.5;
+    holding = "letter";
   }
-  drawMailArm(-2, angle, elbow, false, m.windup > 0);
+  drawMailArm(-4, angle, elbow, false, holding);
+
+  if (down && m.fall > 0.9) {
+    for (let i = 0; i < 4; i++) {
+      const a = m.phaseTicks * 0.08 + (i * Math.PI) / 2;
+      drawMailStar(4 + Math.cos(a) * 42, -386 + Math.sin(a) * 9, 7);
+    }
+  }
+  ctx.restore();
+}
+
+function drawMailStar(x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const d = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#ffd45e";
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.fill();
+  ctx.stroke();
+}
+
+// Mail truck facing left, wheels on y = 0 at x = 0 center.
+function drawMailTruck(m) {
+  const t = m.truck;
+  if (t.x < -220) return;
+  const running = m.phase === "truck";
+  ctx.save();
+  ctx.translate(t.x, 344 + (running ? Math.sin(m.phaseTicks * 0.9) * 1.2 : 0));
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  if (running) {
+    for (let i = 0; i < 5; i++) {
+      const age = (m.phaseTicks * 0.9 + i * 14) % 70;
+      ctx.fillStyle = `rgba(150, 156, 166, ${0.55 * (1 - age / 70)})`;
+      ctx.beginPath();
+      ctx.arc(116 + age * 0.9, -10 - age * 0.35, 5 + age * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = "rgba(20, 24, 34, 0.3)";
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 116, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const body = new Path2D("M -106 -16 L -106 -50 C -106 -58 -98 -62 -86 -64 L -70 -112 C -67 -120 -62 -124 -54 -124 L 94 -124 C 102 -124 106 -119 106 -112 L 106 -16 Z");
+  mailLimb(body, "#fbfaf4", 5);
+  mailShade(body, "rgba(80, 96, 130, 0.18)", () => ctx.rect(-110, -34, 220, 20));
+  mailShade(body, "#3f66b0", () => ctx.rect(-110, -56, 220, 9));
+  mailShade(body, "#d8443c", () => ctx.rect(-110, -45, 220, 5));
+  mailShade(body, "rgba(255, 255, 255, 0.9)", () => ctx.rect(-70, -122, 170, 5));
+  // Windshield and driver's door window
+  mailLimb(new Path2D("M -84 -66 L -70 -108 L -62 -108 L -62 -66 Z"), "#8ec9e2", 3.5);
+  const cabin = new Path2D("M -54 -110 L -10 -110 L -10 -66 L -54 -66 Z");
+  mailLimb(cabin, running ? "#4a5b70" : "#8ec9e2", 3.5);
+  if (running) {
+    ctx.save();
+    ctx.clip(cabin);
+    ctx.translate(-30, 60);
+    ctx.scale(-0.4, 0.4);
+    mailLimb(new Path2D("M -40 -330 C -36 -318 -14 -321 2 -320 C 30 -321 40 -312 44 -298 L 44 -240 L -40 -240 Z"), MAIL_SHIRT);
+    drawMailHead(m, true);
+    ctx.restore();
+  }
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-58, -114);
+  ctx.lineTo(-58, -20);
+  ctx.lineTo(-4, -20);
+  ctx.lineTo(-4, -114);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(-18, -62, 9, 3.5, 1.5);
+  ctx.fillStyle = "#6d7683";
+  ctx.fill();
+  // Badge on the side
+  drawMailLetter(28, -89, -0.06);
+  ctx.fillStyle = "#3f66b0";
+  ctx.font = "bold 20px 'Roboto', system-ui";
+  ctx.textAlign = "left";
+  ctx.fillText("MAIL", 47, -82);
+  ctx.strokeStyle = "#8ea6cf";
+  ctx.lineWidth = 2;
+  for (const y of [-96, -89, -82]) {
+    ctx.beginPath();
+    ctx.moveTo(3, y);
+    ctx.lineTo(9, y);
+    ctx.stroke();
+  }
+  // Lights and bumpers
+  mailLimb(new Path2D("M -107 -40 h 9 v 11 h -9 Z"), "#ffe48a", 3);
+  mailLimb(new Path2D("M 99 -40 h 8 v 12 h -8 Z"), "#e4483f", 3);
+  mailLimb(new Path2D("M -114 -20 h 26 v 8 h -26 Z M 88 -20 h 26 v 8 h -26 Z"), "#7d8693", 3);
+  for (const wx of [-66, 64]) {
+    ctx.fillStyle = "#39404c";
+    ctx.strokeStyle = VILLAIN_OUTLINE;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(wx, -15, 23, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#23262e";
+    ctx.beginPath();
+    ctx.arc(wx, -15, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#cfd5de";
+    ctx.beginPath();
+    ctx.arc(wx, -15, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) {
+      const a = t.x * 0.055 + (k * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(wx + Math.cos(a) * 8, -15 + Math.sin(a) * 8);
+      ctx.lineTo(wx - Math.cos(a) * 8, -15 - Math.sin(a) * 8);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
@@ -5773,8 +6526,8 @@ function drawMailDog(level) {
   if (state.mode === "celebrating") return;
   const mouth = mailMouthPoint(dog);
   for (let i = 0; i < m.held; i++) drawMailLetter(mouth.x + dog.facing * (13 + i * 2), mouth.y + 6 - i * 5, dog.facing * (0.12 - i * 0.16));
-  if (m.phase === "flee") {
-    ctx.fillStyle = "#34466b";
+  if (m.phase === "flee" || m.phase === "truck") {
+    ctx.fillStyle = MAIL_NAVY;
     ctx.strokeStyle = VILLAIN_OUTLINE;
     ctx.lineWidth = 2;
     const f = dog.facing;
@@ -5786,7 +6539,7 @@ function drawMailDog(level) {
 
 function drawMailEffects(level) {
   const m = level.mail;
-  for (const l of m.letters) drawMailLetter(l.x, l.y, l.angle, l.landed > 0 ? l.landed / 40 : 1);
+  for (const l of m.letters) drawMailLetter(l.x, l.y, l.angle, l.landed > 0 ? Math.min(1, l.landed / 40) : 1);
   for (const l of m.thrown) {
     ctx.strokeStyle = "rgba(255, 226, 122, 0.75)";
     ctx.lineWidth = 6;
@@ -5810,34 +6563,41 @@ function drawMailEffects(level) {
     ctx.stroke();
     ctx.restore();
   }
-  if (m.bubbleTicks > 0 && m.bubble && !level.boss.dead) {
-    ctx.save();
-    ctx.font = "bold 17px 'Roboto', system-ui";
-    ctx.textAlign = "center";
-    const w = ctx.measureText(m.bubble).width + 28;
-    const y = m.phase === "window" ? 148 : m.y - 316;
-    const side = m.phase === "window" ? 0 : (m.x < canvas.width / 2 ? 1 : -1) * (w / 2 + 56);
-    const x = Math.max(w / 2 + 8, Math.min(canvas.width - w / 2 - 8, m.x + side));
-    ctx.fillStyle = "#fffef8";
-    ctx.strokeStyle = VILLAIN_OUTLINE;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(x - w / 2, y - 18, w, 34, 14);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#2a1c12";
-    ctx.fillText(m.bubble, x, y + 5);
-    ctx.restore();
-  }
+  drawMailLine(level, m);
+}
+
+// The mailman's lines, printed straight on the screen beside him.
+function drawMailLine(level, m) {
+  if (m.lineTicks <= 0 || !m.line || level.boss.dead) return;
+  const big = m.phase === "truck";
+  ctx.save();
+  ctx.font = `bold ${big ? 38 : 30}px 'Roboto', system-ui`;
+  ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  const w = ctx.measureText(m.line).width;
+  const side = m.x < canvas.width / 2 ? 1 : -1;
+  const reach = m.phase === "flee" ? 60 : 78;
+  const x = big ? canvas.width / 2 : Math.max(w / 2 + 14, Math.min(canvas.width - w / 2 - 14, m.x + side * (w / 2 + reach)));
+  ctx.translate(x, big ? 150 : 166);
+  ctx.rotate(-0.03);
+  ctx.globalAlpha *= Math.min(1, m.lineTicks / 12);
+  ctx.strokeStyle = "#1d120c";
+  ctx.lineWidth = 9;
+  ctx.strokeText(m.line, 0, 0);
+  ctx.fillStyle = "#fff6d8";
+  ctx.fillText(m.line, 0, 0);
+  ctx.restore();
 }
 
 function mailHintText(m) {
   const bark = mobileControlState.enabled ? "BARK" : "Bark (F)";
-  if (m.phase === "window") {
+  if (m.phase === "stroll") return `Jump and ${mobileControlState.enabled ? "BARK" : "bark (/ or F)"} at him!`;
+  if (m.phase === "down" || m.phase === "window") {
+    if (m.phase === "down" && m.held < 1) return "Grab the spilled mail!";
     if (m.held > 0) return `${bark} to throw it back!`;
     return m.caughtOnce ? "Catch more letters" : "Face the letters to catch them";
   }
-  if (m.phase === "flee") return "Good dog!";
+  if (m.phase === "flee" || m.phase === "truck") return "Good dog!";
   if (m.panic > 0) return "Wait until his arms are down";
   return "Jump up and grab his shorts!";
 }
@@ -5845,9 +6605,10 @@ function mailHintText(m) {
 function drawMailHUD(level) {
   if (state.mode !== "playing" && state.mode !== "paused") return;
   const m = level.mail;
-  const ripping = m.phase !== "window";
-  const count = ripping ? m.rips : m.returned;
-  const total = ripping ? MAIL_RIPS_NEEDED : MAIL_RETURNS_NEEDED;
+  const barking = m.phase === "stroll";
+  const ripping = !mailBehindWindow(m);
+  const count = barking ? m.barkHits : ripping ? m.rips : m.returned;
+  const total = barking ? MAIL_BARKS_NEEDED : ripping ? MAIL_RIPS_NEEDED : MAIL_RETURNS_NEEDED;
   const w = 300;
   const x = canvas.width - w - 12;
   ctx.save();
@@ -5868,7 +6629,12 @@ function drawMailHUD(level) {
   for (let i = 0; i < total; i++) {
     const ix = x + w - 24 - (total - 1 - i) * 31;
     const alpha = i < count ? 1 : 0.28;
-    if (!ripping) {
+    if (barking) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      drawMailStar(ix, 25, 12);
+      ctx.restore();
+    } else if (!ripping) {
       ctx.save();
       ctx.translate(ix, 25);
       ctx.scale(0.8, 0.8);
