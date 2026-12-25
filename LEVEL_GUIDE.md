@@ -21,7 +21,7 @@
 | 17 | Level 17 | Classic Run | Generated platformer with increasing difficulty. More enemies, tighter spacing. | `assets/Henry.wav` (Classic mix) |
 | 18 | Level 18 | Classic Run | Generated platformer, harder still. More spikes and faster enemies. | `assets/Henry.wav` (Classic mix) |
 | 19 | Level 19 | Classic Run | Generated platformer, near-peak difficulty. Dense hazards. | `assets/Henry.wav` (Classic mix) |
-| 20 | Level 20 | Boss - Corgi Overlord | Final boss! Battle the Corgi Overlord (12 HP, speed 2.1). The ultimate challenge. Siren obstacle included. Defeat to win the game! | `assets/BossLevels.wav` (Boss mix) |
+| 20 | Level 20 | Boss - The Mailman | Final boss! One-screen living room with a bay window. Catch the mailman's letters in Henry's mouth and bark to throw 5 back, which breaks the window. Then jump and rip his shorts 5 times. No bones or flag. | `assets/BossLevels.wav` (Boss mix) |
 
 ## Audio Track Summary
 

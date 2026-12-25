@@ -5,7 +5,7 @@ A side-scroller web game where you play as a long-haired black-and-brown dachshu
 This build now includes:
 - **20 total levels**
 - **Knockback-on-hit** (no level reset when damaged)
-- **Corgi boss fights** at **Level 10** and **Level 20** with telegraphed attacks + phase 2 behavior
+- **Boss fights** at **Level 10** (Corgi Captain) and **Level 20** (The Mailman)
 - Existing systems preserved: hearts, stomp, super bark, cape, title cards, level-clear celebration
 
 ## Run
@@ -84,7 +84,7 @@ If iPhone Safari warns about the certificate, install and trust `.cert/cert.pem`
 - **Level 17:** High-density enemy traffic + traversal commitment.
 - **Level 18:** Late-game gauntlet style pacing.
 - **Level 19:** Final pre-boss stress test.
-- **Level 20 (Final Boss):** **Corgi Overlord** encounter.
+- **Level 20 (Final Boss):** **The Mailman**, fought in front of a bay window.
 
 ## Bosses (where + how)
 
@@ -97,11 +97,12 @@ If iPhone Safari warns about the certificate, install and trust `.cert/cert.pem`
 - Can be damaged by stomp or Super Bark
 - Victory condition: reduce health to 0, then touch flag (with all bones collected)
 
-### Level 20 Boss — Corgi Overlord
-- Same core boss system as Level 10, but stronger:
-  - More health
-  - Higher movement speed
-- Uses the same telegraph + phase system, with stronger baseline stats
+### Level 20 Boss — The Mailman
+- One-screen arena: a living room with a bay window
+- Face his letters to catch them in Henry's mouth (up to 3); letters that hit Henry's back hurt
+- Bark to throw a letter back; 5 hits break the window
+- Then jump and grab his shorts; 5 rips win the level (no bones or flag)
+- The previous boss, Corgi Overlord, is saved in `saved-levels/level-20-corgi-overlord.js`
 
 ## Objective
 
