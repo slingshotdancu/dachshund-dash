@@ -1,5 +1,23 @@
 # Dachshund Dash Changelog
 
+## 2026-12-25
+### Level 20 is now a mailman boss fight
+- New one-screen level: Henry is in a living room in front of a three-part bay window with a leather armchair he can stand on.
+- The mailman walks past outside and throws letters. A letter that lands on Henry's back costs a heart; one that reaches his mouth is caught (up to three). Bark throws a letter back without using up the super bark.
+- After five returned letters the window breaks away. Jump and grab the mailman's shorts to rip them. After each rip he runs with his arms up and can't be grabbed until they come down. Five rips clears the level; there are no bones or flag.
+- A heart appears on the armchair when the window breaks.
+- The old Level 20 (Corgi Overlord) is kept in `saved-levels/level-20-corgi-overlord.js`, with steps for bringing it back.
+- Changed `game.js`, `README.md`, and `LEVEL_GUIDE.md`.
+- Verified with `node --check game.js` and `node tmp/verify-mailman.js`, which plays the level through with key presses.
+
+![Mailman walking past the bay window with a letter](changelog/2026-12-25-mailman-window.png)
+
+![The window breaking away](changelog/2026-12-25-mailman-break.png)
+
+![Henry hanging from the mailman's shorts](changelog/2026-12-25-mailman-rip.png)
+
+![Mailman running off in heart boxers](changelog/2026-12-25-mailman-flee.png)
+
 ## 2026-12-24
 ### Hearts show health, cleaner barks, and a faster dark level
 - The hearts at the top of the screen now show health: one empties per hit and pickups refill it. Lives still appear on the You Fainted screen. The snapshot card there says "Hearts" instead of "Lives" for health.
