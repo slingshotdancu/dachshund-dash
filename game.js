@@ -1,5 +1,5 @@
 const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+let ctx = canvas.getContext("2d"); // swapped briefly to paint a figure off screen (drawWithLairRim)
 const mobileOverlayEl = document.getElementById("mobile-immersive-overlay");
 const mobileOverlayTitleEl = document.getElementById("mobile-immersive-title");
 const mobileOverlayMessageEl = document.getElementById("mobile-immersive-message");
@@ -4847,6 +4847,7 @@ function update() {
   }
 
   updateBoss(level, dog);
+  updateLairThumps(level, Date.now());
 
   state.bossProjectiles = state.bossProjectiles.filter((p) => {
     p.x += p.vx;
@@ -6657,12 +6658,216 @@ function drawMailHUD(level) {
   ctx.restore();
 }
 
+// ---- Corgi lair: the look of the corgi boss stages ----
+// One flat, even darkness with no bright patches. Shed hair, watching eyes and paw thumps build up toward the boss.
+const LAIR_SKY = "#24284a";
+const LAIR_FAR_HILL = "#191c38";
+const LAIR_NEAR_HILL = "#101226";
+const LAIR_SHADE = "rgba(5, 6, 18, 0.34)";
+const LAIR_RIM = "#b9c3f5";
+const LAIR_HAIR_COLORS = ["#e59a52", "#f6e3c2", "#c9763a", "#fff3df"];
+const LAIR_THUMP_START = 0.45; // how far along the level the boss's steps can first be heard
+const lairThump = { nextAt: 0, at: 0 };
+
+function isCorgiLair(level) {
+  return Boolean(level.boss && !level.mailman);
+}
+
+function isLairBossGone(level) {
+  return level.boss.dead || level.boss.dying;
+}
+
+// 0 at the start of the level, 1 at the boss.
+function lairDread(level) {
+  const goal = level.boss.minX - 200;
+  return Math.max(0, Math.min(1, (state.dog.x - START_X) / (goal - START_X)));
+}
+
+function drawLairHill(x, baseY, r, color) {
+  // A corgi's head and ears, seen as a hill on the horizon.
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, baseY, r, Math.PI, Math.PI * 2);
+  ctx.fill();
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x + side * r * 0.22, baseY - r * 0.94);
+    ctx.quadraticCurveTo(x + side * r * 0.36, baseY - r * 1.3, x + side * r * 0.56, baseY - r * 1.34);
+    ctx.quadraticCurveTo(x + side * r * 0.76, baseY - r * 1.08, x + side * r * 0.8, baseY - r * 0.55);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawLairEyes(x, y, size, open) {
+  if (open <= 0.02) return;
+  const look = Math.max(-1, Math.min(1, (state.dog.x + state.dog.w / 2 - state.cameraX - x) / 300));
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(x + side * size * 2.1, y);
+    ctx.rotate(side * -0.22);
+    ctx.fillStyle = "#d98a35";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size, size * 0.62 * open, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0a0712";
+    ctx.beginPath();
+    ctx.ellipse(look * size * 0.45, 0, size * 0.26, size * 0.55 * open, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawLairBackdrop(level, cam) {
+  const now = Date.now();
+  const awake = isLairBossGone(level) ? 0 : lairDread(level);
+  ctx.fillStyle = LAIR_SKY;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const row = (spacing, offset, drift, baseY, r, color, eye) => {
+    const first = Math.floor((cam * drift - offset - r) / spacing);
+    const last = Math.ceil((cam * drift - offset + canvas.width + r) / spacing);
+    for (let i = first; i <= last; i++) {
+      const x = i * spacing + offset - cam * drift;
+      drawLairHill(x, baseY, r, color);
+      // More hills wake up the closer Henry gets, and each blinks in its own time.
+      const wakeAt = 0.08 + ((((i * 37) % 10) + 10) % 10) * 0.07;
+      const lid = Math.max(0, Math.min(1, (awake - wakeAt) * 9));
+      const blink = Math.min(1, Math.abs(((now + i * 1730) % 4600) - 120) / 120);
+      drawLairEyes(x, baseY - r * 0.52, eye, lid * blink);
+    }
+    ctx.fillStyle = color;
+    ctx.fillRect(0, baseY - 1, canvas.width, canvas.height - baseY + 1);
+  };
+  row(330, 100, 0.3, 430, 150, LAIR_FAR_HILL, 9);
+  row(290, 250, 0.5, 490, 112, LAIR_NEAR_HILL, 7);
+}
+
+function drawLairHair(x, y, length, angle, curl) {
+  const dx = Math.cos(angle) * length * 0.5;
+  const dy = Math.sin(angle) * length * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(x - dx, y - dy);
+  ctx.quadraticCurveTo(x - dy * curl, y + dx * curl, x + dx, y + dy);
+  ctx.stroke();
+}
+
+// Shed fur that has settled on a platform, deeper near the boss.
+function drawLairFurOnPlatform(level, p) {
+  const depth = Math.max(0.15, Math.min(1, p.x / level.boss.minX));
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineWidth = 1.3;
+  ctx.globalAlpha = 0.75;
+  for (let i = 0; i * 74 + 40 < p.w - 14; i++) {
+    const x = p.x + 28 + i * 74 + ((p.x + i * 29) % 23);
+    const strands = 3 + Math.round(depth * 7);
+    for (let s = 0; s < strands; s++) {
+      ctx.strokeStyle = LAIR_HAIR_COLORS[(s + i) % LAIR_HAIR_COLORS.length];
+      const spread = (s / (strands - 1) - 0.5) * 2;
+      drawLairHair(x + spread * (6 + depth * 8), p.y - 1 - (1 - Math.abs(spread)) * (1 + depth * 4), 12 + (s % 3) * 3, spread * 0.35, 0.45);
+    }
+  }
+  ctx.restore();
+}
+
+// Drawn over the whole stage: one even layer of darkness, then the hair in the air.
+function drawLairAir(level, now) {
+  ctx.save();
+  ctx.fillStyle = LAIR_SHADE;
+  ctx.fillRect(-20, -20, canvas.width + 40, canvas.height + 40);
+
+  const gone = isLairBossGone(level);
+  const amount = gone ? 10 : 22 + lairDread(level) * 68;
+  const sinceThump = now - lairThump.at;
+  const kick = sinceThump >= 0 && sinceThump < 700 ? Math.sin((sinceThump / 700) * Math.PI) * 9 : 0;
+  const spanX = canvas.width + 80;
+  const spanY = canvas.height + 60;
+  const wrap = (v, span) => ((v % span) + span) % span;
+  ctx.lineCap = "round";
+  for (let i = 0; i < Math.ceil(amount); i++) {
+    const near = i % 4 === 0;
+    const speed = near ? 0.03 : 0.018;
+    const sway = Math.sin(now * 0.0011 + i * 1.7);
+    const x = wrap(i * 137.5 - now * speed * 0.7 - state.cameraX * (near ? 1.15 : 0.7), spanX) - 40 + sway * 16;
+    const y = wrap(i * 83.3 + now * speed, spanY) - 30 - kick * (near ? 1.4 : 1);
+    ctx.globalAlpha = Math.min(1, amount - i) * (near ? 0.85 : 0.5);
+    ctx.strokeStyle = LAIR_HAIR_COLORS[i % LAIR_HAIR_COLORS.length];
+    ctx.lineWidth = near ? 1.8 : 1.2;
+    const angle = i * 2.4 + sway * 0.9;
+    if (i % 11 === 5) {
+      // Now and then a whole tuft comes loose.
+      for (let s = 0; s < 6; s++) {
+        ctx.beginPath();
+        ctx.ellipse(x + (s % 3) * 2.5, y + (s % 2) * 2.5, 7 - (s % 3), 4 + (s % 2), angle + s * 0.8, 0, 3.6);
+        ctx.stroke();
+      }
+    } else {
+      drawLairHair(x, y, near ? 20 : 13, angle, 0.5 + (i % 3) * 0.2);
+    }
+  }
+  ctx.restore();
+}
+
+// Heavy steps in the distance, faster as Henry gets closer. They stop once the boss is in view.
+function updateLairThumps(level, now) {
+  if (!isCorgiLair(level) || isLairBossGone(level)) return;
+  const dread = lairDread(level);
+  const bossInView = level.boss.x < state.cameraX + canvas.width;
+  if (dread < LAIR_THUMP_START || bossInView || now < lairThump.nextAt) return;
+  const closeness = (dread - LAIR_THUMP_START) / (1 - LAIR_THUMP_START);
+  lairThump.at = now;
+  lairThump.nextAt = now + 1700 - closeness * 900;
+  if (!AUDIO.muted) tone(74, 240, "sine", 0.06 + closeness * 0.1, 38);
+}
+
+// Thin moonlit edge so dark fur still reads against the dark. The figure is painted once
+// off screen and stamped, which is far cheaper than a live canvas shadow.
+let lairFigure = null;
+let lairFigureRim = null;
+function drawWithLairRim(ent, paint) {
+  const pad = 72;
+  const w = Math.ceil(ent.w + pad * 2);
+  const h = Math.ceil(ent.h + pad * 2);
+  const left = Math.round(ent.x - pad);
+  const top = Math.round(ent.y - pad);
+  if (left > state.cameraX + canvas.width || left + w < state.cameraX) return;
+  lairFigure ||= document.createElement("canvas");
+  lairFigureRim ||= document.createElement("canvas");
+  for (const c of [lairFigure, lairFigureRim]) {
+    c.width = w; // setting the size also clears it
+    c.height = h;
+  }
+  const stage = ctx;
+  ctx = lairFigure.getContext("2d");
+  try {
+    ctx.translate(-left, -top);
+    paint();
+  } finally {
+    ctx = stage;
+  }
+  const rim = lairFigureRim.getContext("2d");
+  rim.drawImage(lairFigure, 0, 0);
+  rim.globalCompositeOperation = "source-in";
+  rim.fillStyle = LAIR_RIM;
+  rim.fillRect(0, 0, w, h);
+  for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    ctx.drawImage(lairFigureRim, left + dx, top + dy);
+  }
+  ctx.drawImage(lairFigure, left, top);
+}
+
 function drawParallax() {
   const cam = state.cameraX;
   const level = levelRuntime;
 
   if (level.mail) {
     drawMailBackdrop(level);
+    return;
+  }
+
+  if (isCorgiLair(level)) {
+    drawLairBackdrop(level, cam);
     return;
   }
 
@@ -7381,6 +7586,10 @@ function drawPlatform(p) {
     top = "#36404f";
     bottom = "#202632";
     highlight = "rgba(255,230,150,0.08)";
+  } else if (isCorgiLair(level)) {
+    top = "#5a5f8c";
+    bottom = "#2b2e50";
+    highlight = "rgba(190,200,255,0.16)";
   }
 
   ctx.fillStyle = top;
@@ -10248,6 +10457,8 @@ function render() {
 
   for (const pool of level.lavaPools || []) drawLavaPool(pool);
   if (!level.mail) for (const p of level.platforms) drawPlatform(p);
+  const lair = isCorgiLair(level);
+  if (lair) for (const p of level.platforms) drawLairFurOnPlatform(level, p);
   drawCircusProps(level, now);
   for (const tray of level.ashtrays || []) drawCasinoAshtray(tray, now);
   for (const burst of state.dirtBursts) {
@@ -10264,7 +10475,11 @@ function render() {
   for (const t of level.toys || []) drawToy(t);
   for (const light of level.lightSwitches || []) drawLightSwitch(light);
   for (const s of level.sirens || []) drawSiren(s);
-  for (const e of level.enemies) if (!e.dead) drawEnemy(e);
+  for (const e of level.enemies) {
+    if (e.dead) continue;
+    if (lair) drawWithLairRim(e, () => drawEnemy(e));
+    else drawEnemy(e);
+  }
   if (!level.mail) drawBoss(level.boss);
   for (const wave of state.combat.barkWaves) drawBarkWave(wave);
   for (const p of state.bossProjectiles) drawBossProjectile(p);
@@ -10275,12 +10490,14 @@ function render() {
   if (level.mail) {
     drawMailDog(level);
     drawMailEffects(level);
-  } else if (!isLevelDark(level, now)) drawCircusAwareDog(level);
+  } else if (lair) drawWithLairRim(state.dog, () => drawCircusAwareDog(level));
+  else if (!isLevelDark(level, now)) drawCircusAwareDog(level);
   drawCircusHoopFronts(level, now);
   drawCircusBallAndTimer(level, now);
 
   ctx.restore();
 
+  if (lair) drawLairAir(level, now);
   drawDarknessOverlay(level);
   drawWindGustEffects(level, now);
   drawStormRain(level, now);

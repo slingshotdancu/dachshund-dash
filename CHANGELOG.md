@@ -9,6 +9,20 @@
 ![You Fainted screen with a dachshund per life](changelog/2026-12-28-fainted-dachshunds.png)
 
 ## 2026-12-27
+### Level 10 goes dark for the Corgi Captain
+- Level 10 now has one even, much darker light from start to finish instead of the bright daytime sky. Henry and the patrols have a thin moonlit edge so they stay readable.
+- Corgi hair floats through the air and settles on the platforms, and there is more of it the closer Henry gets to the boss.
+- The hills are shaped like corgi heads. Their eyes open one by one and follow Henry, and close when the Captain is beaten.
+- Heavy steps can be heard from about halfway, faster and louder on the way to the boss. Each one shakes the hair in the air.
+- Changed `game.js` and `LEVEL_GUIDE.md`. No other level changes.
+- Verified with `node --check game.js` and `node tmp/verify-corgi-lair.js`.
+
+![Start of Level 10 in the dark](changelog/2026-12-27-corgi-lair-start.png)
+
+![Eyes opening and more hair on the approach](changelog/2026-12-27-corgi-lair-approach.png)
+
+![Corgi Captain in his lair](changelog/2026-12-27-corgi-lair-boss.png)
+
 ### Burrow title screen and new lettering
 - The start screen now shows the lawn in cross-section. "DACHSHUND" stands in the grass, and Henry digs "DASH" into the soil from left to right in about three seconds.
 - He then keeps digging at the end of the tunnel, with his front paws scooping and dirt flying over his back. Start works at any point.
