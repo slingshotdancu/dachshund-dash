@@ -249,6 +249,8 @@ const SUPER_BARK_BLAST_MS = 900;
 
 const LEVEL_TITLE_MS = 2400;
 const LEVEL_CELEBRATE_MS = 2300;
+const FINISH_LANDING_MAX_MS = 3000;
+const FINISH_LANDING_DRAG = 0.94;
 
 const SIREN_COUNTDOWN_MS = 5000;
 const SIREN_SOUND_MS = 10000;
@@ -1079,6 +1081,8 @@ const state = {
   celebrateUntil: 0,
   pendingNextLevel: null,
   celebrationBurstAt: 0,
+  finishLanding: false,
+  finishLandingUntil: 0,
   cheatBuffer: "",
   levelSelectOpen: false,
   keys: { left: false, right: false, jump: false, down: false },
@@ -3410,22 +3414,94 @@ function resetGame() {
 }
 
 function startLevelCelebration() {
+  const dog = state.dog;
   state.mode = "celebrating";
-  state.celebrateUntil = Date.now() + LEVEL_CELEBRATE_MS;
   state.pendingNextLevel = state.currentLevelIndex + 1;
-  state.celebrationBurstAt = Date.now();
   state.keys.left = false;
   state.keys.right = false;
   state.keys.jump = false;
   state.keys.down = false;
-  state.dog.vx = 0;
-  state.dog.vy = 0;
   state.bossProjectiles = [];
   stopCapeSound();
   stopCapeAmbient();
   stopTornadoSound();
-  playLevelClearSound();
   statusEl.textContent = `${levelRuntime.name} clear! Good dog celebration!`;
+
+  // Finishing in mid-air: let him land first, then start barking.
+  state.finishLanding = !dog.onGround && hasFloorBelow(levelRuntime, dog);
+  state.finishLandingUntil = Date.now() + FINISH_LANDING_MAX_MS;
+  if (!state.finishLanding) beginCelebrationBark();
+}
+
+function beginCelebrationBark() {
+  state.finishLanding = false;
+  state.celebrateUntil = Date.now() + LEVEL_CELEBRATE_MS;
+  state.celebrationBurstAt = Date.now();
+  state.dog.vx = 0;
+  state.dog.vy = 0;
+  playLevelClearSound();
+}
+
+function isFinishLanding() {
+  return state.mode === "celebrating" && state.finishLanding;
+}
+
+function hasFloorBelow(level, dog, x = dog.x) {
+  return level.platforms.some((p) => isPlatformSolid(p) && x < p.x + p.w && x + dog.w > p.x && p.y >= dog.y + dog.h);
+}
+
+// Carry the jump through to the floor with the level's own gravity. Nothing can hurt him here.
+function updateFinishLanding(level, dog) {
+  if (Date.now() < state.capeUntil) {
+    dog.vy = Math.min(7, dog.vy + GRAVITY * 0.35);
+  } else if (level.water) {
+    dog.vy = Math.min(WATER_MAX_VY, (dog.vy + WATER_GRAVITY) * 0.98);
+  } else {
+    const gravity = GRAVITY * (level.moon ? MOON_GRAVITY_FACTOR : 1);
+    dog.vy += Date.now() < state.superJumpFloatUntil ? gravity * SUPER_JUMP_FLOAT_GRAVITY_FACTOR : gravity;
+    if (level.moon) dog.vy = Math.min(dog.vy, MOON_MAX_FALL_SPEED);
+  }
+
+  dog.vx *= FINISH_LANDING_DRAG;
+  const nextX = Math.max(0, Math.min(level.worldWidth - dog.w, dog.x + dog.vx));
+  // Never drift out over a gap.
+  if (hasFloorBelow(level, dog, nextX)) dog.x = nextX;
+  else dog.vx = 0;
+
+  dog.y += dog.vy;
+  landOnPlatforms(level, dog);
+  resolvePlayerPenetration(level);
+  followDogWithCamera(level, dog);
+
+  if (dog.onGround || Date.now() >= state.finishLandingUntil) beginCelebrationBark();
+}
+
+function landOnPlatforms(level, dog) {
+  dog.onGround = false;
+  state.supportingPlatform = null;
+  for (const p of level.platforms) {
+    if (!isPlatformSolid(p)) continue;
+    const wasAbove = dog.y + dog.h - dog.vy <= p.y;
+    if (intersects(dog, p) && dog.vy >= 0 && wasAbove) {
+      dog.y = p.y - dog.h;
+      dog.vy = 0;
+      dog.onGround = true;
+      state.lastGroundedAt = Date.now();
+      state.superJumpUsed = false;
+      state.supportingPlatform = p;
+    }
+  }
+}
+
+function followDogWithCamera(level, dog) {
+  const targetCam = dog.x - canvas.width * 0.35;
+  state.cameraX = Math.max(0, Math.min(level.worldWidth - canvas.width, targetCam));
+  if (level.underground) {
+    const targetCamY = dog.y - canvas.height * 0.42;
+    state.cameraY = Math.max(0, Math.min(level.worldHeight - canvas.height, targetCamY));
+  } else {
+    state.cameraY = 0;
+  }
 }
 
 function updateBoss(level, dog) {
@@ -4548,7 +4624,8 @@ function update() {
   }
 
   if (state.mode === "celebrating") {
-    if (Date.now() - state.celebrationBurstAt > 340) {
+    if (state.finishLanding) updateFinishLanding(levelRuntime, state.dog);
+    else if (Date.now() - state.celebrationBurstAt > 340) {
       spawnBarkWave("up");
       playBarkSound(false);
       state.celebrationBurstAt = Date.now();
@@ -4560,7 +4637,7 @@ function update() {
       return Date.now() - wave.bornAt < BARK_WAVE_LIFETIME_MS;
     });
 
-    if (Date.now() >= state.celebrateUntil) {
+    if (!state.finishLanding && Date.now() >= state.celebrateUntil) {
       if (state.pendingNextLevel < LEVELS.length) loadLevel(state.pendingNextLevel);
       else {
         state.mode = "won";
@@ -4757,21 +4834,7 @@ function update() {
   dog.x = Math.max(0, Math.min(level.worldWidth - dog.w, dog.x));
 
   dog.y += dog.vy * riseFactor;
-  dog.onGround = false;
-
-  state.supportingPlatform = null;
-  for (const p of level.platforms) {
-    if (!isPlatformSolid(p)) continue;
-    const wasAbove = dog.y + dog.h - dog.vy <= p.y;
-    if (intersects(dog, p) && dog.vy >= 0 && wasAbove) {
-      dog.y = p.y - dog.h;
-      dog.vy = 0;
-      dog.onGround = true;
-      state.lastGroundedAt = now;
-      state.superJumpUsed = false;
-      state.supportingPlatform = p;
-    }
-  }
+  landOnPlatforms(level, dog);
 
   const collapsedCloud = updateCloudPlatforms(level, now, state.supportingPlatform || null);
   if (collapsedCloud) {
@@ -4954,14 +5017,7 @@ function update() {
     }
   }
 
-  const targetCam = dog.x - canvas.width * 0.35;
-  state.cameraX = Math.max(0, Math.min(level.worldWidth - canvas.width, targetCam));
-  if (level.underground) {
-    const targetCamY = dog.y - canvas.height * 0.42;
-    state.cameraY = Math.max(0, Math.min(level.worldHeight - canvas.height, targetCamY));
-  } else {
-    state.cameraY = 0;
-  }
+  followDogWithCamera(level, dog);
 }
 
 // ---- Level 20: the mailman ----
@@ -9265,7 +9321,7 @@ function drawHenryFigure(opts) {
 function drawDachshund(dog) {
   const x = dog.x;
   const now = Date.now();
-  const celebrating = state.mode === "celebrating";
+  const celebrating = state.mode === "celebrating" && !state.finishLanding;
   const sirenBark = state.mode === "playing" && now < state.sirenSlowUntil;
   const altPose = celebrating || sirenBark;
   const invulnerable = now < state.invulnerableUntil;
@@ -9274,7 +9330,7 @@ function drawDachshund(dog) {
   const dancing = now < state.danceUntil;
   const digging = now < state.digUntil;
 
-  let renderY = altPose ? dog.y - 12 : dog.y;
+  let renderY = dog.y;
   const footY = dog.y + dog.h;
 
   ctx.save();
@@ -9300,7 +9356,7 @@ function drawDachshund(dog) {
   if (barkWagging) wag = Math.sin(now * 0.11) * 1.0;
   else if (idleWagging || celebrating) wag = Math.sin(now * 0.06) * 0.8;
 
-  ctx.translate(x, renderY + (altPose ? Math.sin(now * 0.016) * 2 : 0));
+  ctx.translate(x, renderY + (altPose ? -Math.abs(Math.sin(now * 0.008)) * 2 : 0));
   if (dog.facing < 0) {
     ctx.translate(dog.w, 0);
     ctx.scale(-1, 1);
@@ -10257,7 +10313,7 @@ function drawIntroGate(now) {
 }
 
 function drawOverlay() {
-  if (state.mode === "playing") return;
+  if (state.mode === "playing" || isFinishLanding()) return;
 
   if (state.introGateOpen) {
     drawIntroGate(Date.now());
