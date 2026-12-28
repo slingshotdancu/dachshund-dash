@@ -1,5 +1,13 @@
 # Dachshund Dash Changelog
 
+## 2026-12-28
+### Dachshunds on the You Fainted screen
+- "Lives left" now shows a small Henry for each life in place of the generic dog emoji. The title sits slightly higher to make room.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-fainted-dachshunds.js`.
+
+![You Fainted screen with a dachshund per life](changelog/2026-12-28-fainted-dachshunds.png)
+
 ## 2026-12-27
 ### Burrow title screen and new lettering
 - The start screen now shows the lawn in cross-section. "DACHSHUND" stands in the grass, and Henry digs "DASH" into the soil from left to right in about three seconds.

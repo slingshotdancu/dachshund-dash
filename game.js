@@ -9462,6 +9462,34 @@ function drawDeadDog(x, y) {
   ctx.restore();
 }
 
+// "Lives left:" with one small Henry per continue, centered as a group.
+function drawFaintedLivesRow(baseline) {
+  const label = "Lives left:";
+  const count = Math.max(0, state.levelRespawnsLeft);
+  const scale = 0.53;
+  const step = 66;
+  const labelW = ctx.measureText(label).width;
+  const dogsW = count * step;
+  const left = (canvas.width - labelW - dogsW) / 2;
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.fillText(label, left, baseline);
+  for (let i = 0; i < count; i++) {
+    const x = left + labelW + 10 + i * step;
+    // Pale backing so his dark coat reads against the dimmed stage.
+    ctx.fillStyle = "rgba(255, 240, 208, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(x, baseline - 24, step - 6, 32, 10);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(x + 11.5, baseline - 14.5);
+    ctx.scale(scale, scale);
+    drawHenryFigure({});
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawPauseSlider(x, y, value, label, selected) {
   const w = 220;
   const notchCount = 10;
@@ -10026,9 +10054,9 @@ function drawOverlay() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
-    drawSausageText("YOU FAINTED", canvas.width / 2, canvas.height / 2 - 76, 70, SAUSAGE_COLORS.ketchup);
+    drawSausageText("YOU FAINTED", canvas.width / 2, canvas.height / 2 - 88, 70, SAUSAGE_COLORS.ketchup);
     ctx.font = "20px 'Roboto', 'Roboto', system-ui";
-    ctx.fillText(`Lives left: ${"🐶".repeat(Math.max(0, state.levelRespawnsLeft))}`, canvas.width / 2, canvas.height / 2 - 42);
+    drawFaintedLivesRow(canvas.height / 2 - 46);
     ctx.fillText(`C to Continue (${state.levelRespawnsLeft} left) • Q to Quit`, canvas.width / 2, canvas.height / 2 - 16);
     ctx.font = "18px 'Roboto', 'Roboto', system-ui";
     ctx.fillStyle = "#d9fbff";
