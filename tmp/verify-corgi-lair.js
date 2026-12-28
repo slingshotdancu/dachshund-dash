@@ -51,7 +51,7 @@ const OUT = process.env.OUT || "changelog/2026-12-27-corgi-lair-";
     await shot("start");
     await p.evaluate(() => place(2300));
     await shot("approach");
-    await p.evaluate(() => { levelRuntime.boss.health = 4; levelRuntime.boss.phase2 = true; place(3300); });
+    await p.evaluate(() => { levelRuntime.boss.health = 4; levelRuntime.boss.phase2 = true; place(3440); });
     const arena = await p.evaluate(() => sky());
     assert(Math.abs(arena[1] - start[1]) < 10, "same light at the boss as at the start");
     await shot("boss");
@@ -68,7 +68,7 @@ const OUT = process.env.OUT || "changelog/2026-12-27-corgi-lair-";
         updateLairThumps(levelRuntime, Date.now());
         return thumps;
       };
-      return [count(200), count(2300), count(3300), count(2300, () => { levelRuntime.boss.dead = true; })];
+      return [count(200), count(2300), count(3440), count(2300, () => { levelRuntime.boss.dead = true; })];
     });
     assert.deepEqual(steps, [0, 1, 0, 0]);
 
