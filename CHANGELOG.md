@@ -3,10 +3,12 @@
 ## 2026-12-28
 ### Music on the title screen
 - `assets/intromusic.wav` now loops on the title screen and stops when the player presses Start.
-- Browsers can block sound until the first key press, click or tap. When they do, the music begins on the first one that isn't Start.
+- The game opens on "Press any key" ("Tap anywhere" on phones) over the lawn before Henry starts digging. Browsers block sound until a first press, so this lets everyone hear the music from the start.
 - Closing the Secret Henry menu or unmuting on the title screen brings the music back.
-- Changed `game.js`.
+- Changed `game.js`, `index.html`, and `styles.css`.
 - Verified with `node --check game.js` and `node tmp/verify-intro-music.js`.
+
+![Press any key before the title screen](changelog/2026-12-28-press-any-key.png)
 
 ![Title screen with its music playing](changelog/2026-12-28-intro-music.png)
 

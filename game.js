@@ -43,6 +43,7 @@ const summaryTipHazardsEl = document.getElementById("summary-tip-hazards");
 const summaryTipPickupsEl = document.getElementById("summary-tip-pickups");
 const summaryTipEl = document.getElementById("summary-tip");
 const startActionContextEl = document.getElementById("start-action-context");
+const introGateEl = document.getElementById("intro-gate");
 
 const bgMusic = { handle: null, started: false, token: 0, src: null, loadingToken: null };
 let capeAudio = null;
@@ -1054,6 +1055,7 @@ const mobileControlState = {
 
 const state = {
   mode: "start",
+  introGateOpen: false, // waiting on "press any key" before the start screen
   currentLevelIndex: 0,
   cameraX: 0,
   bonesCollected: 0,
@@ -2177,7 +2179,6 @@ function renderRunSummary(level = levelRuntime) {
 function goToStartScreen() {
   state.mode = "start";
   state.startScreenAt = Date.now();
-  setBgTrack(TITLE_MUSIC_PROFILE.src);
   state.currentLevelIndex = 0;
   state.totalBones = LEVELS[0].totalBones;
   state.bonesCollected = 0;
@@ -9463,7 +9464,7 @@ function getMobilePortalChipRect() {
 }
 
 function mobilePortalChipVisible() {
-  return mobileControlState.immersive && (state.mode === "start" || state.mode === "title");
+  return !state.introGateOpen && mobileControlState.immersive && (state.mode === "start" || state.mode === "title");
 }
 
 function drawMobilePortalChip() {
@@ -10174,8 +10175,29 @@ function drawBurrowTitle(now, startedAt) {
   ctx.restore();
 }
 
+// The untouched lawn, before Henry starts digging.
+function drawIntroGate(now) {
+  const { image, grass } = burrowScenery();
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.drawImage(image, 0, 0);
+  ctx.fillStyle = "#6fc25a";
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 4;
+  ctx.fill(grass);
+  ctx.stroke(grass);
+  const text = mobileControlState.enabled ? "TAP ANYWHERE" : "PRESS ANY KEY";
+  drawSausageText(text, canvas.width / 2, 390 + Math.sin(now / 420) * 5, 70);
+  ctx.restore();
+}
+
 function drawOverlay() {
   if (state.mode === "playing") return;
+
+  if (state.introGateOpen) {
+    drawIntroGate(Date.now());
+    return;
+  }
 
   if (state.mode === "start") {
     drawBurrowTitle(Date.now(), state.startScreenAt);
@@ -11587,9 +11609,54 @@ if (levelSelectEl) {
   });
 }
 
+// Browsers hold sound until the player's first key press, click or tap, so the game asks
+// for one before the start screen. That way the title music plays from the first frame.
+function openIntroGate() {
+  if (!introGateEl) {
+    setBgTrack(TITLE_MUSIC_PROFILE.src);
+    return;
+  }
+  state.introGateOpen = true;
+  introGateEl.classList.remove("hidden");
+  loadAudioBuffer(TITLE_MUSIC_PROFILE.src).catch(() => {});
+
+  let heldKey = null;
+  const dismiss = () => {
+    if (!state.introGateOpen) return;
+    state.introGateOpen = false;
+    introGateEl.classList.add("hidden");
+    state.startScreenAt = Date.now();
+    setBgTrack(TITLE_MUSIC_PROFILE.src);
+    primeMobileExperience();
+  };
+  // A click arrives once the whole press is over, so none of it reaches the canvas and Start.
+  introGateEl.addEventListener("click", dismiss);
+
+  // Captured first, so the key only opens the start screen, even if it is Enter or held down.
+  const onKeyDown = (e) => {
+    if (!state.introGateOpen) {
+      if (e.repeat && e.code === heldKey) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      } else {
+        window.removeEventListener("keydown", onKeyDown, true);
+      }
+      return;
+    }
+    e.stopImmediatePropagation();
+    // Browser shortcuts still work, and browsers don't count Escape or modifiers as a press.
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(Escape|Shift|F\d+)$/.test(e.key)) return;
+    e.preventDefault();
+    heldKey = e.code;
+    dismiss();
+  };
+  window.addEventListener("keydown", onKeyDown, true);
+}
+
 function startAfterFonts() {
   const begin = () => {
     goToStartScreen();
+    openIntroGate();
     requestAnimationFrame(loop);
   };
   if (document.fonts && document.fonts.load) {
@@ -11817,12 +11884,6 @@ if (audioBtn) {
     toggleAudioMute();
   });
 }
-
-// Browsers can hold sound until the first key press, click or tap. The title music is
-// already queued by then, so any of these on the page lets it play.
-["pointerdown", "pointerup", "touchend", "keydown"].forEach((type) => {
-  window.addEventListener(type, unlockAudio, { capture: true, passive: true });
-});
 
 syncMobileExperience();
 initTouchControlsVisibility();
