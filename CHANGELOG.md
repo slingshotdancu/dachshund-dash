@@ -2,7 +2,7 @@
 
 ## 2026-12-28
 ### Slower lift-off on the moon
-- On Level 4, Henry now rises about a third more slowly when he jumps, so the moon's gravity feels weaker. Jumps reach the same height as before, and the fall is unchanged.
+- On Level 4, Henry now takes about a third longer to reach the top of a jump, so the moon's gravity feels weaker. Jumps reach the same height as before, and the fall is unchanged.
 - Changed `game.js`. No other level changes.
 - Verified with `node --check game.js` and `node tmp/verify-moon-jump.js`.
 
