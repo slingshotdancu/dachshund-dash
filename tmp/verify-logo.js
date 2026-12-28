@@ -4,7 +4,7 @@ const assert = require("assert");
 const path = require("path");
 
 const base = process.argv[2] || "http://127.0.0.1:8080";
-const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-25-logo-${name}.png`);
+const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-27-logo-${name}.png`);
 
 (async () => {
   const browser = await chromium.launch();
@@ -20,7 +20,23 @@ const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-25-logo-
     return [...new Set(titles.join("").toUpperCase())].filter((ch) => ch !== " " && !SAUSAGE_GLYPHS[ch]);
   });
   assert.deepStrictEqual(missing, [], "titles use characters the lettering lacks");
+
+  // Opening: Henry digs the word in, then keeps digging at the end of the tunnel.
+  const pixels = () => page.evaluate(() => [...ctx.getImageData(300, 220, 640, 180).data].reduce((sum, v, i) => (sum * 31 + v * (i % 7)) % 1e9, 0));
+  const atStart = await page.evaluate(() => {
+    goToStartScreen();
+    return Date.now() - state.startScreenAt;
+  });
+  assert(atStart < 100, "the opening does not restart with the start screen");
+  await page.waitForTimeout(1500);
+  await page.locator("#game").screenshot({ path: shot("digging-in") });
+  await page.waitForFunction(() => Date.now() - state.startScreenAt > BURROW.introMs + 300);
   await page.locator("#game").screenshot({ path: shot("start") });
+  const before = await pixels();
+  await page.waitForTimeout(120);
+  assert.notStrictEqual(await pixels(), before, "Henry is not moving after the opening");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => state.mode !== "start");
 
   for (const mode of ["title", "celebrating", "paused", "dead", "gameover", "won", "siren", "last"]) {
     await page.evaluate((m) => {
