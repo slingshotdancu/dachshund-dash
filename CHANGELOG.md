@@ -1,6 +1,15 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-28
+### Swim boost on the right arrow
+- In Level 3, each press of the right arrow (or D, or a touch on the right side on phones) shoots Henry forward for about 0.4 seconds with a puff of bubbles and a short sound. Holding it settles back to the normal swim speed, and pressing again boosts again.
+- The Level 3 tips now mention the boost.
+- Changed `game.js` and `LEVEL_GUIDE.md`.
+- Verified with `node --check game.js` and `node tmp/verify-swim-boost.js`.
+
+![Henry boosting forward underwater](changelog/2026-12-28-swim-boost.png)
+
+## 2026-12-28
 ### Music on the title screen
 - `assets/intromusic.wav` now loops on the title screen and stops when the player presses Start.
 - The game opens on "Press any key" ("Tap anywhere" on phones) over the lawn before Henry starts digging. Browsers block sound until a first press, so this lets everyone hear the music from the start.

@@ -4,7 +4,7 @@
 |---|-----------|-------|-------------|-------------|
 | 1 | Level 1 | Classic Run | Introductory level. Simple platforms, spikes, and two corgi enemies. 5 bones to collect. Henry's first run! | `assets/levelone.wav` (Intro mix) |
 | 2 | Level 2 | Classic Run (Cape) | Longer classic platformer with tighter jumps, more spikes, and 4 enemies. Includes a cape pickup for temporary flight. 7 bones. | `assets/Henry.wav` (Classic mix) |
-| 3 | Level 3 | Water / Swim | Underwater level with currents. Tap-jump to swim and stay centered. Generated layout with increasing difficulty. | `assets/waterlevel.wav` (Swim mix) |
+| 3 | Level 3 | Water / Swim | Underwater level with currents. Tap jump to swim up, and tap right to boost forward. Generated layout with increasing difficulty. | `assets/waterlevel.wav` (Swim mix) |
 | 4 | Level 4 | Moon / Space | Low-gravity moon level. Henry wears an astronaut helmet. Floaty jumps require early timing and soft landings. | `assets/moonlevel.wav` (Moon mix) |
 | 5 | Level 5 | Volcano / Lava | Volcanic terrain with lava pools between platforms. Dodge lava lanes while platforming. | `assets/lavalevel.wav` (Volcano mix) |
 | 6 | Level 6 | Giant Corgis | Oversized corgi enemies chase Henry. Standard platforms but bigger threats. | `assets/giantlevel.wav` (Big Corgi mix) |
