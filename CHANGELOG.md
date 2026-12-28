@@ -1,5 +1,19 @@
 # Dachshund Dash Changelog
 
+## 2026-12-27
+### Burrow title screen and new lettering
+- The start screen now shows the lawn in cross-section. "DACHSHUND" stands in the grass, and Henry digs "DASH" into the soil from left to right in about three seconds.
+- He then keeps digging at the end of the tunnel, with his front paws scooping and dirt flying over his back. Start works at any point.
+- Level names, level clear, pause, fainted, game over, win and noon siren titles use the same chunky lettering in place of the old title font. It is drawn in canvas, so it needs no font file.
+- Changed `game.js` and `styles.css`.
+- Verified with `node --check game.js` and `node tmp/verify-logo.js`.
+
+![Henry digging the word DASH](changelog/2026-12-27-logo-digging-in.png)
+
+![Start screen after the opening](changelog/2026-12-27-logo-start.png)
+
+![Level name in the new lettering](changelog/2026-12-27-logo-level.png)
+
 ## 2026-12-25
 ### Same game speed on every screen
 - The game moved a fixed amount per screen refresh, so it ran twice as fast on a 120 Hz display as on a 60 Hz one. The main loop now always runs 60 updates per second, whatever the refresh rate.

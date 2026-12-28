@@ -1092,6 +1092,7 @@ const state = {
   backflipNextAt: Date.now() + 6000,
   danceUntil: 0,
   danceNextAt: Date.now() + 6000,
+  startScreenAt: 0,
   digUntil: 0,
   digNextAt: Date.now() + 7000,
   pauseMenu: "main",
@@ -2170,6 +2171,7 @@ function renderRunSummary(level = levelRuntime) {
 
 function goToStartScreen() {
   state.mode = "start";
+  state.startScreenAt = Date.now();
   state.currentLevelIndex = 0;
   state.totalBones = LEVELS[0].totalBones;
   state.bonesCollected = 0;
@@ -8598,6 +8600,7 @@ function drawHenryFigure(opts) {
     pose = "stand", // stand | upright | dead
     runPhase = 0,
     moving = false,
+    dig = false,
     airborne = false,
     vy = 0,
     wag = 0,
@@ -8625,6 +8628,24 @@ function drawHenryFigure(opts) {
     nearBack: backAir + swing,
     farFront: frontAir + swing * 0.8,
     nearFront: frontAir - swing,
+  };
+  if (dig) {
+    // Hind legs braced, front paws scooping in turn from ahead of him to under his belly.
+    legs.farBack = 0.12;
+    legs.nearBack = 0.3;
+    legs.farFront = -1.05 - Math.sin(runPhase) * 0.95;
+    legs.nearFront = -1.05 + Math.sin(runPhase) * 0.95;
+  }
+  const frontLeg = (hipX, hipY, angle, far) => {
+    ctx.save();
+    if (dig) {
+      // Reach further so the paws show in front of his chest.
+      ctx.translate(hipX, hipY);
+      ctx.scale(1.4, 1.4);
+      ctx.translate(-hipX, -hipY);
+    }
+    henryLeg(hipX, hipY, angle, far, pajamas);
+    ctx.restore();
   };
   const bob = moving && !airborne ? Math.abs(Math.sin(runPhase)) * -1.2 : 0;
 
@@ -8657,7 +8678,7 @@ function drawHenryFigure(opts) {
   // ---- Far legs ----
   if (!upright && !dead) {
     henryLeg(14, 23, legs.farBack, true, pajamas);
-    henryLeg(49, 23, legs.farFront, true, pajamas);
+    frontLeg(49, 23, legs.farFront, true);
   } else if (dead || upright) {
     henryLeg(49, 23, upright ? -1.2 : 0, true, pajamas);
   }
@@ -8713,7 +8734,7 @@ function drawHenryFigure(opts) {
   // ---- Near legs ----
   if (!upright && !dead) {
     henryLeg(18, 24, legs.nearBack, false, pajamas);
-    henryLeg(52, 24, legs.nearFront, false, pajamas);
+    frontLeg(52, 24, legs.nearFront, false);
   } else {
     henryLeg(53, 23, upright ? -1.5 : 0.1, false, pajamas);
     if (dead) {
@@ -8856,7 +8877,7 @@ function drawHenryFigure(opts) {
   ctx.lineWidth = 1.6;
 
   // ---- Long feathered ear ----
-  const earSwing = dead ? 0.6 : Math.max(-0.5, Math.min(0.5, (moving ? Math.sin(runPhase + 1) * 0.12 : 0) + vy * -0.03));
+  const earSwing = dead ? 0.6 : Math.max(-0.5, Math.min(0.5, (moving || dig ? Math.sin(runPhase + 1) * 0.12 : 0) + vy * -0.03));
   ctx.save();
   ctx.translate(61, 1);
   ctx.rotate(earSwing);
@@ -9570,214 +9591,349 @@ function drawRunSnapshotCard(level, options = {}) {
   ctx.restore();
 }
 
-// Cartoon portrait of Henry (front view) matching the in-game character, centered at (0, 0), ~200px tall.
-function drawHenryPortrait(c = ctx) {
-  const fur = "#211a17";
-  const earFur = "#17110f";
-  const tan = "#b8763a";
-  const tanHi = "#d89a55";
-  const outline = "#0c0908";
-  c.lineJoin = "round";
-  c.lineCap = "round";
-  c.strokeStyle = outline;
-  c.lineWidth = 3.5;
+// ---- Sausage lettering: hand-drawn alphabet used for the logo and big titles ----
+// Each glyph is [width, stroke path] on a 100-unit tall centre line.
+const SAUSAGE_GLYPHS = {
+  A: [68, "M0 100L34 0L68 100M12 66H56"],
+  B: [56, "M0 0V100H30C66 100 66 49 30 49H0H26C58 49 58 0 26 0H0"],
+  C: [60, "M60 18C44 -8 0 -8 0 50C0 108 44 108 60 82"],
+  D: [64, "M0 0V100H22C78 100 78 0 22 0Z"],
+  E: [50, "M50 0H0V100H50M0 50H42"],
+  F: [50, "M50 0H0V100M0 50H42"],
+  G: [64, "M62 18C46 -8 0 -8 0 50C0 108 64 110 64 58H42"],
+  H: [60, "M0 0V100M60 0V100M0 50H60"],
+  I: [0, "M0 0V100"],
+  J: [44, "M44 0V68C44 110 0 110 0 76"],
+  K: [56, "M0 0V100M54 0L2 58M22 42L56 100"],
+  L: [46, "M0 0V100H46"],
+  M: [78, "M0 100V0L39 62L78 0V100"],
+  N: [60, "M0 100V0L60 100V0"],
+  O: [68, "M34 0C-11 0 -11 100 34 100C79 100 79 0 34 0Z"],
+  P: [56, "M0 100V0H28C66 0 66 58 28 58H0"],
+  Q: [68, "M34 0C-11 0 -11 100 34 100C79 100 79 0 34 0ZM44 74L68 104"],
+  R: [56, "M0 100V0H28C66 0 66 56 28 56H0M28 56L56 100"],
+  S: [56, "M54 16C42 -7 0 -7 2 24C4 54 56 44 56 76C56 108 8 107 0 83"],
+  T: [62, "M0 0H62M31 0V100"],
+  U: [60, "M0 0V62C0 113 60 113 60 62V0"],
+  V: [64, "M0 0L32 100L64 0"],
+  W: [88, "M0 0L20 100L44 28L68 100L88 0"],
+  X: [58, "M0 0L58 100M58 0L0 100"],
+  Y: [60, "M0 0L30 50L60 0M30 50V100"],
+  Z: [54, "M0 0H54L0 100H54"],
+  0: [58, "M29 0C-10 0 -10 100 29 100C68 100 68 0 29 0Z"],
+  1: [20, "M0 18L20 0V100"],
+  2: [56, "M2 22C8 -10 56 -8 54 26C53 52 0 76 0 100H56"],
+  3: [54, "M2 12C18 -9 54 -4 51 24C49 44 34 48 22 48C38 48 56 54 54 76C52 106 14 108 0 86"],
+  4: [62, "M46 100V0L0 68H62"],
+  5: [54, "M50 0H8L4 46C24 32 56 40 54 70C52 104 14 108 0 88"],
+  6: [56, "M46 0C16 10 0 40 0 68C0 111 56 111 56 70C56 32 8 34 1 64"],
+  7: [54, "M0 0H54L18 100"],
+  8: [56, "M28 48C-6 46 -2 0 28 0C58 0 62 46 28 48C-10 50 -10 100 28 100C66 100 66 50 28 48Z"],
+  9: [56, "M10 100C40 90 56 60 56 32C56 -11 0 -11 0 30C0 68 48 66 55 36"],
+  "!": [0, "M0 0V56M0 99V100"],
+  "-": [30, "M0 52H30"],
+  "'": [0, "M0 0V16"],
+};
+const SAUSAGE_STROKE = 27;
+const SAUSAGE_GAP = 12;
+const SAUSAGE_COLORS = {
+  mustard: ["#fff0a0", "#ffc93a", "#f0901c"],
+  ketchup: ["#ff9a78", "#f2503a", "#c4222c"],
+};
+const sausagePathCache = new Map();
 
-  const ear = (side) => {
-    c.save();
-    c.scale(side, 1);
-    c.beginPath();
-    c.moveTo(-30, -44);
-    c.bezierCurveTo(-62, -46, -78, -10, -76, 30);
-    c.bezierCurveTo(-75, 52, -70, 66, -64, 74);
-    c.quadraticCurveTo(-58, 84, -52, 74);
-    c.quadraticCurveTo(-46, 86, -40, 72);
-    c.quadraticCurveTo(-32, 80, -30, 64);
-    c.bezierCurveTo(-36, 40, -40, 10, -34, -10);
-    c.closePath();
-    c.fillStyle = earFur;
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#3b2f2a";
-    c.lineWidth = 2.4;
-    for (const [x0, x1] of [[-62, -64], [-52, -54], [-43, -44]]) {
-      c.beginPath();
-      c.moveTo(x0 + 4, -14);
-      c.quadraticCurveTo(x0 - 4, 20, x1, 60);
-      c.stroke();
-    }
-    c.strokeStyle = outline;
-    c.lineWidth = 3.5;
-    c.restore();
-  };
-  ear(-1);
-  ear(1);
-
-  // Head
-  c.beginPath();
-  c.moveTo(0, -66);
-  c.bezierCurveTo(30, -66, 46, -42, 44, -14);
-  c.bezierCurveTo(42, 14, 34, 40, 0, 52);
-  c.bezierCurveTo(-34, 40, -42, 14, -44, -14);
-  c.bezierCurveTo(-46, -42, -30, -66, 0, -66);
-  c.closePath();
-  c.fillStyle = fur;
-  c.fill();
-  c.stroke();
-  c.strokeStyle = "#3b2f2a";
-  c.lineWidth = 3;
-  c.beginPath();
-  c.moveTo(-16, -56);
-  c.quadraticCurveTo(0, -62, 16, -56);
-  c.stroke();
-  c.strokeStyle = outline;
-  c.lineWidth = 3.5;
-
-  // Tan muzzle
-  c.fillStyle = tan;
-  c.beginPath();
-  c.moveTo(-24, 14);
-  c.bezierCurveTo(-26, 0, -12, -6, 0, -6);
-  c.bezierCurveTo(12, -6, 26, 0, 24, 14);
-  c.bezierCurveTo(22, 34, 12, 46, 0, 48);
-  c.bezierCurveTo(-12, 46, -22, 34, -24, 14);
-  c.closePath();
-  c.fill();
-  c.fillStyle = tanHi;
-  c.beginPath();
-  c.ellipse(0, 6, 12, 6, 0, 0, Math.PI * 2);
-  c.fill();
-  // Dark stripe down the bridge of the nose
-  c.fillStyle = fur;
-  c.beginPath();
-  c.moveTo(-6, -8);
-  c.quadraticCurveTo(0, 2, 6, -8);
-  c.lineTo(4, -30);
-  c.lineTo(-4, -30);
-  c.closePath();
-  c.fill();
-
-  // Tan eyebrows
-  c.fillStyle = tanHi;
-  for (const side of [-1, 1]) {
-    c.beginPath();
-    c.ellipse(side * 19, -38, 7, 4.5, side * 0.25, 0, Math.PI * 2);
-    c.fill();
-  }
-
-  // Eyes
-  for (const side of [-1, 1]) {
-    const ex = side * 19;
-    const ey = -20;
-    c.fillStyle = "#fdf6e8";
-    c.beginPath();
-    c.ellipse(ex, ey, 10, 11.5, 0, 0, Math.PI * 2);
-    c.fill();
-    c.lineWidth = 2.5;
-    c.stroke();
-    c.fillStyle = "#120c09";
-    c.beginPath();
-    c.ellipse(ex, ey + 1.5, 7, 8, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "#fff";
-    c.beginPath();
-    c.arc(ex + 2.5, ey - 2.5, 2.8, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.arc(ex - 2.5, ey + 4, 1.2, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.lineWidth = 3.5;
-
-  // Open smiling mouth with tongue
-  c.fillStyle = "#4a1414";
-  c.beginPath();
-  c.moveTo(-15, 22);
-  c.quadraticCurveTo(0, 30, 15, 22);
-  c.quadraticCurveTo(12, 40, 0, 41);
-  c.quadraticCurveTo(-12, 40, -15, 22);
-  c.closePath();
-  c.fill();
-  c.lineWidth = 2.5;
-  c.stroke();
-  c.fillStyle = "#ef6f86";
-  c.beginPath();
-  c.moveTo(-9, 30);
-  c.quadraticCurveTo(0, 26, 9, 30);
-  c.bezierCurveTo(10, 44, 6, 52, 0, 52);
-  c.bezierCurveTo(-6, 52, -10, 44, -9, 30);
-  c.closePath();
-  c.fill();
-  c.stroke();
-  c.strokeStyle = "#c24a62";
-  c.lineWidth = 1.8;
-  c.beginPath();
-  c.moveTo(0, 33);
-  c.lineTo(0, 45);
-  c.stroke();
-  c.strokeStyle = outline;
-
-  // Nose
-  c.fillStyle = "#070505";
-  c.beginPath();
-  c.moveTo(0, 18);
-  c.bezierCurveTo(-12, 16, -14, 4, -8, 2);
-  c.quadraticCurveTo(0, 0, 8, 2);
-  c.bezierCurveTo(14, 4, 12, 16, 0, 18);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "rgba(255,255,255,0.55)";
-  c.beginPath();
-  c.ellipse(-3, 5.5, 4, 2, -0.2, 0, Math.PI * 2);
-  c.fill();
+function sausagePath(d) {
+  if (!sausagePathCache.has(d)) sausagePathCache.set(d, new Path2D(d));
+  return sausagePathCache.get(d);
 }
 
-function drawLogo(x, y, scale = 0.5, c = ctx) {
-  // scale kept for compatibility: 0.35 gives the default ~150px badge.
-  const r = 210 * scale;
-  c.save();
-  const glow = c.createRadialGradient(x, y, r * 0.6, x, y, r * 1.6);
-  glow.addColorStop(0, "rgba(121, 225, 255, 0.22)");
-  glow.addColorStop(1, "rgba(121, 225, 255, 0)");
-  c.fillStyle = glow;
-  c.beginPath();
-  c.arc(x, y, r * 1.6, 0, Math.PI * 2);
-  c.fill();
+// Paints one glyph layer in glyph units; callers set the transform.
+function paintSausageGlyph(glyph, layer, colors) {
+  const path = sausagePath(glyph[1]);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (layer === "outline") {
+    ctx.strokeStyle = HENRY_OUTLINE;
+    ctx.lineWidth = SAUSAGE_STROKE + 13;
+    ctx.stroke(path);
+    ctx.save();
+    ctx.translate(0, 9);
+    ctx.stroke(path);
+    ctx.restore();
+    return;
+  }
+  const grad = ctx.createLinearGradient(0, -14, 0, 114);
+  grad.addColorStop(0, colors[0]);
+  grad.addColorStop(0.45, colors[1]);
+  grad.addColorStop(1, colors[2]);
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = SAUSAGE_STROKE;
+  ctx.stroke(path);
+  ctx.save();
+  ctx.translate(-4, -5);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+  ctx.lineWidth = 4.5;
+  ctx.stroke(path);
+  ctx.restore();
+}
 
-  const bg = c.createLinearGradient(x, y - r, x, y + r);
-  bg.addColorStop(0, "#9fe2ff");
-  bg.addColorStop(1, "#4fa6e0");
-  c.fillStyle = bg;
-  c.strokeStyle = "#e9f8ff";
-  c.lineWidth = 5;
-  c.beginPath();
-  c.arc(x, y, r, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
+function layoutSausageText(glyphs) {
+  let x = SAUSAGE_STROKE / 2;
+  const placed = glyphs.map((glyph) => {
+    if (!glyph) {
+      x += 48;
+      return null;
+    }
+    const at = x;
+    x += glyph[0] + SAUSAGE_STROKE + SAUSAGE_GAP;
+    return { glyph, x: at };
+  }).filter(Boolean);
+  return { placed, width: x - SAUSAGE_GAP - SAUSAGE_STROKE / 2 };
+}
 
-  c.beginPath();
-  c.arc(x, y, r - 2.5, 0, Math.PI * 2);
-  c.clip();
-  c.translate(x, y + r * 0.08);
-  c.scale(r / 95, r / 95);
-  drawHenryPortrait(c);
-  c.restore();
+// Draws a centred title. `height` is the full letter height; `baseline` its bottom edge.
+function drawSausageText(text, cx, baseline, height, colors = SAUSAGE_COLORS.mustard) {
+  const { placed, width } = layoutSausageText([...text.toUpperCase()].map((ch) => SAUSAGE_GLYPHS[ch]));
+  const scale = Math.min(height / (100 + SAUSAGE_STROKE), (canvas.width - 60) / width);
+  ctx.save();
+  ctx.translate(cx - (width * scale) / 2, baseline - (100 + SAUSAGE_STROKE / 2) * scale);
+  ctx.scale(scale, scale);
+  for (const layer of ["outline", "fill"]) {
+    placed.forEach(({ glyph, x }, i) => {
+      ctx.save();
+      ctx.translate(x, i % 2 ? 3 : -3);
+      paintSausageGlyph(glyph, layer, colors);
+      ctx.restore();
+    });
+  }
+  ctx.restore();
+}
+
+// ---- Start screen: "DASH" is a burrow Henry digs under the lawn ----
+const BURROW = { grassY: 178, top: 246, left: 92, scale: 1.42, width: 31, introMs: 3000, henryScale: 2.35 };
+
+// Static scenery, painted once: sky, hills, soil, pebbles, stones and the grass outline.
+function burrowScenery() {
+  if (burrowScenery.cache) return burrowScenery.cache;
+  const { grassY } = BURROW;
+  const image = document.createElement("canvas");
+  image.width = canvas.width;
+  image.height = canvas.height;
+  const c = image.getContext("2d");
+  const { width: w, height: h } = image;
+  let seed = 5;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  const sky = c.createLinearGradient(0, 0, 0, grassY);
+  sky.addColorStop(0, "#4fa9e2");
+  sky.addColorStop(1, "#d3f1fb");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, w, grassY);
+  c.fillStyle = "#8cc98a";
+  for (const [x, r] of [[90, 200], [400, 240], [760, 230], [990, 150]]) {
+    c.beginPath();
+    c.ellipse(x, grassY + 20, r, r * 0.42, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  const soil = c.createLinearGradient(0, grassY, 0, h);
+  soil.addColorStop(0, "#8d5a38");
+  soil.addColorStop(1, "#4d2b1a");
+  c.fillStyle = soil;
+  c.fillRect(0, grassY, w, h - grassY);
+  for (let i = 0; i < 230; i++) {
+    c.fillStyle = rnd() > 0.5 ? "rgba(40, 18, 8, 0.35)" : "rgba(222, 164, 110, 0.35)";
+    c.beginPath();
+    c.ellipse(rnd() * w, grassY + 26 + rnd() * 340, 2 + rnd() * 6, 1.5 + rnd() * 2.5, rnd() * 3, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.strokeStyle = HENRY_OUTLINE;
+  c.lineWidth = 4;
+  for (const [x, y, r] of [[130, 480, 24], [40, 400, 15], [730, 492, 17], [330, 505, 15]]) {
+    c.beginPath();
+    c.ellipse(x, y, r, r * 0.72, 0.2, 0, Math.PI * 2);
+    c.fillStyle = "#a8a1a0";
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.ellipse(x - r * 0.25, y - r * 0.25, r * 0.4, r * 0.2, 0.2, 0, Math.PI * 2);
+    c.fillStyle = "rgba(255, 255, 255, 0.45)";
+    c.fill();
+  }
+
+  const grass = new Path2D();
+  grass.moveTo(-10, grassY + 26);
+  for (let x = -10; x < w + 20; x += 15) {
+    grass.lineTo(x + 3, grassY + 3);
+    grass.lineTo(x + 8, grassY - 8 - rnd() * 14);
+    grass.lineTo(x + 13, grassY + 3);
+  }
+  grass.lineTo(w + 20, grassY + 26);
+  for (let x = w + 20; x > -20; x -= 32) grass.quadraticCurveTo(x - 16, grassY + 38, x - 32, grassY + 24);
+  grass.closePath();
+
+  // The word, plus the tunnel that leads from the H to the chamber Henry is digging.
+  const { top, left, scale } = BURROW;
+  const word = new Path2D();
+  let x = left;
+  let letterX = left;
+  for (const ch of "DASH") {
+    letterX = x;
+    word.addPath(sausagePath(SAUSAGE_GLYPHS[ch][1]), new DOMMatrix([scale, 0, 0, scale, x, top]));
+    x += SAUSAGE_GLYPHS[ch][0] * scale + 56;
+  }
+  const endX = letterX + SAUSAGE_GLYPHS.H[0] * scale;
+  const midY = top + 50 * scale;
+  word.moveTo(endX, midY);
+  word.lineTo(endX + 90, midY);
+
+  burrowScenery.cache = { image, grass, word, endX, midY };
+  return burrowScenery.cache;
+}
+
+function drawDirtClod(x, y, r) {
+  // Lumpy, with the lumps depending on size so a clod keeps its shape in flight.
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + r * 3;
+    const d = r * (0.95 + 0.15 * Math.sin(i * 2.4 + r * 5));
+    ctx.lineTo(x + Math.cos(a) * d * 1.12, y + Math.sin(a) * d * 0.92);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#9c6238";
+  ctx.fill();
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 214, 160, 0.5)";
+  ctx.beginPath();
+  ctx.ellipse(x - r * 0.25, y - r * 0.35, r * 0.38, r * 0.2, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// Dirt flung up and back over Henry from his paws. Each clod's path depends only on the clock.
+function drawDugDirt(pawX, pawY, floorY, now, from, to) {
+  for (let i = from; i < to; i++) {
+    const life = 820 + (i % 5) * 40;
+    const clock = now + i * 83;
+    const t = (clock % life) / 1000;
+    const throwNo = Math.floor(clock / life);
+    const vary = (n) => (Math.abs(Math.sin((throwNo * 7 + i) * n)) * 1000) % 1;
+    const x = pawX - (70 + vary(12.9) * 230) * t;
+    const y = pawY - (480 + vary(4.7) * 170) * t + 1250 * t * t;
+    if (y < floorY) drawDirtClod(x, y, 3.5 + vary(8.3) * 6);
+  }
+}
+
+function drawBurrowTitle(now, startedAt) {
+  const { grassY, width, introMs, henryScale } = BURROW;
+  const { image, grass, word, endX, midY } = burrowScenery();
+  const digPhase = now * 0.022;
+  const digBeat = Math.sin(digPhase);
+  // Opening: Henry digs across the screen and the word appears behind him.
+  const progress = Math.max(0, Math.min(1, (now - startedAt) / introMs));
+  const homeX = endX + 72;
+  const henryX = -260 + (homeX + 260) * progress;
+  const henryY = midY - 40;
+  const pawX = henryX + 68 * henryScale;
+  const pawY = henryY + 41 * henryScale;
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.drawImage(image, 0, 0);
+  for (const [x, y, angle, scale] of [[236, 474, 0.4, 1.8], [862, 474, 0.5, 1.8], [622, 494, -0.3, 1.7]]) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    drawBoneShape();
+    ctx.restore();
+  }
+
+  // The lawn and its letters tremble while he digs below.
+  ctx.save();
+  ctx.translate(0, digBeat * 0.9);
+  drawSausageText("DACHSHUND", canvas.width / 2, 160, 109, SAUSAGE_COLORS.ketchup);
+  ctx.restore();
+  ctx.fillStyle = "#6fc25a";
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 4;
+  ctx.fill(grass);
+  ctx.stroke(grass);
+
+  // Burrow: one shape painted in layers so letters, tunnel and chamber join up.
+  const chamber = (grow) => {
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      // The wall he is digging at stays ragged and keeps crumbling.
+      const face = Math.max(0, Math.cos(a)) ** 2;
+      const bite = face * (Math.sin(a * 9 + now * 0.006) * 5 + Math.sin(a * 5 - now * 0.009) * 4);
+      ctx.lineTo(endX + 178 + Math.cos(a) * (124 + grow + bite), midY + Math.sin(a) * (76 + grow));
+    }
+    ctx.closePath();
+  };
+  ctx.save();
+  if (progress < 1) {
+    const edge = henryX + 76 * henryScale;
+    ctx.beginPath();
+    ctx.moveTo(0, grassY);
+    for (let y = grassY; y <= canvas.height; y += 14) {
+      ctx.lineTo(edge - ((y - midY) / 90) ** 2 * 34 + Math.sin(y * 0.9 + now * 0.01) * 7, y);
+    }
+    ctx.lineTo(0, canvas.height);
+    ctx.closePath();
+    ctx.clip();
+  }
+  for (const [layer, color] of [[25, "#3a1d0e"], [17, HENRY_OUTLINE], [7, "#c98a45"]]) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = width + layer;
+    ctx.stroke(word);
+    chamber(layer / 2);
+    ctx.fill();
+  }
+  ctx.translate(0, 3);
+  const glow = ctx.createLinearGradient(0, 230, 0, 400);
+  glow.addColorStop(0, "#ffe9b0");
+  glow.addColorStop(1, "#ffc463");
+  ctx.strokeStyle = ctx.fillStyle = glow;
+  ctx.lineWidth = width;
+  ctx.stroke(word);
+  chamber(0);
+  ctx.fill();
+  ctx.restore();
+
+  // Behind him the kicked-back dirt piles up; in front is the heap he is working through.
+  const heap = (x, y, clods) => clods.forEach(([dx, dy, r]) => drawDirtClod(x + dx, y + dy, r));
+  if (progress === 1) {
+    heap(endX + 100, midY + 44, [[-14, -10, 7], [4, -16, 8], [22, -4, 9], [-2, 0, 10], [14, 12, 9], [34, 10, 8]]);
+  } else {
+    // Crumbling soil along the edge of the freshly dug letters.
+    for (let i = 0; i < 9; i++) {
+      const y = midY - 84 + i * 21 + Math.sin(i * 7) * 7;
+      drawDirtClod(henryX + 74 * henryScale - ((y - midY) / 90) ** 2 * 34 + Math.sin(i * 5 + now * 0.02) * 12, y, 4 + ((i * 5) % 4) * 2.6);
+    }
+  }
+  drawDugDirt(pawX, pawY - 10, midY + 72, now, 0, 16);
+  ctx.save();
+  // Nose down, rump up, rocking with every stroke of the paws.
+  ctx.translate(henryX + digBeat * 2.5, henryY);
+  ctx.scale(henryScale, henryScale);
+  ctx.translate(14, 34);
+  ctx.rotate(0.24 + Math.sin(digPhase * 2) * 0.04);
+  ctx.translate(-14, -34);
+  drawHenryFigure({ dig: true, runPhase: digPhase, wag: Math.sin(now * 0.016) * 0.8, now });
+  ctx.restore();
+  heap(pawX + 12 + digBeat * 2, pawY - 6, [[22, -12, 8], [30, 1, 9], [13, 3, 10], [24, 10, 8]]);
+  drawDugDirt(pawX, pawY - 10, midY + 72, now, 16, 21);
+  ctx.restore();
 }
 
 function drawOverlay() {
   if (state.mode === "playing") return;
 
   if (state.mode === "start") {
-    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    grad.addColorStop(0, "#0a0f1e");
-    grad.addColorStop(1, "#0f1c35");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const bob = Math.sin(Date.now() * 0.003) * 4;
-    drawLogo(canvas.width / 2, canvas.height / 2 - 60 + bob, 0.52);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 56px 'Flubby', 'Roboto', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText("Dachshund Dash", canvas.width / 2, canvas.height / 2 + 104);
+    drawBurrowTitle(Date.now(), state.startScreenAt);
     drawStartPromptCard(canvas.height / 2 + 160, "▶ Start");
     ctx.textAlign = "start";
     return;
@@ -9787,9 +9943,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 52px 'Flubby', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText(levelRuntime.name, canvas.width / 2, canvas.height / 2);
+    drawSausageText(levelRuntime.name, canvas.width / 2, canvas.height / 2 + 8, 82);
     const tags = [];
     if (levelRuntime.water) tags.push("Swim");
     if (levelRuntime.moon) tags.push("Moon");
@@ -9819,9 +9974,7 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#d9fbff";
-    ctx.font = "bold 42px 'Flubby', 'Roboto', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText(`${levelRuntime.name} CLEAR!`, canvas.width / 2, 96);
+    drawSausageText(`${levelRuntime.name} CLEAR!`, canvas.width / 2, 126, 66);
     ctx.textAlign = "start";
     return;
   }
@@ -9830,9 +9983,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 48px 'Flubby', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2 - 108);
+    drawSausageText("PAUSED", canvas.width / 2, canvas.height / 2 - 82, 78);
     ctx.font = "22px 'Roboto', 'Roboto', system-ui";
     if (state.pauseMenu === "main") {
       const sel = state.pauseOptionIndex || 0;
@@ -9873,9 +10025,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 44px 'Flubby', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("YOU FAINTED", canvas.width / 2, canvas.height / 2 - 70);
+    drawSausageText("YOU FAINTED", canvas.width / 2, canvas.height / 2 - 76, 70, SAUSAGE_COLORS.ketchup);
     ctx.font = "20px 'Roboto', 'Roboto', system-ui";
     ctx.fillText(`Lives left: ${"🐶".repeat(Math.max(0, state.levelRespawnsLeft))}`, canvas.width / 2, canvas.height / 2 - 42);
     ctx.fillText(`C to Continue (${state.levelRespawnsLeft} left) • Q to Quit`, canvas.width / 2, canvas.height / 2 - 16);
@@ -9896,9 +10047,8 @@ function drawOverlay() {
     ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 50px 'Flubby', 'Roboto', system-ui";
     ctx.textAlign = "center";
-    ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 56);
+    drawSausageText("GAME OVER", canvas.width / 2, canvas.height / 2 - 62, 78, SAUSAGE_COLORS.ketchup);
     ctx.font = "20px 'Roboto', 'Roboto', system-ui";
     ctx.fillText("No continues left this run.", canvas.width / 2, canvas.height / 2 - 26);
     ctx.fillText("Keyboard: Q / Enter / Space to restart", canvas.width / 2, canvas.height / 2);
@@ -9920,9 +10070,8 @@ function drawOverlay() {
   ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#fff";
-  ctx.font = "bold 46px 'Flubby', 'Roboto', system-ui";
   ctx.textAlign = "center";
-  ctx.fillText(state.mode === "won" ? "ALL LEVELS CLEAR!" : "YOU LOST", canvas.width / 2, canvas.height / 2 - 10);
+  drawSausageText(state.mode === "won" ? "ALL LEVELS CLEAR!" : "YOU LOST", canvas.width / 2, canvas.height / 2 - 14, 76);
   ctx.font = "22px 'Roboto', 'Roboto', system-ui";
   ctx.fillText("Press R (or tap ▲) to restart", canvas.width / 2, canvas.height / 2 + 30);
   ctx.textAlign = "start";
@@ -10146,8 +10295,7 @@ function render() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
-    ctx.font = "bold 52px 'Flubby', 'Roboto', system-ui";
-    ctx.fillText("NOON SIREN!", canvas.width / 2, canvas.height / 2 - 10);
+    drawSausageText("NOON SIREN!", canvas.width / 2, canvas.height / 2 - 20, 80, SAUSAGE_COLORS.ketchup);
     ctx.font = "20px 'Roboto', system-ui";
     ctx.fillText("Throw the toy to defeat the paralyzing howl-inducing machine!", canvas.width / 2, canvas.height / 2 + 24);
     ctx.restore();
