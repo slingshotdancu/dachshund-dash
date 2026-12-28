@@ -51,6 +51,11 @@ let dieAudio = null;
 let capeAmbientAudio = null;
 
 const MAIN_MUSIC = "assets/Henry.wav";
+const TITLE_MUSIC_PROFILE = {
+  src: "assets/intromusic.wav",
+  label: "Title mix",
+  description: "title screen soundtrack",
+};
 const LEVEL_ONE_MUSIC = ["assets/levelone.wav", "dachshund-dash/assets/levelone.wav"];
 const BOSS_MUSIC = "assets/BossLevels.wav";
 const LAVA_LEVEL_MUSIC = "assets/lavalevel.wav";
@@ -2172,6 +2177,7 @@ function renderRunSummary(level = levelRuntime) {
 function goToStartScreen() {
   state.mode = "start";
   state.startScreenAt = Date.now();
+  setBgTrack(TITLE_MUSIC_PROFILE.src);
   state.currentLevelIndex = 0;
   state.totalBones = LEVELS[0].totalBones;
   state.bonesCollected = 0;
@@ -2275,6 +2281,7 @@ function closeLevelSelect() {
   state.levelSelectOpen = false;
   levelSelectEl.classList.add("hidden");
   setBgVolume(0.18);
+  if (state.mode === "start") startBgMusic();
 }
 
 function getLevelSelectButtons() {
@@ -2512,6 +2519,7 @@ function setBgVolume(vol) {
 function toggleAudioMute() {
   AUDIO.muted = !AUDIO.muted;
   applyMusicVolume(state.mode === "paused");
+  if (!AUDIO.muted && state.mode === "start" && !state.levelSelectOpen) startBgMusic();
 }
 
 function pauseGame() {
@@ -10770,7 +10778,7 @@ function render() {
   if (audioBtn) {
     const muted = AUDIO.muted;
     const previewAudioLevel = state.mode === "start" || state.mode === "title" ? previewLevel : levelRuntime;
-    const musicProfile = levelMusicProfile(previewAudioLevel);
+    const musicProfile = state.mode === "start" ? TITLE_MUSIC_PROFILE : levelMusicProfile(previewAudioLevel);
     const audioTheme = levelSelectThemeKey(previewAudioLevel);
     audioBtn.textContent = `${muted ? "🔇" : "🔊"} ${musicProfile.label}`;
     audioBtn.dataset.shortcut = "M";
@@ -11809,6 +11817,12 @@ if (audioBtn) {
     toggleAudioMute();
   });
 }
+
+// Browsers can hold sound until the first key press, click or tap. The title music is
+// already queued by then, so any of these on the page lets it play.
+["pointerdown", "pointerup", "touchend", "keydown"].forEach((type) => {
+  window.addEventListener(type, unlockAudio, { capture: true, passive: true });
+});
 
 syncMobileExperience();
 initTouchControlsVisibility();

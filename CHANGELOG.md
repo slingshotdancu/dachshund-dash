@@ -1,6 +1,16 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-28
+### Music on the title screen
+- `assets/intromusic.wav` now loops on the title screen and stops when the player presses Start.
+- Browsers can block sound until the first key press, click or tap. When they do, the music begins on the first one that isn't Start.
+- Closing the Secret Henry menu or unmuting on the title screen brings the music back.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-intro-music.js`.
+
+![Title screen with its music playing](changelog/2026-12-28-intro-music.png)
+
+## 2026-12-28
 ### Dachshunds on the You Fainted screen
 - "Lives left" now shows a small Henry for each life in place of the generic dog emoji. The title sits slightly higher to make room.
 - Changed `game.js`.
