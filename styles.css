@@ -130,6 +130,16 @@ h1 {
   touch-action: none;
 }
 
+/* Invisible catch-all for the first press; the words are drawn on the canvas. */
+.intro-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
 .mobile-immersive-overlay {
   position: fixed;
   inset: 0;

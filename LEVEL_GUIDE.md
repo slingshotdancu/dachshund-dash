@@ -11,7 +11,7 @@
 | 7 | Level 7 | Dark / Lights | Darkness level with light switches. Find and activate 3 switches to illuminate the path. Navigate carefully in the dark. | `assets/lightslevel.wav` (Lights mix) |
 | 8 | Level 8 | Cloud / Sky | Cloud platforms high in the sky. Some clouds vanish after being stepped on. 15 platforms total, 4 enemies, 8 bones. | `assets/newlevel.wav` (Cloud mix) |
 | 9 | Level 9 | Tunnel / Underground | Tunnel level with diggable dirt walls. Mole and mouse enemies patrol the corridors. 3 diggable barriers block progress. 8 bones. | `assets/tunnellevel.wav` (Tunnel mix) |
-| 10 | Level 10 | Boss - Corgi Captain | First boss fight! Battle the Corgi Captain (8 HP, speed 1.7). Siren obstacle at midpoint. Defeat the boss to advance. | `assets/BossLevels.wav` (Boss mix) |
+| 10 | Level 10 | Boss - Corgi Captain | First boss fight! Battle the Corgi Captain (8 HP, speed 1.7). Dark, with corgi hair in the air, watching eyes in the hills and heavy steps that get louder on the way to the boss. Siren obstacle at midpoint. Defeat the boss to advance. | `assets/BossLevels.wav` (Boss mix) |
 | 11 | Level 11 | Night | Nighttime run with darker visuals. Standard platforming under the stars. | `assets/Henry.wav` (Classic mix) |
 | 12 | Level 12 | Wind Gusts | Periodic wind gusts push Henry sideways. 16-second wind cycle with 3-second gusts. Fight the wind to stay on platforms. | `assets/Henry.wav` (Classic mix) |
 | 13 | Level 13 | Storm | Storm conditions with escalating intensity over 45 seconds. Combines weather effects with platforming challenges. | `assets/Henry.wav` (Classic mix) |

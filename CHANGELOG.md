@@ -6,13 +6,47 @@
 - The fall uses each level's own gravity, so he sinks underwater and floats down on the moon. Nothing can hurt him on the way down.
 - His upright barking pose used to hover 12 pixels above the floor. His back feet now touch it, here and when he barks at a siren.
 - Changed `game.js`.
-- Verified with `node --check game.js` and `node tmp/verify-finish-landing.js`, which finishes levels 1 to 19 in mid-air while falling, rising, moving left and wearing the cape.
+- Verified with `node --check game.js` and `node tmp/verify-finish-landing.js`, which finishes levels 1 to 19 in mid-air while falling, rising, moving left and wearing the cape, and Level 20 mid-jump.
 
 ![Henry still falling after touching the flag](changelog/2026-12-28-finish-landing-falling.png)
 
 ![Henry barking after he lands](changelog/2026-12-28-finish-landing-bark.png)
 
+## 2026-12-28
+### Music on the title screen
+- `assets/intromusic.wav` now loops on the title screen and stops when the player presses Start.
+- The game opens on "Press any key" ("Tap anywhere" on phones) over the lawn before Henry starts digging. Browsers block sound until a first press, so this lets everyone hear the music from the start.
+- Closing the Secret Henry menu or unmuting on the title screen brings the music back.
+- Changed `game.js`, `index.html`, and `styles.css`.
+- Verified with `node --check game.js` and `node tmp/verify-intro-music.js`.
+
+![Press any key before the title screen](changelog/2026-12-28-press-any-key.png)
+
+![Title screen with its music playing](changelog/2026-12-28-intro-music.png)
+
+## 2026-12-28
+### Dachshunds on the You Fainted screen
+- "Lives left" now shows a small Henry for each life in place of the generic dog emoji. The title sits slightly higher to make room.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-fainted-dachshunds.js`.
+
+![You Fainted screen with a dachshund per life](changelog/2026-12-28-fainted-dachshunds.png)
+
 ## 2026-12-27
+### Level 10 goes dark for the Corgi Captain
+- Level 10 now has one even, much darker light from start to finish instead of the bright daytime sky. Henry and the patrols have a thin moonlit edge so they stay readable.
+- Corgi hair floats through the air and settles on the platforms, and there is more of it the closer Henry gets to the boss.
+- The hills are shaped like corgi heads. Their eyes open one by one and follow Henry, and close when the Captain is beaten.
+- Heavy steps can be heard from about halfway, faster and louder on the way to the boss. Each one shakes the hair in the air.
+- Changed `game.js` and `LEVEL_GUIDE.md`. No other level changes.
+- Verified with `node --check game.js` and `node tmp/verify-corgi-lair.js`.
+
+![Start of Level 10 in the dark](changelog/2026-12-27-corgi-lair-start.png)
+
+![Eyes opening and more hair on the approach](changelog/2026-12-27-corgi-lair-approach.png)
+
+![Corgi Captain in his lair](changelog/2026-12-27-corgi-lair-boss.png)
+
 ### Burrow title screen and new lettering
 - The start screen now shows the lawn in cross-section. "DACHSHUND" stands in the grass, and Henry digs "DASH" into the soil from left to right in about three seconds.
 - He then keeps digging at the end of the tunnel, with his front paws scooping and dirt flying over his back. Start works at any point.

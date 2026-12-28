@@ -1,4 +1,4 @@
-// Touches the flag in mid-air on every flag level and checks Henry lands before the celebration bark starts.
+// Touches the flag in mid-air on every level and checks Henry lands before the celebration bark starts.
 const { chromium } = require("playwright");
 const assert = require("assert");
 const URL = process.env.GAME_URL || "http://127.0.0.1:8080/";
@@ -12,6 +12,8 @@ const OUT = process.env.OUT || "changelog/2026-12-28-finish-landing-";
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(URL);
     await p.waitForTimeout(600);
+    await p.keyboard.press("x"); // past "Press any key"
+    await p.waitForTimeout(200);
     // Drive update() by hand, on a clock that moves 1/60 s per step.
     await p.evaluate(() => {
       window.stepGame = update;
@@ -88,6 +90,26 @@ const OUT = process.env.OUT || "changelog/2026-12-28-finish-landing-";
         if (name === "falling") console.log(label);
       }
     }
+
+    // Level 20 has no flag: it ends when the mail truck drives off, even if Henry is mid-jump.
+    const mail = await p.evaluate(() => {
+      loadLevel(19, { resetLives: true });
+      beginLevelPlay();
+      const m = levelRuntime.mail;
+      m.phase = "truck";
+      m.phaseTicks = 60;
+      m.truck.x = -229;
+      m.truck.vx = -5;
+      const dog = state.dog;
+      dog.x = 400;
+      dog.y = 300;
+      dog.vy = -6;
+      dog.onGround = false;
+      barks = 0;
+      return finish();
+    });
+    assert(mail.touchedInAir && mail.standing && mail.onGround && mail.early === 0 && mail.barks === 1, JSON.stringify(mail));
+    console.log("level 20 " + JSON.stringify(mail));
 
     // Walking into the flag still celebrates at once.
     const walked = await p.evaluate(() => {
