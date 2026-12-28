@@ -169,6 +169,10 @@ const WATER_THRUST = 0.55;
 const WATER_DRAG = 0.9;
 const WATER_MAX_VY = 3.2;
 const WATER_MAX_VX = 2.4;
+const SWIM_BOOST_SPEED = 7;
+const SWIM_BOOST_DRAG = 0.95;
+const SWIM_BOOST_MS = 380;
+const SWIM_BOOST_COOLDOWN_MS = 420;
 const MOON_GRAVITY_FACTOR = 0.36;
 const MOON_JUMP_VELOCITY_FACTOR = 0.88;
 const MOON_MAX_FALL_SPEED = 6;
@@ -1117,6 +1121,9 @@ const state = {
   toyHeld: false,
   toyProjectile: null,
   dirtBursts: [],
+  swimBubbles: [],
+  swimRightHeld: false,
+  swimBoostAt: 0,
   tunnelBurstDone: false,
   tunnelDigTarget: null,
   tunnelDigLastAt: 0,
@@ -1156,6 +1163,50 @@ function defeatEnemy(enemy, horizontalPush = 0) {
 
 function barkReady() {
   return Date.now() >= state.combat.barkCooldownUntil;
+}
+
+// Each fresh press of right in the water kicks Henry forward. Holding it keeps the normal paddle.
+function startSwimBoost(dog, now) {
+  state.swimBoostAt = now;
+  dog.vx = SWIM_BOOST_SPEED;
+  for (let i = 0; i < 14; i++) {
+    state.swimBubbles.push({
+      x: dog.x + Math.random() * dog.w * 0.3,
+      y: dog.y + dog.h * (0.25 + Math.random() * 0.6),
+      vx: -1 - Math.random() * 3,
+      vy: (Math.random() - 0.5) * 1.4,
+      r: 2.5 + Math.random() * 5,
+      bornAt: now,
+      life: 500 + Math.random() * 450,
+    });
+  }
+  const volume = sfxVolume(0.08);
+  if (volume > 0) tone(260, 150, "sine", volume, 620);
+}
+
+function updateSwimBubbles(now) {
+  state.swimBubbles = state.swimBubbles.filter((bubble) => {
+    bubble.x += bubble.vx;
+    bubble.y += bubble.vy;
+    bubble.vx *= 0.95;
+    bubble.vy -= 0.05;
+    return now - bubble.bornAt < bubble.life;
+  });
+}
+
+function drawSwimBubbles(now) {
+  ctx.save();
+  ctx.lineWidth = 1.6;
+  for (const bubble of state.swimBubbles) {
+    ctx.globalAlpha = Math.max(0, 1 - (now - bubble.bornAt) / bubble.life);
+    ctx.beginPath();
+    ctx.arc(bubble.x, bubble.y, bubble.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(190, 238, 255, 0.35)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(235, 251, 255, 0.95)";
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function spawnTunnelDirtBurst(entrance) {
@@ -1602,7 +1653,7 @@ function levelSelectHazardText(level) {
 function levelSelectTipText(level) {
   if (!level) return "Tip: finish the warmup and touch the flag";
   if (level.tunnel) return "Tip: Hold ↓ to dig, then add BARK to chew through dirt faster.";
-  if (level.water) return "Tip: Paddle with jump taps and stay centered so the currents do not drag you off line.";
+  if (level.water) return "Tip: Paddle up with jump taps, and tap → to boost forward.";
   if (level.moon) return "Tip: Let floaty jumps breathe—tap early and land gently on the next platform.";
   if (level.cloud) return "Tip: Keep moving once you land because cloud platforms vanish after a short pause.";
   if (level.dark) return "Tip: Hunt for the light switch fast so hidden routes and threats stop blending into the dark.";
@@ -1617,7 +1668,7 @@ function levelSelectTipText(level) {
 function levelSelectFocusPill(level) {
   if (!level) return { icon: "🦴", text: "Path bones", label: "Focus: scoop the bones on your main path" };
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
-  if (level.water) return { icon: "↑", text: "Tap swim", label: "Focus: tap jump to swim through currents" };
+  if (level.water) return { icon: "→", text: "Tap to boost", label: "Focus: tap jump to swim up and tap right to boost forward" };
   if (level.moon) return { icon: "◔", text: "Float jumps", label: "Focus: start moon jumps early and land gently" };
   if (level.cloud) return { icon: "☁", text: "Keep moving", label: "Focus: cloud platforms fade if you wait too long" };
   if (level.dark) return { icon: "💡", text: "Find switch", label: "Focus: light the stage fast so routes stop hiding" };
@@ -3050,6 +3101,9 @@ function resetPlayerPosition() {
   state.jumpHoldStartedAt = 0;
   state.jumpBufferedUntil = 0;
   state.dirtBursts = [];
+  state.swimBubbles = [];
+  state.swimRightHeld = false;
+  state.swimBoostAt = 0;
   state.tunnelBurstDone = false;
   state.tunnelDigTarget = null;
   state.tunnelDigLastAt = 0;
@@ -4547,17 +4601,24 @@ function update() {
     return Date.now() - particle.bornAt < particle.life && particle.y < state.cameraY + canvas.height + 40;
   });
 
+  updateSwimBubbles(now);
+
   if (Date.now() >= state.hitControlLockUntil) {
     if (level.water) {
-      dog.vx *= WATER_DRAG;
+      const freshRightPress = state.keys.right && !state.swimRightHeld;
+      state.swimRightHeld = state.keys.right;
+      const swimBoosting = now - state.swimBoostAt < SWIM_BOOST_MS;
+      dog.vx *= swimBoosting ? SWIM_BOOST_DRAG : WATER_DRAG;
       if (Math.abs(dog.vx) < 0.08) dog.vx = 0;
       if (state.keys.left) {
         dog.vx = Math.max(-WATER_MAX_VX, dog.vx - WATER_THRUST);
         dog.facing = -1;
       }
       if (state.keys.right) {
-        dog.vx = Math.min(WATER_MAX_VX, dog.vx + WATER_THRUST);
+        const paddled = Math.min(WATER_MAX_VX, dog.vx + WATER_THRUST);
+        dog.vx = swimBoosting ? Math.max(dog.vx, paddled) : paddled;
         dog.facing = 1;
+        if (freshRightPress && now - state.swimBoostAt >= SWIM_BOOST_COOLDOWN_MS) startSwimBoost(dog, now);
       }
     } else {
       dog.vx = 0;
@@ -10501,6 +10562,7 @@ function render() {
     ctx.arc(burst.x, burst.y, burst.r, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (state.swimBubbles.length) drawSwimBubbles(now);
   for (const s of level.spikes) drawSpike(s);
   for (const b of level.bones) drawBone(b);
   for (const pw of level.paws || []) if (!pw.taken) drawGiantPaw(pw, Date.now());
