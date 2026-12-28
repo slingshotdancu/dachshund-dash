@@ -1,6 +1,14 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-28
+### Slower lift-off on the moon
+- On Level 4, Henry now rises about a third more slowly when he jumps, so the moon's gravity feels weaker. Jumps reach the same height as before, and the fall is unchanged.
+- Changed `game.js`. No other level changes.
+- Verified with `node --check game.js` and `node tmp/verify-moon-jump.js`.
+
+![Henry rising in a moon jump](changelog/2026-12-28-moon-jump.png)
+
+## 2026-12-28
 ### Music on the title screen
 - `assets/intromusic.wav` now loops on the title screen and stops when the player presses Start.
 - The game opens on "Press any key" ("Tap anywhere" on phones) over the lawn before Henry starts digging. Browsers block sound until a first press, so this lets everyone hear the music from the start.

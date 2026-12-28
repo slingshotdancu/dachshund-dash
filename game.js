@@ -172,6 +172,7 @@ const WATER_MAX_VX = 2.4;
 const MOON_GRAVITY_FACTOR = 0.36;
 const MOON_JUMP_VELOCITY_FACTOR = 0.88;
 const MOON_MAX_FALL_SPEED = 6;
+const MOON_RISE_SPEED_FACTOR = 0.75; // slows the rise without changing jump height
 const WIND_INTERVAL_MS = 16_000;
 const WIND_INITIAL_DELAY_MS = 1_800;
 const WIND_WARNING_MS = 2_400;
@@ -4670,6 +4671,9 @@ function update() {
 
   updateTunnelDigging(level, now);
 
+  // Scaling both gravity and movement stretches the rise in time but keeps its height.
+  const riseFactor = level.moon && !capeActive && dog.vy < 0 ? MOON_RISE_SPEED_FACTOR : 1;
+
   if (capeActive) {
     if (state.keys.jump) dog.vy -= CAPE_LIFT;
     if (state.keys.down) dog.vy += CAPE_DESCEND;
@@ -4684,14 +4688,14 @@ function update() {
   } else {
     const baseGravity = GRAVITY * moonGravity;
     const grav = Date.now() < state.superJumpFloatUntil ? baseGravity * SUPER_JUMP_FLOAT_GRAVITY_FACTOR : baseGravity;
-    dog.vy += grav;
+    dog.vy += grav * riseFactor;
     if (level.moon) dog.vy = Math.min(dog.vy, MOON_MAX_FALL_SPEED);
   }
 
   dog.x += dog.vx;
   dog.x = Math.max(0, Math.min(level.worldWidth - dog.w, dog.x));
 
-  dog.y += dog.vy;
+  dog.y += dog.vy * riseFactor;
   dog.onGround = false;
 
   state.supportingPlatform = null;
