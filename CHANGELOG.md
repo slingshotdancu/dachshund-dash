@@ -1,5 +1,17 @@
 # Dachshund Dash Changelog
 
+## 2026-12-28
+### Henry lands before the celebration bark
+- Reaching the flag in mid-air used to freeze Henry where he was. He now finishes his jump, lands on the floor below, and then starts the celebration bark, the "CLEAR!" title and the clear sound.
+- The fall uses each level's own gravity, so he sinks underwater and floats down on the moon. Nothing can hurt him on the way down.
+- His upright barking pose used to hover 12 pixels above the floor. His back feet now touch it, here and when he barks at a siren.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-finish-landing.js`, which finishes levels 1 to 19 in mid-air while falling, rising, moving left and wearing the cape.
+
+![Henry still falling after touching the flag](changelog/2026-12-28-finish-landing-falling.png)
+
+![Henry barking after he lands](changelog/2026-12-28-finish-landing-bark.png)
+
 ## 2026-12-27
 ### Burrow title screen and new lettering
 - The start screen now shows the lawn in cross-section. "DACHSHUND" stands in the grass, and Henry digs "DASH" into the soil from left to right in about three seconds.
