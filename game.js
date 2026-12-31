@@ -7262,23 +7262,9 @@ function drawParallax() {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // A distant funnel stays behind the landscape and is purely decorative.
-    const tornadoX = canvas.width * 0.76 - cam * 0.035;
-    const sway = Math.sin(now * 0.00045) * 8;
-    ctx.fillStyle = "rgba(22, 30, 43, 0.42)";
-    ctx.beginPath();
-    ctx.moveTo(tornadoX - 12, 190);
-    ctx.lineTo(tornadoX + 12, 190);
-    ctx.lineTo(tornadoX + 4 + sway, 310);
-    ctx.lineTo(tornadoX + 21 + sway, 365);
-    ctx.lineTo(tornadoX - 22 + sway, 365);
-    ctx.lineTo(tornadoX - 3 + sway, 310);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "rgba(30, 39, 50, 0.34)";
-    ctx.beginPath();
-    ctx.ellipse(tornadoX + sway, 370, 78, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // The funnel stays behind the landscape and is purely decorative.
+    const tornadoX = canvas.width * 0.74 - cam * 0.035;
+    drawStormClouds(tornadoX, now);
 
     // Infrequent, brief lightning remains behind all gameplay objects.
     const lightningSlot = Math.floor(now / 8_000);
@@ -7297,6 +7283,7 @@ function drawParallax() {
       ctx.lineTo(boltX - 24, 143);
       ctx.stroke();
     }
+    drawTornado(tornadoX, now);
 
     ctx.fillStyle = "#47525b";
     for (let i = 0; i < 11; i++) {
@@ -10716,6 +10703,276 @@ function drawCasinoAshtray(tray, now) {
     ctx.fill();
   }
   ctx.restore();
+}
+
+// --- Storm level sky: a rotating funnel, its wall cloud and the debris it lifts ---
+const TORNADO_TOP = 84;
+const TORNADO_GROUND = 398;
+const TORNADO_HALF_WIDTH = 190;
+const TORNADO_SCALE = 2; // canvas pixels per computed pixel
+const STORM_CLOUD_SCALE = 4;
+const STORM_CLOUD_HEIGHT = 208;
+const STORM_SKY_FRAME_MS = 33;
+let stormNoise = null;
+let tornadoBuffer = null;
+let stormCloudBuffer = null;
+
+// 256x256 fractal noise that tiles in both directions, values 0 to 1.
+function getStormNoise() {
+  if (stormNoise) return stormNoise;
+  const size = 256;
+  const out = new Float32Array(size * size);
+  let amp = 0.5;
+  for (let cells = 8; cells <= 128; cells *= 2) {
+    const lattice = new Float32Array(cells * cells);
+    for (let i = 0; i < lattice.length; i++) {
+      const r = Math.sin((i + 1) * 12.9898 + cells * 78.233) * 43758.5453;
+      lattice[i] = r - Math.floor(r);
+    }
+    const step = size / cells;
+    for (let y = 0; y < size; y++) {
+      const y0 = Math.floor(y / step);
+      const y1 = (y0 + 1) % cells;
+      let fy = y / step - y0;
+      fy = fy * fy * (3 - 2 * fy);
+      for (let x = 0; x < size; x++) {
+        const x0 = Math.floor(x / step);
+        const x1 = (x0 + 1) % cells;
+        let fx = x / step - x0;
+        fx = fx * fx * (3 - 2 * fx);
+        const top = lattice[y0 * cells + x0] * (1 - fx) + lattice[y0 * cells + x1] * fx;
+        const bottom = lattice[y1 * cells + x0] * (1 - fx) + lattice[y1 * cells + x1] * fx;
+        out[y * size + x] += (top * (1 - fy) + bottom * fy) * amp;
+      }
+    }
+    amp *= 0.5;
+  }
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of out) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  for (let i = 0; i < out.length; i++) out[i] = (out[i] - min) / (max - min);
+  stormNoise = out;
+  return out;
+}
+
+function sampleStormNoise(noise, x, y) {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const fx = x - xi;
+  const fy = y - yi;
+  const x0 = xi & 255;
+  const x1 = (xi + 1) & 255;
+  const row0 = (yi & 255) << 8;
+  const row1 = ((yi + 1) & 255) << 8;
+  const top = noise[row0 + x0] + (noise[row0 + x1] - noise[row0 + x0]) * fx;
+  const bottom = noise[row1 + x0] + (noise[row1 + x1] - noise[row1 + x0]) * fx;
+  return top + (bottom - top) * fy;
+}
+
+function stormSmoothstep(from, to, value) {
+  const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+function makeStormBuffer(width, height) {
+  const buffer = document.createElement("canvas");
+  buffer.width = width;
+  buffer.height = height;
+  const context = buffer.getContext("2d");
+  return { canvas: buffer, context, image: context.createImageData(width, height), drawnAt: -Infinity };
+}
+
+// Sideways offset of the funnel at height v (0 at the cloud, 1 at the ground).
+function tornadoBend(v, now) {
+  const t = now * 0.001;
+  return (
+    -34 * v * v +
+    Math.sin(v * 3.4 - t * 0.75) * 13 * v +
+    Math.sin(v * 7.5 - t * 1.3) * 4 * v +
+    Math.sin(t * 0.31) * 12 * v
+  );
+}
+
+function tornadoRadius(v) {
+  return 13 + 34 * Math.pow(1 - v, 1.15) + 74 * Math.pow(1 - v, 5);
+}
+
+function drawStormClouds(tornadoX, now) {
+  const width = Math.ceil(canvas.width / STORM_CLOUD_SCALE);
+  const height = STORM_CLOUD_HEIGHT / STORM_CLOUD_SCALE;
+  if (!stormCloudBuffer) stormCloudBuffer = makeStormBuffer(width, height);
+  const buffer = stormCloudBuffer;
+
+  // Pale light under the cloud base, so the funnel reads as a silhouette.
+  ctx.save();
+  const glow = ctx.createRadialGradient(tornadoX - 30, 300, 20, tornadoX - 30, 300, 430);
+  glow.addColorStop(0, "rgba(176, 190, 184, 0.5)");
+  glow.addColorStop(0.5, "rgba(142, 160, 162, 0.24)");
+  glow.addColorStop(1, "rgba(120, 140, 150, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (Math.abs(now - buffer.drawnAt) >= STORM_SKY_FRAME_MS) {
+    buffer.drawnAt = now;
+    const noise = getStormNoise();
+    const data = buffer.image.data;
+    const drift = (now * 0.0035) % 256;
+    for (let py = 0; py < height; py++) {
+      const y = py * STORM_CLOUD_SCALE;
+      for (let px = 0; px < width; px++) {
+        const dx = px * STORM_CLOUD_SCALE - tornadoX;
+        // The base sags into a wall cloud above the funnel.
+        const wall = Math.exp(-(dx * dx) / 26000);
+        const big = sampleStormNoise(noise, dx * 0.13 - drift, y * 0.34);
+        const fine = sampleStormNoise(noise, dx * 0.34 - drift * 2, y * 0.8 + 90);
+        const base = 92 + wall * 46 + (big - 0.5) * 78 + (fine - 0.5) * 26;
+        const alpha = 1 - stormSmoothstep(base - 34, base + 22, y);
+        const light = Math.max(0, Math.min(1, 0.1 + (big * 0.62 + fine * 0.38) * 0.95 - wall * 0.12 - (y / 150) * 0.12));
+        const i = (py * width + px) * 4;
+        data[i] = 20 + light * 72;
+        data[i + 1] = 27 + light * 76;
+        data[i + 2] = 40 + light * 78;
+        data[i + 3] = alpha * 245;
+      }
+    }
+    buffer.context.putImageData(buffer.image, 0, 0);
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(buffer.canvas, 0, 0, width * STORM_CLOUD_SCALE, STORM_CLOUD_HEIGHT);
+  ctx.restore();
+}
+
+// Each pixel is mapped onto the surface of a turning column, so the cloud texture
+// wraps around the funnel instead of sliding across it.
+function paintTornadoBuffer(buffer, now) {
+  const noise = getStormNoise();
+  const { width, height } = buffer.canvas;
+  const data = buffer.image.data;
+  const spin = (now * 0.05) % 256;
+  const rise = (now * 0.012) % 256;
+  const span = TORNADO_GROUND - TORNADO_TOP;
+  data.fill(0);
+  for (let py = 0; py < height; py++) {
+    const y = py * TORNADO_SCALE;
+    const v = Math.min(1, y / span);
+    const center = TORNADO_HALF_WIDTH + tornadoBend(v, now);
+    const radius = tornadoRadius(v);
+    const topFade = stormSmoothstep(0, 0.17, v);
+    const dirt = stormSmoothstep(0.5, 1, v);
+    // Dust skirt: a wider, looser column around the point of contact.
+    const lift = (span - y) / 122;
+    const skirtRadius = lift < 1 ? 42 + 66 * Math.sqrt(Math.max(0, 1 - Math.abs(lift - 0.26) / 0.8)) : 0;
+    const reach = Math.max(radius * 1.45, skirtRadius);
+    const from = Math.max(0, Math.floor((center - reach) / TORNADO_SCALE));
+    const to = Math.min(width - 1, Math.ceil((center + reach) / TORNADO_SCALE));
+    for (let px = from; px <= to; px++) {
+      const dx = px * TORNADO_SCALE - center;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      const u = dx / radius;
+      if (Math.abs(u) < 1.45) {
+        const turn = Math.asin(Math.max(-1, Math.min(1, u / 1.45))) * 40;
+        const bands = sampleStormNoise(noise, turn * 0.8 - spin, y * 0.62 + turn * 0.5 + rise);
+        const wisps = sampleStormNoise(noise, turn * 1.7 - spin * 2, y * 1.25 + turn * 0.9 + rise * 2);
+        const edge = 0.98 + (bands - 0.5) * 0.42 + (wisps - 0.5) * 0.34;
+        a = (1 - stormSmoothstep(edge - 0.3, edge + 0.1, Math.abs(u))) * topFade * 0.97;
+        const round = Math.sqrt(Math.max(0, 1 - Math.min(1, u * u)));
+        const shade = Math.max(0, Math.min(1, 0.34 - u * 0.27 + (bands - 0.5) * 0.85 + (wisps - 0.5) * 0.4 - (1 - round) * 0.08));
+        r = 22 + shade * (98 + dirt * 22);
+        g = 28 + shade * (102 + dirt * 4);
+        b = 38 + shade * (104 - dirt * 22);
+      }
+      if (skirtRadius > 0) {
+        const s = dx / skirtRadius;
+        if (Math.abs(s) < 1) {
+          const turn = Math.asin(s) * 46;
+          const puff = sampleStormNoise(noise, turn - spin, y * 0.9 + rise * 2 + 40);
+          const grain = sampleStormNoise(noise, turn * 2.2 - spin * 2, y * 2 + rise * 4);
+          const body = (1 - s * s) * stormSmoothstep(1, 0.45, lift);
+          const dust = Math.min(0.92, stormSmoothstep(0.3, 0.85, body * 0.75 + (puff - 0.5) * 0.95 + (grain - 0.5) * 0.3));
+          const shade = Math.max(0, Math.min(1, 0.36 - s * 0.24 + (puff - 0.5) * 0.7 + (grain - 0.5) * 0.35));
+          const out = dust + a * (1 - dust);
+          if (out > 0) {
+            const mix = dust / out;
+            r += (44 + shade * 104 - r) * mix;
+            g += (41 + shade * 92 - g) * mix;
+            b += (42 + shade * 76 - b) * mix;
+            a = out;
+          }
+        }
+      }
+      const i = (py * width + px) * 4;
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+      data[i + 3] = a * 255;
+    }
+  }
+  buffer.context.putImageData(buffer.image, 0, 0);
+}
+
+// Planks, branches and scraps circling the funnel; front selects the near half of each orbit.
+function drawTornadoDebris(tornadoX, now, front) {
+  const span = TORNADO_GROUND - TORNADO_TOP;
+  for (let i = 0; i < 46; i++) {
+    const seed = (i * 0.61803) % 1;
+    const seed2 = (i * 0.41421 + 0.13) % 1;
+    const climb = (now * (0.000035 + seed2 * 0.00005) + seed) % 1;
+    const v = 1 - climb * climb * 0.72;
+    const angle = i * i * 1.7 + now * (0.0021 + seed * 0.0016);
+    const depth = Math.sin(angle);
+    if (depth > 0 !== front) continue;
+    const orbit = tornadoRadius(v) * (1.15 + seed2 * 0.5) + (1 - climb) * 48 * seed;
+    const x = tornadoX + tornadoBend(v, now) + Math.cos(angle) * orbit;
+    const y = TORNADO_TOP + v * span + depth * orbit * 0.16 - 6;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, climb * 8, (1 - climb) * 5) * (front ? 0.9 : 0.5);
+    ctx.translate(x, y);
+    ctx.rotate(angle * 1.7 + i);
+    ctx.fillStyle = i % 3 === 0 ? "#4a3a2c" : "#1c222b";
+    const size = 1 + seed * 1.6;
+    if (i % 6 === 0) {
+      ctx.fillRect(-5, -1, 10, 2);
+    } else if (i % 6 === 3) {
+      ctx.fillRect(-4.5, -0.6, 9, 1.2);
+      ctx.rotate(0.8);
+      ctx.fillRect(0, -0.5, 4, 1);
+    } else {
+      ctx.fillRect(-size, -size * 0.6, size * 2, size * 1.2);
+    }
+    ctx.restore();
+  }
+}
+
+function drawTornado(tornadoX, now) {
+  if (!tornadoBuffer) {
+    tornadoBuffer = makeStormBuffer(
+      (TORNADO_HALF_WIDTH * 2) / TORNADO_SCALE,
+      Math.ceil((TORNADO_GROUND - TORNADO_TOP) / TORNADO_SCALE),
+    );
+  }
+  const buffer = tornadoBuffer;
+  if (Math.abs(now - buffer.drawnAt) >= STORM_SKY_FRAME_MS) {
+    buffer.drawnAt = now;
+    paintTornadoBuffer(buffer, now);
+  }
+  drawTornadoDebris(tornadoX, now, false);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(
+    buffer.canvas,
+    tornadoX - TORNADO_HALF_WIDTH,
+    TORNADO_TOP,
+    buffer.canvas.width * TORNADO_SCALE,
+    buffer.canvas.height * TORNADO_SCALE,
+  );
+  ctx.restore();
+  drawTornadoDebris(tornadoX, now, true);
 }
 
 function drawStormRain(level, now) {
