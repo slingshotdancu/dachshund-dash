@@ -16,7 +16,7 @@
 | 12 | Level 12 | Wind Gusts | Periodic wind gusts push Henry sideways. 16-second wind cycle with 3-second gusts. Fight the wind to stay on platforms. | `assets/Henry.wav` (Classic mix) |
 | 13 | Level 13 | Storm | Storm conditions with escalating intensity over 45 seconds. Combines weather effects with platforming challenges. | `assets/Henry.wav` (Classic mix) |
 | 14 | Level 14 | Casino | Casino-themed level with ashtrays scattered across the ground (6 ashtrays). Neon-lit atmosphere. | `assets/Henry.wav` (Classic mix) |
-| 15 | Level 15 | Circus / Carnival | Triple-length circus level (10,200px wide). 6 flame hoops to jump through. 3 locked gates guarded by 1, 2, then 3 seals: defeat the seals, pick up the balls they drop, then hold Up to balance for 5s, 10s, and 15s. 24 bones. | `assets/carnivallevel.wav` (Circus mix) |
+| 15 | Level 15 | Circus / Carnival | Triple-length circus level (10,200px wide). 1 single ring of fire, 5 pairs that need a double jump, and 3 high rings reached by pressing jump on a trampoline. 3 locked gates guarded by 1, 2, then 3 seals: defeat the seals, pick up the balls they drop, then hold Up to balance for 5s, 10s, and 15s. 27 bones. | `assets/carnivallevel.wav` (Circus mix) |
 | 16 | Level 16 | Underground Dig | Grid-based underground level. Dig through dirt blocks, avoid sleeping moles that wake when disturbed. Find the giant paw collectible. RLE-encoded map layout. 7 bones. | `assets/Henry.wav` (Classic mix) |
 | 17 | Level 17 | Classic Run | Generated platformer with increasing difficulty. More enemies, tighter spacing. | `assets/Henry.wav` (Classic mix) |
 | 18 | Level 18 | Classic Run | Generated platformer, harder still. More spikes and faster enemies. | `assets/Henry.wav` (Classic mix) |

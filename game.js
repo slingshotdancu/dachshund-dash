@@ -671,7 +671,6 @@ if (LEVELS[14]) {
   const L = LEVELS[14];
   L.circus = true;
   L.worldWidth = 10200;
-  L.totalBones = 24;
   L.platforms = [{ x: 0, y: 500, w: 10200, h: 40 }];
   L.spikes = [];
   L.enemies = [
@@ -688,16 +687,28 @@ if (LEVELS[14]) {
   L.sirens = [];
   L.toys = [];
   L.boss = null;
-  L.bones = [
-    300, 600, 1000, 1180, 1700, 2180, 2620, 2950,
-    3700, 4000, 4400, 4580, 5100, 5580, 6020, 6350,
-    7100, 7400, 7800, 7980, 8500, 8980, 9420, 9750,
-  ].map((x) => ({ x, y: 458, r: 11 }));
+  // Rings that come in twos are too close together for one jump: jump into the first,
+  // then double jump before Henry drops out of the second. A high ring only burns on
+  // its rim, so he can walk under it, and only a trampoline super bounce reaches it.
   L.flameHoops = [
-    { x: 820, y: 380, r: 78 }, { x: 1360, y: 380, r: 78 },
-    { x: 4220, y: 380, r: 78 }, { x: 4760, y: 380, r: 78 },
-    { x: 7620, y: 380, r: 78 }, { x: 8160, y: 380, r: 78 },
+    { x: 700, y: 380, r: 78 },
+    { x: 1120, y: 360, r: 90 }, { x: 1260, y: 240, r: 90 },
+    { x: 2920, y: -20, r: 100, high: true },
+    { x: 3740, y: 360, r: 90 }, { x: 3880, y: 240, r: 90 },
+    { x: 4340, y: 294, r: 106 }, { x: 4490, y: 294, r: 106 },
+    { x: 6420, y: -20, r: 100, high: true },
+    { x: 7140, y: 360, r: 90 }, { x: 7280, y: 240, r: 90 },
+    { x: 7710, y: 294, r: 106 }, { x: 7860, y: 294, r: 106 },
+    { x: 9730, y: -20, r: 100, high: true },
   ];
+  L.trampolines = [2700, 6200, 9510].map((x) => ({ x, y: 478, w: 100, h: 22 }));
+  L.bones = [
+    300, 500, 940, 1480, 1700, 2180, 2580, 3080,
+    3480, 4110, 4800, 5100, 5580, 6020, 6620, 6900,
+    7500, 8120, 8500, 8980, 9250, 9460, 9850, 9980,
+  ].map((x) => ({ x, y: 458, r: 11 }))
+    .concat(L.flameHoops.filter((h) => h.high).map((h) => ({ x: h.x, y: h.y, r: 11 })));
+  L.totalBones = L.bones.length;
   L.circusSealGates = [
     { sealCount: 1, balanceMs: 5000, gate: { x: 2420, y: 0, w: 22, h: 500 } },
     { sealCount: 2, balanceMs: 10000, gate: { x: 5820, y: 0, w: 22, h: 500 } },
@@ -1128,6 +1139,9 @@ const state = {
   swimBubbles: [],
   swimRightHeld: false,
   swimBoostAt: 0,
+  jumpFreshAt: 0,
+  trampolineRide: null,
+  trampolineLateUntil: 0,
   tunnelBurstDone: false,
   tunnelDigTarget: null,
   tunnelDigLastAt: 0,
@@ -1641,6 +1655,7 @@ function levelSelectHazardText(level) {
   if (Array.isArray(level.lavaPools) && level.lavaPools.length) {
     hazards.push(`${level.lavaPools.length} lava lane${level.lavaPools.length === 1 ? "" : "s"}`);
   }
+  if (level.flameHoops?.length) hazards.push(`${level.flameHoops.length} rings of fire`);
   if (level.cloud) hazards.push("vanishing clouds");
   if (level.dark) hazards.push("blackout");
   if (level.tunnel) hazards.push("dirt walls");
@@ -1658,6 +1673,7 @@ function levelSelectTipText(level) {
   if (!level) return "Tip: finish the warmup and touch the flag";
   if (level.tunnel) return "Tip: Hold ↓ to dig, then add BARK to chew through dirt faster.";
   if (level.water) return "Tip: Paddle up with jump taps, and tap → to boost forward.";
+  if (level.trampolines?.length) return "Tip: Double jump through paired rings, and press jump as you hit a trampoline to reach the high ones.";
   if (level.moon) return "Tip: Let floaty jumps breathe—tap early and land gently on the next platform.";
   if (level.cloud) return "Tip: Keep moving once you land because cloud platforms vanish after a short pause.";
   if (level.dark) return "Tip: Hunt for the light switch fast so hidden routes and threats stop blending into the dark.";
@@ -1673,6 +1689,7 @@ function levelSelectFocusPill(level) {
   if (!level) return { icon: "🦴", text: "Path bones", label: "Focus: scoop the bones on your main path" };
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
   if (level.water) return { icon: "→", text: "Tap to boost", label: "Focus: tap jump to swim up and tap right to boost forward" };
+  if (level.trampolines?.length) return { icon: "⤒", text: "Time bounces", label: "Focus: press jump as you hit a trampoline to bounce super high" };
   if (level.moon) return { icon: "◔", text: "Float jumps", label: "Focus: start moon jumps early and land gently" };
   if (level.cloud) return { icon: "☁", text: "Keep moving", label: "Focus: cloud platforms fade if you wait too long" };
   if (level.dark) return { icon: "💡", text: "Find switch", label: "Focus: light the stage fast so routes stop hiding" };
@@ -1697,6 +1714,7 @@ function levelSelectHazardPills(level) {
   if (Array.isArray(level.lavaPools) && level.lavaPools.length) {
     pills.push({ icon: "🔥", text: String(level.lavaPools.length), label: `${level.lavaPools.length} lava lane${level.lavaPools.length === 1 ? "" : "s"}` });
   }
+  if (level.flameHoops?.length) pills.push({ icon: "🔥", text: String(level.flameHoops.length), label: `${level.flameHoops.length} rings of fire` });
   if (level.cloud) pills.push({ icon: "☁", text: "Fade", label: "vanishing clouds" });
   if (level.dark) pills.push({ icon: "◐", text: "Dark", label: "blackout" });
   if (level.tunnel) pills.push({ icon: "⬒", text: "Dig", label: "dirt walls" });
@@ -3066,6 +3084,7 @@ function hydrateLevelRuntime(level) {
     circusActiveSealGate: 0,
     circusActiveStage: 0,
     flameHoops: (level.flameHoops || []).map((h) => ({ ...h })),
+    trampolines: (level.trampolines || []).map((t) => ({ ...t, launchedAt: 0, superBounce: false })),
     ballStation: level.ballStation ? { ...level.ballStation } : null,
     mail: level.mailman ? createMailFight() : null,
     lockedGate: level.lockedGate ? { ...level.lockedGate, open: false, openedAt: 0 } : null,
@@ -3108,6 +3127,9 @@ function resetPlayerPosition() {
   state.swimBubbles = [];
   state.swimRightHeld = false;
   state.swimBoostAt = 0;
+  state.jumpFreshAt = 0;
+  state.trampolineRide = null;
+  state.trampolineLateUntil = 0;
   state.tunnelBurstDone = false;
   state.tunnelDigTarget = null;
   state.tunnelDigLastAt = 0;
@@ -3499,6 +3521,9 @@ function followDogWithCamera(level, dog) {
   if (level.underground) {
     const targetCamY = dog.y - canvas.height * 0.42;
     state.cameraY = Math.max(0, Math.min(level.worldHeight - canvas.height, targetCamY));
+  } else if (level.circus) {
+    // The big top is taller than the screen: follow Henry up when a trampoline launches him.
+    state.cameraY = Math.min(0, dog.y - CIRCUS_CAMERA_TOP);
   } else {
     state.cameraY = 0;
   }
@@ -4195,6 +4220,131 @@ function updateCircus(level, now) {
   }
 }
 
+// ---- Trampolines: Henry sinks into the mat, then it throws him back up ----
+const CIRCUS_CAMERA_TOP = 120;
+const TRAMPOLINE_SINK_FRAMES = 9;
+const TRAMPOLINE_SINK_DEPTH = 14;
+const TRAMPOLINE_SUPER_VELOCITY = -27;
+const TRAMPOLINE_EARLY_MS = 180; // a jump press this long before landing still counts
+const TRAMPOLINE_LATE_MS = 100; // and this long after take-off
+
+function trampolineUnder(level, dog) {
+  const cx = dog.x + dog.w / 2;
+  return (level.trampolines || []).find((t) => cx > t.x && cx < t.x + t.w);
+}
+
+function launchFromTrampoline(level, tramp, superBounce, now) {
+  const dog = state.dog;
+  // After a late press he is already off the mat; take that off so the peak stays the same.
+  const risen = Math.max(0, tramp.y - dog.h - dog.y);
+  dog.vy = superBounce ? -Math.sqrt(TRAMPOLINE_SUPER_VELOCITY ** 2 - 2 * GRAVITY * risen) : JUMP_VELOCITY;
+  dog.onGround = false;
+  tramp.launchedAt = now;
+  tramp.superBounce = superBounce;
+  state.trampolineRide = null;
+  state.trampolineLateUntil = superBounce ? 0 : now + TRAMPOLINE_LATE_MS;
+  // Holding jump adds nothing to a bounce. A normal bounce keeps its double jump.
+  state.superJumpUsed = true;
+  state.superJumpFloatUntil = 0;
+  state.airJumpsUsed = superBounce ? 1 : 0;
+  state.lastAirJumpConsumedAt = state.lastJumpTapAt;
+  state.jumpBufferedUntil = 0;
+  state.lastGroundedAt = 0;
+  const volume = sfxVolume(0.16);
+  if (volume > 0) tone(superBounce ? 170 : 150, superBounce ? 420 : 220, "sine", volume, superBounce ? 880 : 420);
+  statusEl.textContent = superBounce
+    ? `${level.name}: SUPER BOUNCE!`
+    : `${level.name}: Boing! Press jump as Henry hits the trampoline to go super high`;
+}
+
+// Runs before the jump code, so a press meant for the mat is not spent on a double jump.
+function updateTrampolineTiming(level, now) {
+  if (!level.trampolines?.length) return;
+  const dog = state.dog;
+  const claimPress = () => {
+    state.jumpBufferedUntil = 0;
+    state.lastAirJumpConsumedAt = state.lastJumpTapAt;
+  };
+  if (state.trampolineRide) {
+    if (state.jumpFreshAt > state.trampolineRide.pressesFrom) state.trampolineRide.superBounce = true;
+    claimPress();
+    return;
+  }
+  const tramp = trampolineUnder(level, dog);
+  if (now <= state.trampolineLateUntil) {
+    const launchedAt = state.trampolineLateUntil - TRAMPOLINE_LATE_MS;
+    const source = level.trampolines.find((t) => t.launchedAt === launchedAt);
+    if (source && state.jumpFreshAt > launchedAt) launchFromTrampoline(level, source, true, now);
+    return;
+  }
+  if (!tramp || dog.onGround || dog.vy <= 0) return;
+  const framesToMat = (tramp.y - dog.y - dog.h) / dog.vy;
+  if (framesToMat <= 7 && now - state.jumpFreshAt <= TRAMPOLINE_EARLY_MS && state.jumpFreshAt > state.lastAirJumpConsumedAt) claimPress();
+}
+
+function updateTrampolines(level, now) {
+  if (!level.trampolines?.length) return;
+  const dog = state.dog;
+  if (!state.trampolineRide) {
+    const tramp = trampolineUnder(level, dog);
+    if (!tramp || dog.vy < 0 || dog.y + dog.h < tramp.y || circusDogIsVertical(level)) return;
+    // Only a press made on the way down is meant for the mat.
+    const pressed = state.jumpFreshAt > 0 && now - state.jumpFreshAt <= TRAMPOLINE_EARLY_MS;
+    state.trampolineRide = { tramp, frame: 0, superBounce: pressed, pressesFrom: state.jumpFreshAt };
+  }
+  const ride = state.trampolineRide;
+  ride.frame += 1;
+  dog.vy = 0;
+  dog.onGround = false;
+  state.lastGroundedAt = 0;
+  dog.y = ride.tramp.y - dog.h + Math.sin((ride.frame / TRAMPOLINE_SINK_FRAMES) * Math.PI) * TRAMPOLINE_SINK_DEPTH;
+  if (ride.frame >= TRAMPOLINE_SINK_FRAMES) launchFromTrampoline(level, ride.tramp, ride.superBounce, now);
+}
+
+function drawTrampoline(tramp, now) {
+  const { x, y, w } = tramp;
+  const floorY = y + tramp.h;
+  const ride = state.trampolineRide;
+  const since = now - tramp.launchedAt;
+  let sag = 0;
+  let sagX = x + w / 2;
+  if (ride?.tramp === tramp) {
+    sag = state.dog.y + state.dog.h - y;
+    sagX = Math.max(x + 22, Math.min(x + w - 22, state.dog.x + state.dog.w / 2));
+  } else if (since < 700) {
+    // The empty mat keeps wobbling after he leaves.
+    sag = -Math.cos(since * 0.035) * (tramp.superBounce ? 11 : 7) * (1 - since / 700);
+  }
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#c9c9d6";
+  ctx.lineWidth = 4;
+  for (const [top, foot] of [[x + 10, x + 4], [x + w * 0.36, x + w * 0.33], [x + w * 0.64, x + w * 0.67], [x + w - 10, x + w - 4]]) {
+    ctx.beginPath();
+    ctx.moveTo(top, y + 3);
+    ctx.lineTo(foot, floorY - 1);
+    ctx.stroke();
+  }
+  // Mat
+  ctx.beginPath();
+  ctx.moveTo(x + 9, y + 2);
+  ctx.quadraticCurveTo(sagX, y + 2 + sag * 2, x + w - 9, y + 2);
+  ctx.strokeStyle = "#241a3d";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.strokeStyle = "#5ee8ff";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Padded striped rim ends
+  for (const side of [0, 1]) {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 ? "#f6efe0" : "#d63b4f";
+      ctx.fillRect(side ? x + w - 6 - i * 6 : x + i * 6, y - 2, 6, 8);
+    }
+  }
+  ctx.restore();
+}
+
 // Flame hoops: pass through the opening while airborne. Gate blocks until opened.
 function updateCircusHazards(level, now) {
   if (!level?.circus) return;
@@ -4205,6 +4355,7 @@ function updateCircusHazards(level, now) {
     const holeTop = hoop.y - hoop.r + 8;
     const holeBottom = hoop.y + hoop.r - 8;
     const bodyCenterY = dog.y + dog.h / 2;
+    if (hoop.high && Math.abs(bodyCenterY - hoop.y) > hoop.r + dog.h / 2) continue;
     const throughHole = bodyCenterY >= holeTop && bodyCenterY <= holeBottom;
     if (!throughHole) {
       takeHit("Singed by the flaming hoop!");
@@ -4237,14 +4388,15 @@ function drawCircusBackdrop(cam) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Big-top canopy: alternating stripes with a scalloped edge.
+  const canopyY = Math.round(70 - state.cameraY * 0.35);
   const stripeW = 64;
   const offset = -((cam * 0.12) % (stripeW * 2));
   for (let x = offset - stripeW * 2; x < canvas.width + stripeW * 2; x += stripeW) {
     const idx = Math.round(x / stripeW);
     ctx.fillStyle = Math.abs(idx) % 2 === 0 ? "#d63b4f" : "#f6efe0";
-    ctx.fillRect(x, 0, stripeW, 70);
+    ctx.fillRect(x, 0, stripeW, canopyY);
     ctx.beginPath();
-    ctx.arc(x + stripeW / 2, 70, stripeW / 2, 0, Math.PI);
+    ctx.arc(x + stripeW / 2, canopyY, stripeW / 2, 0, Math.PI);
     ctx.fill();
   }
 
@@ -4255,7 +4407,7 @@ function drawCircusBackdrop(cam) {
   for (let i = 0; i < 3; i++) {
     const sx = canvas.width * (0.2 + i * 0.3) + Math.sin(now * 0.0009 + i) * 40;
     ctx.beginPath();
-    ctx.moveTo(sx, 70);
+    ctx.moveTo(sx, canopyY);
     ctx.lineTo(sx - 120, canvas.height);
     ctx.lineTo(sx + 120, canvas.height);
     ctx.closePath();
@@ -4354,6 +4506,7 @@ function drawCircusProps(level, now) {
     }
     drawLockedGate(level.lockedGate, now);
   }
+  for (const tramp of level.trampolines || []) drawTrampoline(tramp, now);
   for (const hoop of level.flameHoops || []) drawFlameHoop(hoop, now, "back");
 }
 
@@ -4767,6 +4920,8 @@ function update() {
     startBgMusic();
   }
 
+  updateTrampolineTiming(level, now);
+
   const hasBufferedJump = now <= state.jumpBufferedUntil;
   const canUseGroundJump = dog.onGround || (now - state.lastGroundedAt) <= COYOTE_TIME_MS;
   if (!waterMode && !capeActive && hasBufferedJump && canUseGroundJump && now >= state.hitControlLockUntil) {
@@ -4845,6 +5000,7 @@ function update() {
   }
 
   resolvePlayerPenetration(level);
+  updateTrampolines(level, now);
   updateCircusHazards(level, now);
 
   if (dog.onGround) state.airJumpsUsed = 0;
@@ -10979,7 +11135,10 @@ function setKey(code, value) {
     if (!value) {
       state.jumpHeld = false;
     } else {
-      if (!state.jumpHeld) state.jumpHeld = true;
+      if (!state.jumpHeld) {
+        state.jumpHeld = true;
+        state.jumpFreshAt = Date.now();
+      }
       state.jumpPressedThisFrame = true;
       state.jumpBufferedUntil = Date.now() + JUMP_BUFFER_MS;
       state.lastJumpTapAt = Date.now();
@@ -11717,6 +11876,7 @@ function initTouchControlsVisibility() {
 }
 
 function noteJumpTap() {
+  state.jumpFreshAt = Date.now();
   state.jumpPressedThisFrame = true;
   state.lastJumpTapAt = Date.now();
   state.jumpBufferedUntil = Date.now() + JUMP_BUFFER_MS;
