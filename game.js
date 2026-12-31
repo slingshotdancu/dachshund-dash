@@ -6987,6 +6987,896 @@ function drawWithLairRim(ent, paint) {
   ctx.drawImage(lairFigure, left, top);
 }
 
+// ---- Casino floor (Level 14) ----
+// Everything here is scenery behind the gameplay. Cabinets and tables are painted once onto
+// cached layers; only the reels, lights, people, cards and roulette wheel are drawn per frame.
+const CASINO_SLOTS = [
+  { name: ["ROYAL", "REELS"], body: "#7a1f3d", dark: "#3d0d22", trim: "#f2c14e", glow: "#ffd766", art: "crown", reel: ["crown", "seven", "bell", "gem"] },
+  { name: ["JACKPOT", "PARTY"], body: "#5a2a94", dark: "#2a1150", trim: "#ff70bd", glow: "#ff9ad2", art: "star", reel: ["seven", "star", "cherry", "bar"] },
+  { name: ["LUCKY", "DUCKS"], body: "#146b78", dark: "#083640", trim: "#ffd84b", glow: "#8ff0ff", art: "duck", reel: ["duck", "cherry", "bell", "seven"] },
+  { name: ["DIAMOND", "DIG"], body: "#23479a", dark: "#0f2050", trim: "#9fdcff", glow: "#c4ecff", art: "gem", reel: ["gem", "bar", "bone", "seven"] },
+  { name: ["BONE", "BONANZA"], body: "#9a4a1c", dark: "#4a200b", trim: "#ffe0a0", glow: "#ffc877", art: "bone", reel: ["bone", "bell", "star", "cherry"] },
+  { name: ["TRIPLE", "SEVENS"], body: "#9c1f27", dark: "#4a0b10", trim: "#ffffff", glow: "#ffb0a0", art: "seven", reel: ["seven", "bar", "cherry", "crown"] },
+];
+const CASINO_FOLK = [
+  { skin: "#f0c39c", hair: "#4a2f1d", shirt: "#3f78b5", style: "short" },
+  { skin: "#8a5a3a", hair: "#1d1412", shirt: "#e0a038", style: "bun" },
+  { skin: "#f6d2b4", hair: "#d9d4cc", shirt: "#8f5aa8", style: "curls" },
+  { skin: "#c98f63", hair: "#231815", shirt: "#c9484a", style: "long" },
+  { skin: "#e8b48c", hair: "#8a5a2c", shirt: "#4f8f5b", style: "hat" },
+  { skin: "#6d4530", hair: "#17100e", shirt: "#e6ddcf", style: "short" },
+  { skin: "#f3c7a6", hair: "#b5522b", shirt: "#2f9a94", style: "long" },
+];
+const CASINO_SLOT_W = 116;
+const CASINO_SLOT_H = 238;
+const CASINO_BANK_PITCH = 490;
+const CASINO_SPIN_MS = 9_000;
+const CASINO_ROULETTE = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const CASINO_REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const casinoLayers = new Map();
+
+function casinoLayer(key, w, h, paint) {
+  if (!casinoLayers.has(key)) {
+    const layer = document.createElement("canvas");
+    layer.width = w * 2; // painted at double size so small lettering stays crisp
+    layer.height = h * 2;
+    const c = layer.getContext("2d");
+    c.scale(2, 2);
+    paint(c);
+    casinoLayers.set(key, layer);
+  }
+  return casinoLayers.get(key);
+}
+
+function casinoRandom(n) {
+  const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+function casinoBox(c, x, y, w, h, r, fill, stroke, lineWidth = 1.5) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill();
+  }
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.lineWidth = lineWidth;
+    c.stroke();
+  }
+}
+
+function casinoDot(c, x, y, rx, ry, fill) {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
+function casinoGradient(c, x0, y0, x1, y1, ...stops) {
+  const g = c.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach((color, i) => g.addColorStop(i / (stops.length - 1), color));
+  return g;
+}
+
+// One reel symbol, about 24px across, centred on the origin.
+function paintCasinoSymbol(c, kind) {
+  c.lineJoin = "round";
+  c.lineWidth = 1.2;
+  c.strokeStyle = "rgba(40, 14, 10, 0.75)";
+  const shape = (fill, points) => {
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+    c.stroke();
+  };
+  const round = (fill, x, y, rx, ry = rx) => {
+    casinoDot(c, x, y, rx, ry, fill);
+    c.stroke();
+  };
+  if (kind === "seven") {
+    shape("#e0242f", [[-9, -10], [10, -10], [10, -5], [1, 11], [-6, 11], [3, -4], [-5, -4], [-5, -2], [-9, -2]]);
+  } else if (kind === "cherry") {
+    c.save();
+    c.strokeStyle = "#3f8f3a";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-5, 4);
+    c.quadraticCurveTo(-3, -6, 4, -10);
+    c.quadraticCurveTo(4, -4, 6, 5);
+    c.stroke();
+    c.restore();
+    round("#d81f3c", -5, 6, 5.5);
+    round("#d81f3c", 6, 7, 5.5);
+    casinoDot(c, -7, 4, 1.5, 1.5, "#ffb3bd");
+    casinoDot(c, 4, 5, 1.5, 1.5, "#ffb3bd");
+  } else if (kind === "bar") {
+    casinoBox(c, -13, -7, 26, 14, 2, "#1c2f5f", "#0c1530");
+    c.fillStyle = "#ffe9a0";
+    c.font = "900 10px 'Roboto', system-ui";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("BAR", 0, 0.5);
+  } else if (kind === "bell") {
+    c.beginPath();
+    c.moveTo(-10, 7);
+    c.quadraticCurveTo(-6, 3, -6, -3);
+    c.arc(0, -3, 6, Math.PI, 0);
+    c.quadraticCurveTo(6, 3, 10, 7);
+    c.closePath();
+    c.fillStyle = "#f6b92c";
+    c.fill();
+    c.stroke();
+    round("#c27a12", 0, 9, 2.8);
+  } else if (kind === "gem") {
+    shape("#5cc9f5", [[-7, -8], [7, -8], [12, -2], [0, 11], [-12, -2]]);
+    shape("#c9f1ff", [[-3, -8], [3, -8], [4, -2], [-4, -2]]);
+  } else if (kind === "crown") {
+    shape("#f7c234", [[-11, 8], [-12, -6], [-5, 0], [0, -10], [5, 0], [12, -6], [11, 8]]);
+    casinoDot(c, 0, 4, 2.2, 2.2, "#e0344c");
+    casinoDot(c, -6, 4, 1.6, 1.6, "#3f8ee0");
+    casinoDot(c, 6, 4, 1.6, 1.6, "#3f8ee0");
+  } else if (kind === "star") {
+    shape("#ff63b4", Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 ? 5 : 12;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      return [Math.cos(a) * r, Math.sin(a) * r];
+    }));
+  } else if (kind === "duck") {
+    shape("#ff8a1f", [[8, -6], [14, -4], [8, -2]]);
+    round("#ffd92e", -1, 4, 10, 6.5);
+    round("#ffd92e", 4, -5, 5.5);
+    casinoDot(c, 0, 2.5, 6, 5, "#ffd92e");
+    casinoDot(c, 6, -6, 1.1, 1.1, "#25170c");
+    c.beginPath();
+    c.arc(-3, 3, 4, 0.2, Math.PI - 0.4);
+    c.stroke();
+  } else if (kind === "bone") {
+    c.rotate(-0.5);
+    for (const pass of [1, 0]) {
+      c.fillStyle = pass ? "rgba(40, 14, 10, 0.75)" : "#fff3d4";
+      c.fillRect(-8 - pass, -3 - pass, 16 + pass * 2, 6 + pass * 2);
+      for (const [x, y] of [[-8, -3.4], [-8, 3.4], [8, -3.4], [8, 3.4]]) casinoDot(c, x, y, 4 + pass, 4 + pass, c.fillStyle);
+    }
+    c.rotate(0.5);
+  }
+}
+
+function drawCasinoSymbol(kind, x, y, h = 26) {
+  const layer = casinoLayer(`symbol-${kind}`, 30, 26, (c) => {
+    c.translate(15, 13);
+    paintCasinoSymbol(c, kind);
+  });
+  ctx.drawImage(layer, x - 15, y - h / 2, 30, h);
+}
+
+function paintCasinoSlot(c, slot) {
+  const w = CASINO_SLOT_W;
+  const metal = casinoGradient(c, 0, 0, w, 0, "#6d6470", "#f4eef2", "#8e8490", "#dcd4dc", "#645b68");
+  // Pull lever on the right-hand side.
+  c.fillStyle = "#8d8590";
+  c.fillRect(w - 8, 146, 10, 12);
+  // Cabinet shell with a rounded side-to-side sheen.
+  casinoBox(c, 6, 40, w - 14, CASINO_SLOT_H - 42, [8, 8, 3, 3], casinoGradient(c, 6, 0, w - 8, 0, slot.dark, slot.body, slot.body, slot.dark), "#12060f", 2);
+  c.fillStyle = metal;
+  c.fillRect(10, 46, 3, 180);
+  c.fillRect(w - 15, 46, 3, 180);
+  // Lit sign on top.
+  casinoBox(c, 2, 2, w - 6, 46, [22, 22, 6, 6], casinoGradient(c, 0, 2, 0, 48, slot.body, slot.dark), slot.trim, 3);
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = "round";
+  slot.name.forEach((word, i) => {
+    let size = 19;
+    do c.font = `900 ${size--}px 'Roboto', system-ui`; while (c.measureText(word).width > (i ? 90 : 76));
+    c.strokeStyle = "#1a0610";
+    c.lineWidth = 4;
+    c.strokeText(word, w / 2 - 1, 17 + i * 18);
+    c.fillStyle = i ? slot.glow : "#fffaf0";
+    c.fillText(word, w / 2 - 1, 17 + i * 18);
+  });
+  // Jackpot meter panel.
+  casinoBox(c, 16, 53, w - 34, 22, 3, "#0b0509", slot.trim, 1.5);
+  // Reel window in a chrome bezel.
+  casinoBox(c, 13, 80, w - 28, 62, 5, metal, "#1b0f18", 1.5);
+  casinoBox(c, 17, 84, w - 36, 54, 3, "#0d070c");
+  // Sloped button deck.
+  mailPoly(c, [[8, 148], [w - 10, 148], [w - 3, 164], [1, 164]]);
+  c.fillStyle = metal;
+  c.fill();
+  c.strokeStyle = "#1b0f18";
+  c.stroke();
+  ["#f4f0ea", "#f4f0ea", "#ffd23e", "#e6303e"].forEach((color, i) => {
+    casinoBox(c, 16 + i * 21, 152, 15, 7, 2.5, color, "rgba(20, 8, 16, 0.7)", 1);
+  });
+  c.fillStyle = "#3a2d38";
+  c.fillRect(1, 164, w - 4, 4);
+  // Lower glass with the game's artwork, then the coin tray.
+  casinoBox(c, 16, 172, w - 34, 42, 3, casinoGradient(c, 0, 172, 0, 214, slot.body, slot.glow), slot.trim, 1.5);
+  for (const [x, y, s] of [[w / 2 - 28, 197, 0.8], [w / 2 + 26, 197, 0.8], [w / 2 - 1, 192, 1.35]]) {
+    c.save();
+    c.translate(x, y);
+    c.scale(s, s);
+    paintCasinoSymbol(c, slot.art);
+    c.restore();
+  }
+  casinoBox(c, 30, 219, w - 62, 11, [2, 2, 6, 6], metal, "#1b0f18", 1);
+  c.fillStyle = "#1a1118";
+  c.fillRect(34, 221, w - 70, 5);
+}
+
+// Where a machine is in its game: spinning, or paying out if it is a winner.
+function casinoSpin(id, playing, winner, now) {
+  const clock = now + (winner ? (Math.abs(id) % 2) * 4_000 : casinoRandom(id) * CASINO_SPIN_MS);
+  const round = Math.floor(clock / CASINO_SPIN_MS);
+  const t = clock % CASINO_SPIN_MS;
+  return { round, t, playing, spinning: playing && t < 2_300, winning: winner && t >= 2_300 };
+}
+
+function drawCasinoReels(slot, id, spin) {
+  const reels = slot.reel;
+  for (let r = 0; r < 3; r++) {
+    const x = 18 + r * 26.5;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, 85, 25, 52);
+    ctx.clip();
+    ctx.fillStyle = "#fbf6ea";
+    ctx.fillRect(x, 85, 25, 52);
+    const seed = id * 31 + r * 7;
+    let stop = spin.winning || (spin.winner && spin.spinning) ? 0 : Math.floor(casinoRandom(seed + (spin.playing ? spin.round : 0) * 3) * reels.length);
+    // Losing spins never line up three of a kind.
+    if (r === 2 && !spin.winner) {
+      const line = [0, 1].map((k) => Math.floor(casinoRandom(id * 31 + k * 7 + (spin.playing ? spin.round : 0) * 3) * reels.length));
+      if (line[0] === line[1] && line[0] === stop) stop = (stop + 1) % reels.length;
+    }
+    const left = Math.max(0, 1_300 + r * 500 - spin.t);
+    const blur = spin.spinning && left > 0;
+    // The strip rolls downward and settles exactly on its stop.
+    const travel = blur ? stop - left * 0.013 : stop;
+    const base = Math.floor(travel);
+    for (let k = -1; k <= 2; k++) {
+      const index = (((base + k) % reels.length) + reels.length) % reels.length;
+      const y = 111 + (base + k - travel) * 26;
+      ctx.globalAlpha = blur ? 0.7 : 1;
+      drawCasinoSymbol(reels[index], x + 12.5, y, blur ? 34 : 24);
+    }
+    ctx.globalAlpha = 1;
+    // Shading that makes the strip read as a drum.
+    ctx.fillStyle = casinoGradient(ctx, 0, 85, 0, 137, "rgba(20,8,16,0.72)", "rgba(20,8,16,0)", "rgba(20,8,16,0)", "rgba(20,8,16,0.72)");
+    ctx.fillRect(x, 85, 25, 52);
+    ctx.restore();
+  }
+  ctx.fillStyle = spin.winning && Math.floor(spin.t / 160) % 2 ? "#ffe34d" : "rgba(224, 36, 47, 0.8)";
+  ctx.fillRect(17, 110.5, 80, 1.6);
+}
+
+// A guest on a stool with their back to us. Origin is the floor under the stool.
+function drawCasinoSlotPlayer(look, spin, id, now) {
+  const cheer = spin.winning;
+  const hop = cheer ? Math.abs(Math.sin(now * 0.009 + id)) * 7 : Math.sin(now * 0.002 + id) * 0.7;
+  const pull = spin.playing && spin.t < 500 ? Math.sin((spin.t / 500) * Math.PI) : 0;
+  ctx.save();
+  ctx.fillStyle = "#b9adb6";
+  ctx.fillRect(-2.5, -34, 5, 32);
+  casinoDot(ctx, 0, -2, 15, 4, "#8a7f89");
+  ctx.translate(0, -hop);
+  // Legs tucked under the seat
+  ctx.strokeStyle = "#2a2f45";
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-8, -36);
+  ctx.lineTo(-11, -14);
+  ctx.moveTo(8, -36);
+  ctx.lineTo(11, -14);
+  ctx.stroke();
+  casinoBox(ctx, -18, -42, 36, 9, 4, "#8c2338", "#2b0a14", 1.5);
+  const arm = (side, hx, hy) => {
+    for (const [color, width] of [["#1d0d18", 10], [look.shirt, 7.5]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(side * 13, -70);
+      ctx.quadraticCurveTo(side * 23, (hy - 70) / 2 + (cheer ? 4 : 8), hx, hy);
+      ctx.stroke();
+    }
+    casinoDot(ctx, hx, hy, 4.6, 4.6, look.skin);
+  };
+  if (cheer) {
+    const wave = Math.sin(now * 0.014 + id) * 4;
+    arm(-1, -24 + wave, -112);
+    arm(1, 24 + wave, -112);
+  } else {
+    arm(-1, -19, -58);
+    arm(1, 27 + pull * 2, -72 + pull * 9);
+  }
+  casinoBox(ctx, -17, -80, 34, 43, [13, 13, 6, 6], look.shirt, "#1d0d18", 1.8);
+  ctx.fillStyle = "rgba(20, 8, 24, 0.16)";
+  ctx.fillRect(4, -76, 11, 36);
+  ctx.fillStyle = look.skin;
+  ctx.fillRect(-4.5, -87, 9, 9);
+  drawCasinoHead(ctx, look, -97, true);
+  ctx.restore();
+}
+
+function drawCasinoHead(c, look, y, fromBehind, blink = false) {
+  const ink = "#1d0d18";
+  c.lineWidth = 1.6;
+  c.strokeStyle = ink;
+  const blob = (x, dy, rx, ry, fill) => {
+    casinoDot(c, x, y + dy, rx, ry, fill);
+    c.stroke();
+  };
+  if (look.style === "long") {
+    casinoBox(c, -14, y - 8, 28, fromBehind ? 28 : 25, [12, 12, 7, 7], look.hair, ink, 1.6);
+    if (!fromBehind) {
+      mailPoly(c, [[-6, y], [6, y], [7, y + 18], [-7, y + 18]]);
+      c.fillStyle = look.skin;
+      c.fill();
+    }
+  }
+  if (look.style === "bun") blob(0, -15, 6, 5.5, look.hair);
+  if (look.style === "curls") for (const [x, dy] of [[-10, 2], [10, 2], [-8, -7], [8, -7]]) blob(x, dy, 6, 6, look.hair);
+  blob(-11, 1, 2.6, 3.4, look.skin);
+  blob(11, 1, 2.6, 3.4, look.skin);
+  blob(0, 0, 11, 12, look.skin);
+  if (fromBehind) {
+    const ry = look.style === "short" || look.style === "hat" ? 11 : 12.5;
+    casinoDot(c, 0, y - 1, 11.5, ry, look.hair);
+  } else {
+    c.fillStyle = look.hair;
+    c.beginPath();
+    c.ellipse(0, y - 1, 11.6, 11.6, 0, Math.PI * 1.02, Math.PI * 1.98);
+    c.quadraticCurveTo(3, y - 9, -11.5, y - 2);
+    c.fill();
+    for (const x of [-4, 4]) {
+      if (blink) {
+        c.fillStyle = ink;
+        c.fillRect(x - 2, y + 1, 4, 1.2);
+      } else {
+        casinoDot(c, x, y + 1, 1.4, 1.9, ink);
+      }
+    }
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.arc(0, y + 4, 3.6, 0.25, Math.PI - 0.25);
+    c.stroke();
+  }
+  if (look.style === "hat") {
+    casinoBox(c, -9, y - 19, 18, 12, [6, 6, 0, 0], "#c89a5a", ink, 1.6);
+    blob(0, -7, 18, 3.6, "#c89a5a");
+    c.fillStyle = "#5a3118";
+    c.fillRect(-9, y - 12, 18, 2.6);
+  }
+}
+
+function drawCasinoMachine(id, x, floor, scale, now, options) {
+  const slot = CASINO_SLOTS[((options.type % CASINO_SLOTS.length) + CASINO_SLOTS.length) % CASINO_SLOTS.length];
+  const spin = casinoSpin(id, options.playing, options.winner, now);
+  spin.winner = options.winner;
+  const w = CASINO_SLOT_W;
+  ctx.save();
+  ctx.translate(x, floor - CASINO_SLOT_H * scale);
+  ctx.scale(scale, scale);
+  casinoDot(ctx, w / 2, CASINO_SLOT_H, 62, 7, "rgba(10, 2, 10, 0.45)");
+  if (spin.winning) {
+    // Lamp glow around a machine that is paying out.
+    const pulse = 0.5 + Math.sin(now * 0.012) * 0.2;
+    const g = ctx.createRadialGradient(w / 2, 80, 30, w / 2, 80, 130);
+    g.addColorStop(0, `rgba(255, 220, 110, ${pulse})`);
+    g.addColorStop(1, "rgba(255, 220, 110, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(w / 2 - 130, -50, 260, 260);
+  }
+  ctx.drawImage(casinoLayer(`slot-${slot.art}`, w + 6, CASINO_SLOT_H + 2, (c) => paintCasinoSlot(c, slot)), 0, 0, w + 6, CASINO_SLOT_H + 2);
+
+  // Service candle on top: lit and flashing during a win.
+  casinoBox(ctx, w / 2 - 6, -9, 10, 11, [4, 4, 0, 0], spin.winning && Math.floor(now / 180) % 2 ? "#fff6c2" : "#a3362e", "#1b0f18", 1.2);
+  // Chasing bulbs around the sign.
+  for (let i = 0; i < 11; i++) {
+    const a = Math.PI + (i / 10) * Math.PI;
+    const step = Math.floor(now / (spin.winning ? 90 : 320));
+    casinoDot(ctx, w / 2 - 1 + Math.cos(a) * 52, 25 + Math.sin(a) * 22, 2, 2, (i + step) % 3 ? slot.trim : "#fffdf0");
+  }
+  // Meter: a slowly growing jackpot, or the win message.
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  if (spin.winning) {
+    ctx.fillStyle = Math.floor(now / 220) % 2 ? "#ffe34d" : "#ff6a4d";
+    ctx.font = "900 14px 'Roboto', system-ui";
+    ctx.fillText("WINNER!", w / 2 - 1, 65);
+  } else {
+    ctx.fillStyle = "#ffb52e";
+    ctx.font = "700 13px 'Roboto', system-ui";
+    const pot = 4_000 + Math.floor(casinoRandom(id + 5) * 60_000) + Math.floor((now / 700) % 5_000);
+    ctx.fillText(`$${pot.toLocaleString("en-US")}`, w / 2 - 1, 65);
+  }
+  drawCasinoReels(slot, id, spin);
+
+  // Lever swings down at the start of each spin.
+  const pull = spin.playing && spin.t < 500 ? Math.sin((spin.t / 500) * Math.PI) : 0;
+  ctx.strokeStyle = "#d9d0d8";
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(w, 152);
+  ctx.lineTo(w + 5, 116 + pull * 52);
+  ctx.stroke();
+  casinoDot(ctx, w + 5, 113 + pull * 58, 5.5, 5.5, "#e6303e");
+  casinoDot(ctx, w + 3.4, 111 + pull * 58, 1.6, 1.6, "#ffb9b9");
+
+  if (options.playing) {
+    ctx.save();
+    ctx.translate(w / 2 - 14, CASINO_SLOT_H + 9);
+    const look = CASINO_FOLK[Math.floor(casinoRandom(id * 3 + 2) * CASINO_FOLK.length)];
+    drawCasinoSlotPlayer(look, spin, id, now);
+    ctx.restore();
+  }
+  if (spin.winning) {
+    // Coins fountain out of the tray.
+    for (let i = 0; i < 14; i++) {
+      const p = ((now * 0.00075 + i / 14) % 1 + 1) % 1;
+      const side = (casinoRandom(i + id * 17) - 0.35) * 110;
+      const cx = w / 2 + 14 + side * p;
+      const cy = 212 - Math.sin(p * Math.PI) * (52 + casinoRandom(i) * 46) + p * 28;
+      const turn = Math.max(0.25, Math.abs(Math.cos(now * 0.012 + i)));
+      casinoDot(ctx, cx, cy, 5 * turn + 0.8, 5.8, "#8f5a0c");
+      casinoDot(ctx, cx, cy, 4.2 * turn, 4.8, "#ffd447");
+    }
+  }
+  ctx.restore();
+}
+
+// Tables sit on a 340 x 190 layer: felt centre at (170, 92), floor at y = 184.
+const CASINO_TABLE = { w: 340, h: 190, cx: 170, cy: 92, rx: 150, ry: 36 };
+
+function paintCasinoCard(c, x, y, label, red, tilt = 0) {
+  c.save();
+  c.translate(x, y);
+  c.transform(1, 0, tilt, 0.72, 0, 0);
+  casinoBox(c, -7, -10, 14, 20, 2, label ? "#fffdf6" : "#a32638", "rgba(20, 10, 20, 0.7)", 1);
+  if (label) {
+    c.fillStyle = red ? "#d3202f" : "#1c1720";
+    c.font = "900 12px 'Roboto', system-ui";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(label, 0, 1);
+  } else {
+    casinoBox(c, -4.5, -7.5, 9, 15, 1, null, "#f0c9a0", 1);
+  }
+  c.restore();
+}
+
+function paintCasinoChips(c, x, y, count, color) {
+  for (let i = 0; i < count; i++) {
+    casinoDot(c, x, y - i * 2.6 + 1.2, 6.4, 3.4, "rgba(20, 8, 16, 0.75)");
+    casinoDot(c, x, y - i * 2.6, 6, 3, color);
+  }
+  c.strokeStyle = "#fff8ec";
+  c.lineWidth = 1;
+  c.setLineDash([2, 2]);
+  c.beginPath();
+  c.ellipse(x, y - (count - 1) * 2.6, 4, 1.8, 0, 0, Math.PI * 2);
+  c.stroke();
+  c.setLineDash([]);
+}
+
+function paintCasinoTable(c, kind) {
+  const { cx, cy, rx, ry } = CASINO_TABLE;
+  const felt = { blackjack: ["#1f8a55", "#0f5a37"], roulette: ["#1c7f58", "#0d5038"], poker: ["#2869a8", "#153f70"] }[kind];
+  casinoDot(c, cx, 183, 120, 6, "rgba(10, 2, 10, 0.5)");
+  // Pedestal
+  mailPoly(c, [[cx - 38, 118], [cx + 38, 118], [cx + 30, 170], [cx + 58, 184], [cx - 58, 184], [cx - 30, 170]]);
+  c.fillStyle = casinoGradient(c, cx - 58, 0, cx + 58, 0, "#2f150c", "#8a4d28", "#5a2d16", "#260f08");
+  c.fill();
+  c.strokeStyle = "#1a0906";
+  c.lineWidth = 2;
+  c.stroke();
+  // Blackjack is a half-moon with its straight side at the dealer; the others are ovals.
+  const top = (grow, drop) => {
+    c.beginPath();
+    if (kind === "blackjack") {
+      c.moveTo(cx - rx - grow, cy - 22 - grow * 0.4 + drop);
+      c.lineTo(cx + rx + grow, cy - 22 - grow * 0.4 + drop);
+      c.bezierCurveTo(cx + rx + grow, cy + 26 + drop, cx + 84, cy + 40 + grow * 0.5 + drop, cx, cy + 40 + grow * 0.5 + drop);
+      c.bezierCurveTo(cx - 84, cy + 40 + grow * 0.5 + drop, cx - rx - grow, cy + 26 + drop, cx - rx - grow, cy - 22 - grow * 0.4 + drop);
+    } else if (kind === "roulette") {
+      c.roundRect(cx - rx - grow, cy - ry + 2 - grow * 0.5 + drop, (rx + grow) * 2, ry * 2 + grow - 2, 26);
+    } else {
+      c.ellipse(cx, cy + drop, rx + grow, ry + grow * 0.5, 0, 0, Math.PI * 2);
+    }
+    c.closePath();
+  };
+  c.strokeStyle = "#1a0906";
+  for (const [grow, drop, fill] of [
+    [9, 16, casinoGradient(c, 20, 0, 320, 0, "#3a190d", "#8a4d28", "#5f3018", "#2d1209")],
+    [9, 0, casinoGradient(c, 0, 50, 0, 140, "#4a2114", "#a8623a")],
+  ]) {
+    top(grow, drop);
+    c.fillStyle = fill;
+    c.fill();
+    c.stroke();
+  }
+  top(0, 0);
+  c.fillStyle = casinoGradient(c, 0, 56, 0, 130, felt[1], felt[0]);
+  c.fill();
+  c.strokeStyle = "rgba(255, 226, 150, 0.55)";
+  c.lineWidth = 1.4;
+  c.stroke();
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+
+  if (kind === "blackjack") {
+    c.fillStyle = "#ffe08a";
+    c.font = "900 15px 'Roboto', system-ui";
+    c.fillText("BLACKJACK", cx, 97);
+    c.font = "700 7.5px 'Roboto', system-ui";
+    c.fillText("PAYS 3 TO 2", cx, 108);
+    c.strokeStyle = "rgba(255, 248, 226, 0.7)";
+    for (const [x, y] of [[62, 92], [108, 113], [170, 121], [232, 113], [278, 92]]) {
+      c.beginPath();
+      c.ellipse(x, y, 11, 5, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+    paintCasinoCard(c, 160, 80, "K", false);
+    paintCasinoCard(c, 176, 80, null);
+    paintCasinoCard(c, 62, 80, "A", true, 0.2);
+    paintCasinoCard(c, 73, 81, "J", false, 0.2);
+    paintCasinoCard(c, 268, 81, "9", false, -0.2);
+    paintCasinoCard(c, 279, 80, "7", true, -0.2);
+    paintCasinoChips(c, 62, 93, 3, "#d8323c");
+    paintCasinoChips(c, 278, 93, 2, "#2c6fd0");
+    paintCasinoChips(c, 108, 113, 2, "#f0a92c");
+    // Card shoe and the dealer's chip rack
+    casinoBox(c, 222, 66, 26, 13, 3, "#241c26", "#8d8590", 1.2);
+    casinoBox(c, 102, 67, 42, 9, 2, "#2a130b", "#c89a5a", 1);
+    ["#d8323c", "#2c6fd0", "#2f9a5b", "#1e1a22", "#f0a92c"].forEach((color, i) => casinoBox(c, 104 + i * 8, 68.5, 6, 6, 1, color));
+  } else if (kind === "roulette") {
+    // Betting layout, narrowing toward the far side of the table.
+    const at = (u, v) => [132 + u * 176 + (1 - v) * (0.5 - u) * 22, 66 + v * 42];
+    const cell = (u0, u1, v0, v1, fill, label) => {
+      mailPoly(c, [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]);
+      c.fillStyle = fill;
+      c.fill();
+      c.strokeStyle = "#f7efd8";
+      c.lineWidth = 0.8;
+      c.stroke();
+      const [x, y] = at((u0 + u1) / 2, (v0 + v1) / 2);
+      c.fillStyle = "#fffaf0";
+      c.font = "700 8px 'Roboto', system-ui";
+      c.fillText(label, x, y + 0.5);
+    };
+    cell(0, 0.07, 0, 0.75, "#1d9a4f", "0");
+    for (let n = 1; n <= 36; n++) {
+      const col = Math.floor((n - 1) / 3);
+      const row = 2 - ((n - 1) % 3);
+      cell(0.07 + col * 0.0775, 0.07 + (col + 1) * 0.0775, row * 0.25, (row + 1) * 0.25, CASINO_REDS.has(n) ? "#c4232f" : "#1d1820", String(n));
+    }
+    ["1-18", "EVEN", "RED", "BLACK", "ODD", "19-36"].forEach((label, i) => {
+      cell(0.07 + i * 0.155, 0.07 + (i + 1) * 0.155, 0.75, 1, label === "RED" ? "#c4232f" : label === "BLACK" ? "#1d1820" : "#12694a", label);
+    });
+    paintCasinoChips(c, 188, 76, 3, "#f0a92c");
+    paintCasinoChips(c, 232, 88, 2, "#2c6fd0");
+    paintCasinoChips(c, 266, 74, 4, "#8f5ad0");
+    paintCasinoChips(c, 292, 90, 2, "#f4f0ea");
+  } else {
+    c.strokeStyle = "rgba(255, 248, 226, 0.4)";
+    c.beginPath();
+    c.ellipse(cx, cy, 108, 22, 0, 0, Math.PI * 2);
+    c.stroke();
+    [["A", true], ["K", true], ["Q", false], ["10", true], ["4", false]].forEach(([label, red], i) => paintCasinoCard(c, cx - 36 + i * 18, 86, label, red));
+    paintCasinoChips(c, cx - 16, 109, 4, "#d8323c");
+    paintCasinoChips(c, cx - 2, 112, 3, "#f0a92c");
+    paintCasinoChips(c, cx + 12, 109, 5, "#1e1a22");
+    for (const [x, y, color] of [[50, 97, "#2f9a5b"], [104, 70, "#d8323c"], [236, 70, "#f0a92c"], [290, 97, "#8f5ad0"]]) {
+      paintCasinoChips(c, x, y, 3, color);
+      paintCasinoChips(c, x + 13, y + 2, 2, "#f4f0ea");
+    }
+  }
+  // Brass name plate on the front rail
+  const plate = kind === "blackjack" ? 146 : 142;
+  casinoBox(c, cx - 45, plate - 7, 90, 15, 3, casinoGradient(c, 0, plate - 7, 0, plate + 8, "#ffe7a0", "#c48a2a"), "#3a190d", 1.2);
+  c.fillStyle = "#3a190d";
+  c.font = "900 10.5px 'Roboto', system-ui";
+  c.fillText(kind.toUpperCase(), cx, plate + 1);
+}
+
+// A person behind a table, facing us. Origin is where the table edge hides them.
+function drawCasinoGuest(look, x, y, now, seed, dealer) {
+  const lean = Math.sin(now * 0.0013 + seed * 2) * 1.6;
+  const blink = (now + seed * 1_370) % 3_600 < 130;
+  ctx.save();
+  ctx.translate(x + lean, y);
+  casinoBox(ctx, -19, -34, 38, 62, [14, 14, 0, 0], dealer ? "#f7f3ea" : look.shirt, "#1d0d18", 1.8);
+  if (dealer) {
+    ctx.fillStyle = "#231c2a";
+    mailPoly(ctx, [[-13, -33], [-3, -14], [-3, 28], [-14, 28]]);
+    ctx.fill();
+    mailPoly(ctx, [[13, -33], [3, -14], [3, 28], [14, 28]]);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = "rgba(20, 8, 24, 0.15)";
+    ctx.fillRect(7, -29, 11, 57);
+  }
+  ctx.fillStyle = look.skin;
+  ctx.fillRect(-4.5, -41, 9, 9);
+  drawCasinoHead(ctx, look, -50, false, blink);
+  if (dealer) {
+    ctx.fillStyle = "#c4232f";
+    mailPoly(ctx, [[-7, -36], [0, -33], [7, -36], [7, -28], [0, -31], [-7, -28]]);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawCasinoHand(look, sleeve, x0, y0, x1, y1) {
+  ctx.lineCap = "round";
+  for (const [color, width] of [["#1d0d18", 10], [sleeve, 7.4]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  casinoDot(ctx, x1, y1, 4.6, 4.2, look.skin);
+}
+
+// The pocket the ball lands in, shared by the wheel and the number board.
+function casinoRoulettePocket(round) {
+  return Math.floor(casinoRandom(round % 997) * CASINO_ROULETTE.length);
+}
+
+function drawCasinoWheel(x, y, now) {
+  ctx.save();
+  ctx.translate(x, y);
+  casinoDot(ctx, 0, 5, 45, 21, "#2d1209");
+  casinoDot(ctx, 0, 0, 45, 21, "#8a4d28");
+  casinoDot(ctx, 0, 0, 40, 18.5, "#d9a441");
+  ctx.scale(1, 0.46);
+  const turn = (now * 0.0011) % (Math.PI * 2); // canvas angles lose precision when huge
+  const slice = (Math.PI * 2) / CASINO_ROULETTE.length;
+  CASINO_ROULETTE.forEach((n, i) => {
+    ctx.fillStyle = n === 0 ? "#1d9a4f" : CASINO_REDS.has(n) ? "#cf2532" : "#19141c";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 37, turn + i * slice, turn + (i + 1) * slice + 0.01);
+    ctx.fill();
+  });
+  casinoDot(ctx, 0, 0, 24, 24, "#6b3719");
+  ctx.strokeStyle = "#f0c56a";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // The ball circles the rim, drops into the pockets, then rides the wheel.
+  const t = (now % 9_000) / 9_000;
+  const drop = Math.min(1, Math.max(0, (t - 0.45) / 0.15));
+  const rest = turn + (casinoRoulettePocket(Math.floor(now / 9_000)) + 0.5) * slice;
+  const ballAngle = rest - Math.max(0, 0.6 - t) ** 2 * 90;
+  const ballR = 40 - drop * 11;
+  const bx = Math.cos(ballAngle) * ballR;
+  const by = Math.sin(ballAngle) * ballR;
+  // Spinner in the middle
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#ffe08a";
+  for (let i = 0; i < 2; i++) {
+    const a = turn + (i * Math.PI) / 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 15, Math.sin(a) * 15);
+    ctx.lineTo(-Math.cos(a) * 15, -Math.sin(a) * 15);
+    ctx.stroke();
+  }
+  ctx.scale(1, 1 / 0.46);
+  casinoBox(ctx, -3, -11, 6, 12, 3, "#ffe9ae", "#7a4a12", 1);
+  casinoDot(ctx, bx, by * 0.46 - 1.5, 3, 3, "#ffffff");
+  ctx.restore();
+}
+
+function drawCasinoTable(id, x, y, now) {
+  const kind = ["roulette", "blackjack", "poker"][((id % 3) + 3) % 3];
+  const { w, h, cx } = CASINO_TABLE;
+  const look = (n) => {
+    const person = CASINO_FOLK[(((id * 2 + n) % CASINO_FOLK.length) + CASINO_FOLK.length) % CASINO_FOLK.length];
+    return n === 0 && person.style === "hat" ? { ...person, style: "short" } : person; // dealers go bareheaded
+  };
+  // [x, y, is dealer]
+  const seats = {
+    roulette: [[72, 60, true], [166, 58], [222, 58], [280, 60]],
+    blackjack: [[cx, 66, true], [48, 72], [292, 72]],
+    poker: [[cx, 58, true], [104, 62], [236, 62], [46, 76], [294, 76]],
+  }[kind];
+  ctx.save();
+  ctx.translate(x, y);
+  if (kind === "roulette") {
+    // Winning-number board beside the wheel
+    ctx.fillStyle = "#6b5a62";
+    ctx.fillRect(16, 0, 4, 74);
+    casinoBox(ctx, 4, -34, 28, 72, 3, "#120a12", "#d9a441", 1.6);
+    const spun = Math.floor(now / 9_000 - 0.6);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < 5; i++) {
+      const n = CASINO_ROULETTE[casinoRoulettePocket(spun - i)];
+      ctx.font = `900 ${i ? 10 : 14}px 'Roboto', system-ui`;
+      ctx.fillStyle = n === 0 ? "#4be084" : CASINO_REDS.has(n) ? "#ff5a5f" : "#f4eee6";
+      ctx.fillText(String(n), 18, i ? -10 + i * 10.5 : -23);
+    }
+  }
+  seats.forEach(([sx, sy, dealer], i) => drawCasinoGuest(look(i), sx, sy, now, i + id * 5, dealer));
+  ctx.drawImage(casinoLayer(`table-${kind}`, w, h, (c) => paintCasinoTable(c, kind)), 0, 0, w, h);
+
+  const reach = Math.max(0, Math.sin(now * 0.0014 + id));
+  if (kind === "roulette") {
+    drawCasinoWheel(76, 88, now);
+    const bettor = look(2);
+    drawCasinoHand(bettor, bettor.shirt, 236, 54, 240, 60 + reach * 14);
+    paintCasinoChips(ctx, 240, 65 + reach * 14, 1, "#d8323c");
+  } else if (kind === "blackjack") {
+    // The dealer slides a card from the shoe to one player, then the other.
+    const beat = Math.floor(now / 2_600);
+    const p = Math.min(1, (now % 2_600) / 900);
+    const ease = p * (2 - p);
+    const target = beat % 2 ? 86 : 254;
+    const cardX = 226 + (target - 226) * ease;
+    paintCasinoCard(ctx, cardX, 76 + ease * 8, null);
+    const dealer = look(0);
+    const follow = Math.max(134, Math.min(214, cardX));
+    drawCasinoHand(dealer, "#f7f3ea", cx + 15, 56, p < 1 ? follow : 200, 70);
+    drawCasinoHand(dealer, "#f7f3ea", cx - 15, 56, cx - 24, 68);
+    const tap = Math.abs(Math.sin(now * 0.005)) * 2;
+    drawCasinoHand(look(1), look(1).shirt, 38, 66, 46, 84 - tap);
+    drawCasinoHand(look(2), look(2).shirt, 302, 66, 294, 84 - (2 - tap));
+  } else {
+    // Players hold their two cards; one at a time pushes chips toward the pot.
+    seats.slice(1).forEach(([sx, sy], i) => {
+      const side = sx < cx ? 1 : -1;
+      const person = look(i + 1);
+      const peek = Math.sin(now * 0.0016 + i * 1.7) * 1.5;
+      paintCasinoCard(ctx, sx + side * 4, sy + 3 + peek, null, 0.15);
+      paintCasinoCard(ctx, sx + side * 12, sy + 4 + peek, null, -0.15);
+      drawCasinoHand(person, person.shirt, sx - side * 12, sy - 2, sx - side * 1, sy + 9 + peek);
+    });
+    const p = (now % 5_000) / 5_000;
+    if (p < 0.5) {
+      const e = Math.min(1, p * 3);
+      paintCasinoChips(ctx, 74 + e * 58, 104 + e * 4, 3, "#2f9a5b");
+    }
+  }
+  ctx.restore();
+}
+
+function paintCasinoWall(c) {
+  c.fillStyle = casinoGradient(c, 0, 0, 0, 370, "#1d0b1c", "#4a1730", "#6b2438");
+  c.fillRect(0, 0, 1240, 370);
+  // Damask-style wallpaper between gilded pilasters
+  c.fillStyle = "rgba(255, 190, 130, 0.055)";
+  for (let y = 84; y < 360; y += 30) {
+    for (let x = (y / 30) % 2 < 1 ? 12 : 30; x < 1240; x += 36) {
+      mailPoly(c, [[x, y - 11], [x + 8, y], [x, y + 11], [x - 8, y]]);
+      c.fill();
+    }
+  }
+  for (let x = 40; x < 1240; x += 232) {
+    c.fillStyle = casinoGradient(c, x, 0, x + 26, 0, "#5a3416", "#d9a453", "#8a5626", "#4a280f");
+    c.fillRect(x, 64, 26, 306);
+    c.fillStyle = "#c48d42";
+    c.fillRect(x - 5, 64, 36, 9);
+  }
+  // Coffered ceiling and crown moulding
+  c.fillStyle = "#140713";
+  c.fillRect(0, 0, 1240, 58);
+  c.strokeStyle = "rgba(217, 164, 83, 0.28)";
+  c.lineWidth = 2;
+  for (let x = -20; x < 1240; x += 116) {
+    c.strokeRect(x, 6, 104, 40);
+    casinoDot(c, x + 52, 26, 9, 5, "rgba(255, 226, 160, 0.75)");
+  }
+  c.fillStyle = casinoGradient(c, 0, 54, 0, 66, "#e6b762", "#6b4018");
+  c.fillRect(0, 54, 1240, 11);
+}
+
+function drawCasinoSign(x, now) {
+  casinoBox(ctx, x - 122, 74, 244, 58, 14, casinoGradient(ctx, 0, 74, 0, 132, "#8f1830", "#4a0a1c"), "#f0bd58", 4);
+  for (let i = 0; i < 36; i++) {
+    const [bx, by] = i < 15 ? [x - 112 + i * 16, 80] : i < 30 ? [x + 112 - (i - 15) * 16, 126] : [x + (i % 2 ? 114 : -114), 91 + Math.floor((i - 30) / 2) * 12];
+    casinoDot(ctx, bx, by, 2.4, 2.4, (i + Math.floor(now / 200)) % 3 ? "#ffcf6a" : "#fffdf0");
+  }
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "900 36px 'Roboto', system-ui";
+  ctx.shadowColor = "#ff5a7a";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#fff0b8";
+  ctx.fillText("CASINO", x, 104);
+  ctx.restore();
+}
+
+function drawCasinoChandelier(x, now) {
+  const g = ctx.createRadialGradient(x, 104, 4, x, 104, 95);
+  g.addColorStop(0, "rgba(255, 224, 150, 0.4)");
+  g.addColorStop(1, "rgba(255, 224, 150, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 95, 40, 190, 160);
+  ctx.fillStyle = "#c48d42";
+  ctx.fillRect(x - 1.5, 58, 3, 30);
+  for (const [y, r, n] of [[92, 26, 5], [108, 42, 8]]) {
+    ctx.strokeStyle = "#e6b762";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < n; i++) {
+      const bx = x - r + (i * r * 2) / (n - 1);
+      const glint = Math.sin(now * 0.003 + i * 2 + y) > 0.6;
+      casinoDot(ctx, bx, y - 5, 2.4, 4, "#fff4cc");
+      mailPoly(ctx, [[bx - 2.4, y + 7], [bx + 2.4, y + 7], [bx, y + 16]]);
+      ctx.fillStyle = glint ? "#ffffff" : "rgba(214, 232, 255, 0.7)";
+      ctx.fill();
+    }
+  }
+}
+
+function drawCasinoCarpet(cam) {
+  ctx.fillStyle = casinoGradient(ctx, 0, 350, 0, canvas.height, "#4a1226", "#7a1d36", "#5e152c");
+  ctx.fillRect(0, 350, canvas.width, canvas.height - 350);
+  // Medallion rows grow and scroll faster toward the camera.
+  [[362, 0.2, 0.42], [380, 0.27, 0.55], [404, 0.36, 0.72], [434, 0.47, 0.92], [472, 0.6, 1.15], [518, 0.72, 1.4]].forEach(([y, drift, s], row) => {
+    const pitch = 92 * s;
+    const shift = cam * drift + (row % 2) * pitch * 0.5;
+    for (let x = -(shift % pitch) - pitch; x < canvas.width + pitch; x += pitch) {
+      casinoDot(ctx, x, y, 30 * s, 9 * s, "rgba(232, 176, 80, 0.3)");
+      casinoDot(ctx, x, y, 25 * s, 7 * s, "#5a1230");
+      casinoDot(ctx, x, y, 12 * s, 3.6 * s, "rgba(64, 160, 160, 0.5)");
+      casinoDot(ctx, x + pitch / 2, y, 5 * s, 1.8 * s, "rgba(232, 176, 80, 0.45)");
+    }
+  });
+}
+
+function drawCasinoBackdrop(cam) {
+  const now = Date.now();
+  ctx.save();
+  // The wall layer is wide enough for the whole level at this drift.
+  ctx.drawImage(casinoLayer("wall", 1240, 370, paintCasinoWall), -Math.min(270, cam * 0.07), 0, 1240, 370);
+  drawCasinoSign(canvas.width * 0.5 - cam * 0.07, now);
+  for (const x of [170, 800, 1090]) drawCasinoChandelier(x - cam * 0.07, now);
+  drawCasinoCarpet(cam);
+
+  // Far machines, seen through the aisles.
+  const farPitch = 104;
+  for (let i = Math.floor((cam * 0.2 - 110) / farPitch); i * farPitch - cam * 0.2 < canvas.width; i++) {
+    drawCasinoMachine(i + 400, i * farPitch - cam * 0.2, 372, 0.8, now, { type: i * 5 + 3, playing: casinoRandom(i + 60) > 0.55, winner: false });
+  }
+  ctx.fillStyle = casinoGradient(ctx, 0, 60, 0, 380, "rgba(30, 8, 28, 0)", "rgba(30, 8, 28, 0.5)", "rgba(30, 8, 28, 0.5)", "rgba(30, 8, 28, 0)");
+  ctx.fillRect(0, 60, canvas.width, 320);
+
+  // Near machines stand in banks of three. The middle one of each bank is the winner, and the
+  // banks are spaced so that no more than two winners are ever on screen.
+  for (let bank = Math.floor((cam * 0.36 - 380) / CASINO_BANK_PITCH); ; bank++) {
+    const left = 46 + bank * CASINO_BANK_PITCH - cam * 0.36;
+    if (left > canvas.width) break;
+    for (let k = 0; k < 3; k++) {
+      const x = left + k * 124;
+      if (x < -150 || x > canvas.width + 30) continue;
+      const id = bank * 3 + k;
+      drawCasinoMachine(k === 1 ? bank : id + 100, x, 420, 1, now, { type: id, playing: k === 1 || casinoRandom(id + 9) > 0.4, winner: k === 1 });
+    }
+  }
+  // A light wash keeps the crowd behind Henry, the platforms and the enemies.
+  ctx.fillStyle = "rgba(30, 8, 28, 0.2)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  for (let i = Math.floor((cam * 0.6 - 360) / 430); i * 430 - cam * 0.6 < canvas.width; i++) {
+    drawCasinoTable(i, 30 + i * 430 - cam * 0.6, 338, now);
+  }
+  ctx.fillStyle = "rgba(30, 8, 28, 0.12)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.restore();
+}
+
 function drawParallax() {
   const cam = state.cameraX;
   const level = levelRuntime;
@@ -7011,89 +7901,7 @@ function drawParallax() {
   }
 
   if (level.casino) {
-    const now = Date.now();
-    const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    g.addColorStop(0, "#160d2b");
-    g.addColorStop(0.68, "#311436");
-    g.addColorStop(1, "#5a2639");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = "#100b21";
-    ctx.fillRect(0, 0, canvas.width, 110);
-    for (let i = 0; i < 18; i++) {
-      const x = i * 72 - cam * 0.08;
-      const blink = 0.45 + (Math.sin(now * 0.004 + i * 1.8) + 1) * 0.25;
-      ctx.globalAlpha = blink;
-      ctx.fillStyle = ["#ff3eaa", "#43eaff", "#ffd84b", "#a66bff"][i % 4];
-      ctx.shadowColor = ctx.fillStyle;
-      ctx.shadowBlur = 15;
-      ctx.beginPath();
-      ctx.arc(x, 42 + (i % 2) * 13, 5 + (i % 3), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    ctx.shadowBlur = 0;
-
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.font = "bold 36px 'Roboto', system-ui";
-    ctx.fillStyle = "#fff0a8";
-    ctx.shadowColor = "#ff3eaa";
-    ctx.shadowBlur = 24;
-    ctx.fillText("CASINO", canvas.width * 0.52, 103);
-    ctx.restore();
-
-    // Two parallax rows make the casino feel packed without obscuring play.
-    for (let row = 0; row < 2; row++) {
-      const cabinetY = row === 0 ? 150 : 245;
-      const cabinetH = row === 0 ? 195 : 165;
-      const drift = row === 0 ? 0.18 : 0.34;
-      const cabinetW = row === 0 ? 78 : 66;
-      const count = row === 0 ? 11 : 13;
-      for (let i = 0; i < count; i++) {
-        const x = ((i * (cabinetW + 27) - cam * drift) % (canvas.width + cabinetW + 80) + canvas.width + cabinetW + 80) % (canvas.width + cabinetW + 80) - cabinetW;
-        const color = ["#ff4fa3", "#43dcff", "#ffc94f", "#ad75ff"][i % 4];
-        const blink = 0.72 + (Math.sin(now * 0.006 + i * 2.1 + row) + 1) * 0.14;
-        ctx.save();
-        ctx.globalAlpha = blink;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 12;
-        ctx.fillStyle = "#261c38";
-        ctx.fillRect(x, cabinetY, cabinetW, cabinetH);
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x, cabinetY, cabinetW, cabinetH);
-        ctx.fillStyle = color;
-        ctx.fillRect(x + 8, cabinetY + 8, cabinetW - 16, 20);
-        ctx.shadowBlur = 0;
-        ctx.fillStyle = "#f4e9ff";
-        ctx.fillRect(x + 8, cabinetY + 36, cabinetW - 16, cabinetH * 0.39);
-        for (let reel = 0; reel < 3; reel++) {
-          const cx = x + cabinetW * (0.28 + reel * 0.23);
-          const cy = cabinetY + cabinetH * 0.53;
-          ctx.fillStyle = ["#e9406e", "#e9ae39", "#834ee0"][(i + reel) % 3];
-          ctx.beginPath();
-          ctx.arc(cx, cy, 5 + (reel % 2), 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = color;
-        ctx.fillRect(x + 13, cabinetY + cabinetH - 28, cabinetW - 26, 11);
-        ctx.restore();
-      }
-    }
-
-    ctx.fillStyle = "#24102b";
-    ctx.fillRect(0, 410, canvas.width, canvas.height - 410);
-    ctx.strokeStyle = "rgba(255, 71, 172, 0.32)";
-    ctx.lineWidth = 3;
-    for (let i = -1; i < 10; i++) {
-      const x = i * 180 - cam * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(x, 410);
-      ctx.lineTo(x - 110, canvas.height);
-      ctx.stroke();
-    }
+    drawCasinoBackdrop(cam);
     return;
   }
 
