@@ -1,5 +1,15 @@
 # Dachshund Dash Changelog
 
+## 2026-12-31
+### Realistic tornado in the storm level
+- The Level 13 tornado was a flat grey shape. It is now a full funnel that turns, sways and tapers from a sagging wall cloud down to the ground, with a brown dust cloud and planks, branches and scraps circling it.
+- Storm clouds now drift across the top of the sky, with pale light behind the funnel. Lightning strikes behind the tornado.
+- The tornado is still background only, so it does not touch Henry, and the wind and rain are unchanged.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-tornado.js`.
+
+![The new tornado in Level 13](changelog/2026-12-31-tornado.png)
+
 ## 2026-12-28
 ### Slower lift-off on the moon
 - On Level 4, Henry now takes about a third longer to reach the top of a jump, so the moon's gravity feels weaker. Jumps reach the same height as before, and the fall is unchanged.
