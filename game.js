@@ -169,10 +169,14 @@ const WATER_THRUST = 0.55;
 const WATER_DRAG = 0.9;
 const WATER_MAX_VY = 3.2;
 const WATER_MAX_VX = 2.4;
-const SWIM_BOOST_SPEED = 7;
-const SWIM_BOOST_DRAG = 0.95;
-const SWIM_BOOST_MS = 380;
-const SWIM_BOOST_COOLDOWN_MS = 420;
+const SWIM_THRUST_ACCEL = 0.65;
+const SWIM_THRUST_SPEED = 7.5;
+const SWIM_THRUST_MS = 420;
+const SWIM_GLIDE_DRAG = 0.95;
+const SWIM_CHAIN_MS = 900; // a press this soon after the last stroke is a thrust, not a first stroke
+const WATER_CEILING_Y = 14;
+const WATER_FLOOR_Y = 524; // the spikes on the seabed stand at this height
+const HEAD_BUMP_MS = 600;
 const MOON_GRAVITY_FACTOR = 0.36;
 const MOON_JUMP_VELOCITY_FACTOR = 0.88;
 const MOON_MAX_FALL_SPEED = 6;
@@ -1126,8 +1130,11 @@ const state = {
   toyProjectile: null,
   dirtBursts: [],
   swimBubbles: [],
-  swimRightHeld: false,
-  swimBoostAt: 0,
+  swimHeld: { left: false, right: false },
+  swimLastStrokeAt: 0,
+  swimThrustUntil: 0,
+  swimThrustDir: 0, // stays set while he glides back down to paddle speed
+  headBump: null,
   tunnelBurstDone: false,
   tunnelDigTarget: null,
   tunnelDigLastAt: 0,
@@ -1169,23 +1176,133 @@ function barkReady() {
   return Date.now() >= state.combat.barkCooldownUntil;
 }
 
-// Each fresh press of right in the water kicks Henry forward. Holding it keeps the normal paddle.
-function startSwimBoost(dog, now) {
-  state.swimBoostAt = now;
-  dog.vx = SWIM_BOOST_SPEED;
-  for (let i = 0; i < 14; i++) {
+// Works like the double jump: the first left or right press is a normal paddle, and each
+// further press while he is still swimming fires a jetpack thrust that builds up speed.
+function updateSwimming(dog, now) {
+  for (const side of ["left", "right"]) {
+    const pressed = state.keys[side] && !state.swimHeld[side];
+    state.swimHeld[side] = state.keys[side];
+    if (pressed && now - state.swimLastStrokeAt < SWIM_CHAIN_MS) startSwimThrust(dog, side === "left" ? -1 : 1, now);
+  }
+  if (state.keys.left || state.keys.right) state.swimLastStrokeAt = now;
+
+  const dir = state.swimThrustDir;
+  if (dir && now < state.swimThrustUntil) {
+    dog.vx = Math.max(-SWIM_THRUST_SPEED, Math.min(SWIM_THRUST_SPEED, dog.vx + dir * SWIM_THRUST_ACCEL));
+    dog.facing = dir;
+    spawnSwimJet(dog, dir, 2, now);
+    return;
+  }
+
+  const gliding = dir !== 0 && dog.vx * dir > WATER_MAX_VX;
+  if (!gliding) state.swimThrustDir = 0;
+  dog.vx *= gliding ? SWIM_GLIDE_DRAG : WATER_DRAG;
+  if (Math.abs(dog.vx) < 0.08) dog.vx = 0;
+  if (state.keys.left) {
+    if (!(gliding && dir < 0)) dog.vx = Math.max(-WATER_MAX_VX, dog.vx - WATER_THRUST);
+    dog.facing = -1;
+  }
+  if (state.keys.right) {
+    if (!(gliding && dir > 0)) dog.vx = Math.min(WATER_MAX_VX, dog.vx + WATER_THRUST);
+    dog.facing = 1;
+  }
+}
+
+function startSwimThrust(dog, dir, now) {
+  state.swimThrustDir = dir;
+  state.swimThrustUntil = now + SWIM_THRUST_MS;
+  if (dog.vx * dir < 0) dog.vx = 0;
+  spawnSwimJet(dog, dir, 8, now);
+  const volume = sfxVolume(0.08);
+  if (volume > 0) tone(180, 360, "sine", volume, 640);
+}
+
+function spawnSwimJet(dog, dir, count, now) {
+  const tailX = dir > 0 ? dog.x : dog.x + dog.w;
+  for (let i = 0; i < count; i++) {
     state.swimBubbles.push({
-      x: dog.x + Math.random() * dog.w * 0.3,
-      y: dog.y + dog.h * (0.25 + Math.random() * 0.6),
-      vx: -1 - Math.random() * 3,
+      x: tailX + dir * Math.random() * 10,
+      y: dog.y + dog.h * (0.3 + Math.random() * 0.45),
+      vx: -dir * (2 + Math.random() * 4),
       vy: (Math.random() - 0.5) * 1.4,
-      r: 2.5 + Math.random() * 5,
+      r: 2 + Math.random() * 5,
       bornAt: now,
-      life: 500 + Math.random() * 450,
+      life: 350 + Math.random() * 450,
     });
   }
-  const volume = sfxVolume(0.08);
-  if (volume > 0) tone(260, 150, "sine", volume, 620);
+}
+
+// The water level is closed at the top and bottom: he bumps his head on the rock and rests on the seabed.
+function keepInsideWater(level, dog, now) {
+  if (!level.water) return;
+  if (dog.y < WATER_CEILING_Y) {
+    dog.y = WATER_CEILING_Y;
+    if (dog.vy < -1.5) {
+      state.headBump = { x: dog.x + (dog.facing > 0 ? dog.w - 10 : 10), at: now };
+      const volume = sfxVolume(0.14);
+      if (volume > 0) tone(170, 130, "triangle", volume, 70);
+    }
+    // Each bounce is half the last, so holding up settles him against the rock.
+    dog.vy = Math.max(0, -dog.vy * 0.5);
+  }
+  if (dog.y + dog.h >= WATER_FLOOR_Y) {
+    dog.y = WATER_FLOOR_Y - dog.h;
+    dog.vy = Math.min(0, dog.vy);
+    dog.onGround = true;
+    state.lastGroundedAt = now;
+  }
+}
+
+function drawWaterBorders() {
+  const left = state.cameraX - 40;
+  const right = state.cameraX + canvas.width + 40;
+  const step = 40;
+  const first = Math.floor(left / step) * step;
+  ctx.save();
+
+  // Rock ceiling with a lumpy lower edge
+  ctx.beginPath();
+  ctx.moveTo(first, -40);
+  for (let x = first; x <= right + step; x += step) {
+    ctx.quadraticCurveTo(x + step / 2, WATER_CEILING_Y + 5 + 5 * Math.sin(x * 0.7), x + step, WATER_CEILING_Y - 4);
+  }
+  ctx.lineTo(right + step * 2, -40);
+  ctx.closePath();
+  ctx.fillStyle = "#24424a";
+  ctx.fill();
+  ctx.strokeStyle = "#466a74";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Sandy seabed
+  ctx.fillStyle = "#b89a63";
+  ctx.fillRect(left, WATER_FLOOR_Y, right - left, canvas.height - WATER_FLOOR_Y + 40);
+  ctx.fillStyle = "#d9bf86";
+  ctx.fillRect(left, WATER_FLOOR_Y, right - left, 4);
+  ctx.fillStyle = "rgba(92, 70, 36, 0.45)";
+  for (let x = first; x <= right; x += step) {
+    ctx.beginPath();
+    ctx.ellipse(x + 14 * Math.sin(x), WATER_FLOOR_Y + 10, 5, 1.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawHeadBump(now) {
+  const bump = state.headBump;
+  if (!bump) return;
+  const t = (now - bump.at) / HEAD_BUMP_MS;
+  if (t >= 1) {
+    state.headBump = null;
+    return;
+  }
+  ctx.save();
+  ctx.globalAlpha = 1 - t * t;
+  for (const side of [-1, 1]) {
+    drawMailStar(bump.x + side * (28 + 20 * t), WATER_CEILING_Y + 8 + 10 * t, 8);
+    drawMailStar(bump.x + side * (24 + 12 * t), WATER_CEILING_Y + 26 + 24 * t, 6);
+  }
+  ctx.restore();
 }
 
 function updateSwimBubbles(now) {
@@ -1657,7 +1774,7 @@ function levelSelectHazardText(level) {
 function levelSelectTipText(level) {
   if (!level) return "Tip: finish the warmup and touch the flag";
   if (level.tunnel) return "Tip: Hold ↓ to dig, then add BARK to chew through dirt faster.";
-  if (level.water) return "Tip: Paddle up with jump taps, and tap → to boost forward.";
+  if (level.water) return "Tip: Paddle up with jump taps, and press ← or → again while swimming for a jetpack thrust.";
   if (level.moon) return "Tip: Let floaty jumps breathe—tap early and land gently on the next platform.";
   if (level.cloud) return "Tip: Keep moving once you land because cloud platforms vanish after a short pause.";
   if (level.dark) return "Tip: Hunt for the light switch fast so hidden routes and threats stop blending into the dark.";
@@ -1672,7 +1789,7 @@ function levelSelectTipText(level) {
 function levelSelectFocusPill(level) {
   if (!level) return { icon: "🦴", text: "Path bones", label: "Focus: scoop the bones on your main path" };
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
-  if (level.water) return { icon: "→", text: "Tap to boost", label: "Focus: tap jump to swim up and tap right to boost forward" };
+  if (level.water) return { icon: "→", text: "Tap twice", label: "Focus: tap jump to swim up, and press left or right again for a jetpack thrust" };
   if (level.moon) return { icon: "◔", text: "Float jumps", label: "Focus: start moon jumps early and land gently" };
   if (level.cloud) return { icon: "☁", text: "Keep moving", label: "Focus: cloud platforms fade if you wait too long" };
   if (level.dark) return { icon: "💡", text: "Find switch", label: "Focus: light the stage fast so routes stop hiding" };
@@ -3106,8 +3223,11 @@ function resetPlayerPosition() {
   state.jumpBufferedUntil = 0;
   state.dirtBursts = [];
   state.swimBubbles = [];
-  state.swimRightHeld = false;
-  state.swimBoostAt = 0;
+  state.swimHeld = { left: false, right: false };
+  state.swimLastStrokeAt = 0;
+  state.swimThrustUntil = 0;
+  state.swimThrustDir = 0;
+  state.headBump = null;
   state.tunnelBurstDone = false;
   state.tunnelDigTarget = null;
   state.tunnelDigLastAt = 0;
@@ -3447,6 +3567,7 @@ function isFinishLanding() {
 }
 
 function hasFloorBelow(level, dog, x = dog.x) {
+  if (level.water) return true; // the seabed runs the whole way
   return level.platforms.some((p) => isPlatformSolid(p) && x < p.x + p.w && x + dog.w > p.x && p.y >= dog.y + dog.h);
 }
 
@@ -3471,6 +3592,7 @@ function updateFinishLanding(level, dog) {
   dog.y += dog.vy;
   landOnPlatforms(level, dog);
   resolvePlayerPenetration(level);
+  keepInsideWater(level, dog, Date.now());
   followDogWithCamera(level, dog);
 
   if (dog.onGround || Date.now() >= state.finishLandingUntil) beginCelebrationBark();
@@ -4679,24 +4801,11 @@ function update() {
   });
 
   updateSwimBubbles(now);
+  if (now < state.hitControlLockUntil) state.swimThrustDir = 0;
 
   if (Date.now() >= state.hitControlLockUntil) {
     if (level.water) {
-      const freshRightPress = state.keys.right && !state.swimRightHeld;
-      state.swimRightHeld = state.keys.right;
-      const swimBoosting = now - state.swimBoostAt < SWIM_BOOST_MS;
-      dog.vx *= swimBoosting ? SWIM_BOOST_DRAG : WATER_DRAG;
-      if (Math.abs(dog.vx) < 0.08) dog.vx = 0;
-      if (state.keys.left) {
-        dog.vx = Math.max(-WATER_MAX_VX, dog.vx - WATER_THRUST);
-        dog.facing = -1;
-      }
-      if (state.keys.right) {
-        const paddled = Math.min(WATER_MAX_VX, dog.vx + WATER_THRUST);
-        dog.vx = swimBoosting ? Math.max(dog.vx, paddled) : paddled;
-        dog.facing = 1;
-        if (freshRightPress && now - state.swimBoostAt >= SWIM_BOOST_COOLDOWN_MS) startSwimBoost(dog, now);
-      }
+      updateSwimming(dog, now);
     } else {
       dog.vx = 0;
       if (state.keys.left) {
@@ -4845,6 +4954,7 @@ function update() {
   }
 
   resolvePlayerPenetration(level);
+  keepInsideWater(level, dog, now);
   updateCircusHazards(level, now);
 
   if (dog.onGround) state.airJumpsUsed = 0;
@@ -10607,6 +10717,7 @@ function render() {
   ctx.translate(-state.cameraX, -state.cameraY);
 
   for (const pool of level.lavaPools || []) drawLavaPool(pool);
+  if (level.water) drawWaterBorders();
   if (!level.mail) for (const p of level.platforms) drawPlatform(p);
   const lair = isCorgiLair(level);
   if (lair) for (const p of level.platforms) drawLairFurOnPlatform(level, p);
@@ -10644,6 +10755,7 @@ function render() {
     drawMailEffects(level);
   } else if (lair) drawWithLairRim(state.dog, () => drawCircusAwareDog(level));
   else if (!isLevelDark(level, now)) drawCircusAwareDog(level);
+  drawHeadBump(now);
   drawCircusHoopFronts(level, now);
   drawCircusBallAndTimer(level, now);
 
