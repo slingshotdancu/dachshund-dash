@@ -1173,6 +1173,10 @@ function defeatEnemy(enemy, horizontalPush = 0) {
         x: enemy.x + enemy.w / 2,
         y: levelRuntime.platforms[0].y - CIRCUS_BALL_R,
         picked: false,
+        color: sg.droppedBalls.length,
+        vx: 0,
+        vy: 0,
+        armedAt: 0,
       });
       statusEl.textContent = `${levelRuntime.name}: Seal defeated! Pick up the ball`;
     }
@@ -3076,7 +3080,11 @@ function hydrateLevelRuntime(level) {
       balanceMs: sg.balanceMs,
       gate: { ...sg.gate, open: false, openedAt: 0 },
       droppedBalls: [],
-      heldBalls: 0,
+      stack: [], // balls on Henry's head, bottom one first
+      lean: 0, // how far the stack has slipped: 0 centered, -1 or 1 falls off
+      leanV: 0,
+      slipDir: 1,
+      steadyUntil: 0,
       balancingMs: 0,
       balancing: false,
       complete: false,
@@ -3746,6 +3754,14 @@ const CIRCUS_TOSS_VY = -10;
 const CIRCUS_BALL_GRAVITY = 0.5;
 const CIRCUS_CATCH_X = 26;
 const CIRCUS_ROLL_SPEED = 3;
+// Head balancing, by number of balls. Speeds are in leans per second, where 1 lean is a fall.
+const CIRCUS_BALANCE = [
+  { slip: 0.12, grow: 0.5, push: 1.4, grip: 9, steadyMs: 700 },
+  { slip: 0.17, grow: 0.75, push: 1.6, grip: 7, steadyMs: 450 },
+  { slip: 0.22, grow: 1.0, push: 1.8, grip: 5.5, steadyMs: 250 },
+];
+const CIRCUS_CENTER_ZONE = 0.14;
+const CIRCUS_SHUFFLE_FACTOR = 0.4;
 const CIRCUS_BALL_COLORS = ["#ffd34d", "#5ee8ff", "#ff6ebf"];
 const CIRCUS_BALL_STROKES = ["#d63b4f", "#1a8fa8", "#c43d8a"];
 
@@ -3782,6 +3798,8 @@ function resetCircusBall(level) {
     if (sg && !sg.complete) {
       sg.balancing = false;
       sg.balancingMs = 0;
+      sg.lean = 0;
+      sg.leanV = 0;
     }
     return;
   }
@@ -4048,61 +4066,149 @@ function updateCircusStage(level, stage, now) {
   }
 }
 
+function circusActiveSealGate(level) {
+  return level?.circusSealGates?.[level.circusActiveSealGate ?? 0] ?? null;
+}
+
+// Where ball i of the stack sits. Centered balls share one x; a slipping stack bends over sideways.
+function circusStackPoint(sg, i, dog = state.dog) {
+  const slide = sg.lean * 0.95;
+  let x = dog.x + dog.w / 2 + Math.sin(slide) * 15;
+  let y = circusHeadTop(dog) - CIRCUS_BALL_R + (1 - Math.cos(slide)) * 15;
+  for (let n = 1; n <= i; n++) {
+    const bend = sg.lean * (0.35 + n * 0.25);
+    x += Math.sin(bend) * CIRCUS_BALL_R * 2;
+    y -= Math.cos(bend) * CIRCUS_BALL_R * 2;
+  }
+  return { x, y };
+}
+
+function circusStartSealBalance(level, sg, now) {
+  sg.balancing = true;
+  sg.balancingMs = 0;
+  sg.lean = 0;
+  sg.leanV = 0;
+  sg.slipDir = Math.random() < 0.5 ? -1 : 1;
+  sg.steadyUntil = now + 500;
+  state.jumpBufferedUntil = 0;
+  statusEl.textContent = `${level.name}: Move the way the ball${sg.sealCount > 1 ? "s slip" : " slips"} to stay balanced for ${sg.balanceMs / 1000}s`;
+}
+
+function circusDropStack(level, sg, now) {
+  const dir = Math.sign(sg.lean) || sg.slipDir;
+  sg.stack.forEach((ball, i) => {
+    const at = circusStackPoint(sg, i);
+    ball.x = at.x;
+    ball.y = at.y;
+    ball.vx = dir * (2 + i * 0.7);
+    ball.vy = -2;
+    ball.picked = false;
+    ball.armedAt = now + 700;
+  });
+  const many = sg.stack.length > 1;
+  sg.stack = [];
+  sg.balancing = false;
+  sg.balancingMs = 0;
+  sg.lean = 0;
+  sg.leanV = 0;
+  playHitSound();
+  statusEl.textContent = `${level.name}: Dropped! Pick the ball${many ? "s" : ""} up and try again`;
+}
+
+function updateCircusLooseBall(level, sg, ball, frames) {
+  const floorY = level.platforms[0].y - CIRCUS_BALL_R;
+  ball.vy += CIRCUS_BALL_GRAVITY * frames;
+  ball.y += ball.vy * frames;
+  if (ball.y >= floorY) {
+    ball.y = floorY;
+    ball.vy = ball.vy > 2 ? ball.vy * -0.45 : 0;
+    ball.vx *= Math.pow(0.93, frames);
+    if (Math.abs(ball.vx) < 0.05) ball.vx = 0;
+  }
+  if (!ball.vx) return;
+  const fromX = ball.x;
+  ball.x += ball.vx * frames;
+  // Bounce back before the locked gate or a fire ring, so the ball can always be reached.
+  const walls = [sg.gate.x, ...(level.flameHoops || []).map((h) => h.x)];
+  for (const wall of walls) {
+    if (Math.abs(ball.x - wall) < 45 && Math.abs(ball.x - wall) < Math.abs(fromX - wall)) {
+      ball.x = fromX;
+      ball.vx *= -0.5;
+      break;
+    }
+  }
+  ball.x = Math.max(CIRCUS_BALL_R, Math.min(level.worldWidth - CIRCUS_BALL_R, ball.x));
+}
+
+function updateCircusLean(sg, dt, now) {
+  const feel = CIRCUS_BALANCE[Math.min(sg.stack.length, CIRCUS_BALANCE.length) - 1];
+  const sec = dt / 1000;
+  const input = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+  if (!input && sg.steadyUntil <= now && sg.lean && Math.abs(sg.lean) < CIRCUS_CENTER_ZONE && sg.lean * sg.leanV <= 0) {
+    // Let go near the middle and the balls settle there for a moment.
+    sg.steadyUntil = now + feel.steadyMs;
+    sg.slipDir = Math.random() < 0.5 ? -1 : 1;
+  }
+  if (!input && now < sg.steadyUntil) {
+    sg.leanV = 0;
+    sg.lean *= Math.exp(-14 * sec);
+    if (Math.abs(sg.lean) < 0.01) sg.lean = 0;
+    return;
+  }
+  sg.steadyUntil = Math.min(sg.steadyUntil, now);
+  const dir = Math.sign(sg.lean) || sg.slipDir;
+  // Moving toward the slip carries his head back under the balls.
+  const target = dir * feel.slip + sg.lean * feel.grow - input * feel.push;
+  sg.leanV += (target - sg.leanV) * (1 - Math.exp(-feel.grip * sec));
+  sg.lean += sg.leanV * sec;
+}
+
 function updateCircusSealGates(level, now) {
-  if (!level?.circusSealGates) return;
+  const sg = circusActiveSealGate(level);
+  if (!sg || sg.complete) return;
   const dog = state.dog;
-  const idx = level.circusActiveSealGate ?? 0;
-  if (idx >= level.circusSealGates.length) return;
-  const sg = level.circusSealGates[idx];
-  if (sg.complete) return;
   const dt = Math.min(64, now - (sg._lastAt || now));
   sg._lastAt = now;
 
-  // Pick up dropped balls
   for (const ball of sg.droppedBalls) {
     if (ball.picked) continue;
+    updateCircusLooseBall(level, sg, ball, dt / (1000 / 60));
+    if (now < ball.armedAt) continue;
     if (Math.abs(dog.x + dog.w / 2 - ball.x) < 30 && Math.abs(dog.y + dog.h - ball.y) < 30) {
       ball.picked = true;
-      sg.heldBalls++;
-      if (sg.heldBalls < sg.sealCount) {
-        statusEl.textContent = `${level.name}: Ball ${sg.heldBalls}/${sg.sealCount}. Defeat more seals!`;
-      } else {
-        statusEl.textContent = `${level.name}: All ${sg.sealCount} ball${sg.sealCount > 1 ? "s" : ""}! Hold Up to balance for ${sg.balanceMs / 1000}s`;
+      sg.stack.push(ball);
+      if (sg.stack.length < sg.sealCount) {
+        const next = sg.droppedBalls.length < sg.sealCount ? "Defeat more seals!" : "Pick up the rest!";
+        statusEl.textContent = `${level.name}: Ball ${sg.stack.length}/${sg.sealCount}. ${next}`;
       }
     }
   }
 
-  // Balance when all balls collected and holding up
-  if (sg.heldBalls >= sg.sealCount && !sg.balancing && dog.onGround && state.keys.jump) {
-    sg.balancing = true;
-    sg.balancingMs = 0;
-    state.jumpBufferedUntil = 0;
-    statusEl.textContent = `${level.name}: Balancing! Hold steady for ${sg.balanceMs / 1000}s`;
+  if (!sg.balancing) {
+    if (sg.stack.length >= sg.sealCount && dog.onGround) circusStartSealBalance(level, sg, now);
+    return;
   }
 
-  if (sg.balancing) {
-    state.jumpBufferedUntil = 0;
-    if (!dog.onGround || !state.keys.jump) {
-      sg.balancing = false;
-      sg.balancingMs = 0;
-      statusEl.textContent = `${level.name}: Dropped! Hold Up on the ground to balance again`;
-    } else {
-      sg.balancingMs += dt;
-      if (sg.balancingMs >= sg.balanceMs) {
-        sg.complete = true;
-        sg.balancing = false;
-        sg.gate.open = true;
-        sg.gate.openedAt = now;
-        if (idx + 1 < level.circusSealGates.length) {
-          level.circusActiveSealGate = idx + 1;
-          statusEl.textContent = `${level.name}: Gate ${idx + 1} open! Defeat the next seals`;
-        } else {
-          statusEl.textContent = `${level.name}: Final gate open!`;
-        }
-        playBoneSound();
-      }
-    }
+  state.jumpBufferedUntil = 0; // he stays sitting up, so Up does nothing here
+  updateCircusLean(sg, dt, now);
+  if (!dog.onGround || Math.abs(sg.lean) >= 1) {
+    circusDropStack(level, sg, now);
+    return;
   }
+  sg.balancingMs += dt;
+  if (sg.balancingMs < sg.balanceMs) return;
+  sg.complete = true;
+  sg.balancing = false;
+  sg.gate.open = true;
+  sg.gate.openedAt = now;
+  const idx = level.circusActiveSealGate;
+  if (idx + 1 < level.circusSealGates.length) {
+    level.circusActiveSealGate = idx + 1;
+    statusEl.textContent = `${level.name}: Gate ${idx + 1} open! Defeat the next seals`;
+  } else {
+    statusEl.textContent = `${level.name}: Final gate open!`;
+  }
+  playBoneSound();
 }
 
 function updateCircus(level, now) {
@@ -4352,6 +4458,12 @@ function updateCircusHazards(level, now) {
   for (const hoop of level.flameHoops || []) {
     const inColumn = dog.x + dog.w > hoop.x - 7 && dog.x < hoop.x + 7;
     if (!inColumn) continue;
+    if (circusActiveSealGate(level)?.balancing) {
+      // He can't jump while balancing, so a ring stops him instead of burning him.
+      dog.x = dog.x + dog.w / 2 < hoop.x ? hoop.x - 7 - dog.w : hoop.x + 7;
+      dog.vx = 0;
+      continue;
+    }
     const holeTop = hoop.y - hoop.r + 8;
     const holeBottom = hoop.y + hoop.r - 8;
     const bodyCenterY = dog.y + dog.h / 2;
@@ -4454,20 +4566,26 @@ function drawCircusSeal(x, y, i, now) {
   ctx.restore();
 }
 
+function drawCircusBall(x, y, color) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, CIRCUS_BALL_R, 0, Math.PI * 2);
+  ctx.fillStyle = CIRCUS_BALL_COLORS[color % CIRCUS_BALL_COLORS.length];
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = CIRCUS_BALL_STROKES[color % CIRCUS_BALL_STROKES.length];
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawCircusProps(level, now) {
   if (level.circusSealGates) {
     for (const sg of level.circusSealGates) {
       drawLockedGate(sg.gate, now);
       for (const ball of sg.droppedBalls) {
         if (ball.picked) continue;
+        drawCircusBall(ball.x, ball.y, ball.color);
         ctx.save();
-        ctx.beginPath();
-        ctx.arc(ball.x, ball.y, CIRCUS_BALL_R, 0, Math.PI * 2);
-        ctx.fillStyle = "#ff5c6e";
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "#d63b4f";
-        ctx.stroke();
         const pulse = 0.6 + Math.sin(now * 0.008) * 0.3;
         ctx.shadowColor = `rgba(255, 92, 110, ${pulse})`;
         ctx.shadowBlur = 10;
@@ -4589,9 +4707,7 @@ function drawLockedGate(gate, now) {
 
 function circusDogIsVertical(level) {
   if (level?.circusSealGates) {
-    const idx = level.circusActiveSealGate ?? 0;
-    const sg = level.circusSealGates[idx];
-    return Boolean(sg && sg.balancing);
+    return Boolean(circusActiveSealGate(level)?.balancing);
   }
   if (level?.circusStages) {
     const stage = circusGetActiveStage(level);
@@ -4602,20 +4718,23 @@ function circusDogIsVertical(level) {
   return Boolean(cb && cb.balancing && (cb.phase === "nose" || cb.phase === "tossed"));
 }
 
-// Draws Henry standing on his tail with his nose up while balancing the ball.
+// Henry sits up on his hind legs and faces the camera while balancing.
 function drawCircusAwareDog(level) {
   const dog = state.dog;
   if (!circusDogIsVertical(level)) {
     drawDachshund(dog);
     return;
   }
-  const cx = dog.x + dog.w / 2;
-  const cy = dog.y + dog.h / 2;
+  const now = Date.now();
   ctx.save();
-  ctx.translate(cx, cy + (dog.h - dog.w) / 2);
-  ctx.rotate(dog.facing > 0 ? -Math.PI / 2 : Math.PI / 2);
-  ctx.translate(-cx, -cy);
-  drawDachshund(dog);
+  if (now < state.invulnerableUntil && Math.floor(now / 80) % 2 === 0) ctx.globalAlpha *= 0.45;
+  ctx.translate(dog.x + dog.w / 2, dog.y + dog.h);
+  drawHenryFront({
+    step: Math.abs(dog.vx) > 0.05 ? Math.sin(now * 0.016) : 0,
+    lean: circusActiveSealGate(level)?.lean ?? 0,
+    wag: Math.sin(now * 0.008),
+    barkFlash: now < state.combat.barkFlashUntil,
+  });
   ctx.restore();
 }
 
@@ -4635,26 +4754,11 @@ function drawCircusBallAndTimer(level, now) {
         ctx.fillText(String(remaining), state.dog.x + state.dog.w + 22, state.dog.y + 10);
         ctx.restore();
       }
-      if (!sg.complete && sg.heldBalls > 0) {
-        const nose = circusNosePoint(state.dog, sg.balancing);
-        for (let i = 0; i < sg.heldBalls; i++) {
-          const bx = sg.balancing
-            ? nose.x + (i - (sg.heldBalls - 1) / 2) * (CIRCUS_BALL_R * 2.4)
-            : nose.x;
-          const by = sg.balancing
-            ? nose.y - i * (CIRCUS_BALL_R * 1.6)
-            : nose.y - i * (CIRCUS_BALL_R * 2.2);
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(bx, by, CIRCUS_BALL_R, 0, Math.PI * 2);
-          ctx.fillStyle = CIRCUS_BALL_COLORS[i % CIRCUS_BALL_COLORS.length];
-          ctx.fill();
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = CIRCUS_BALL_STROKES[i % CIRCUS_BALL_STROKES.length];
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
+      const nose = circusNosePoint(state.dog, false);
+      sg.stack.forEach((ball, i) => {
+        const at = sg.balancing ? circusStackPoint(sg, i) : { x: nose.x, y: nose.y - i * CIRCUS_BALL_R * 2 };
+        drawCircusBall(at.x, at.y, ball.color);
+      });
     }
     return;
   }
@@ -4873,7 +4977,10 @@ function update() {
       dog.vx *= 1 - stormStrength * 0.62;
     }
 
-    const noMovementInput = !state.keys.left && !state.keys.right && !state.keys.jump && !state.keys.down && !windActive;
+    const circusBalancing = Boolean(circusActiveSealGate(level)?.balancing);
+    if (circusBalancing) dog.vx *= CIRCUS_SHUFFLE_FACTOR;
+
+    const noMovementInput = !circusBalancing && !state.keys.left && !state.keys.right && !state.keys.jump && !state.keys.down && !windActive;
     if (noMovementInput && dog.onGround) {
       if (Date.now() > state.idleNextWagAt) {
         state.idleWagUntil = Date.now() + 1400;
@@ -9458,6 +9565,152 @@ function drawHenryFigure(opts) {
       ctx.fill();
     }
   }
+  ctx.restore();
+}
+
+// Henry sitting up, seen from the front. Origin is the floor between his feet; his crown is at y -74.
+function drawHenryFront({ step = 0, lean = 0, wag = 0, barkFlash = false }) {
+  const mirrored = (draw) => {
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      draw(side);
+      ctx.restore();
+    }
+  };
+  const shape = (color, pathFn, outline = true) => {
+    ctx.beginPath();
+    pathFn();
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (outline) ctx.stroke();
+  };
+
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.6;
+
+  // Tail, sweeping the floor behind him
+  ctx.save();
+  ctx.translate(11, -7);
+  ctx.rotate(wag * 0.22);
+  shape(HENRY_FUR, () => {
+    ctx.moveTo(-3, -4);
+    ctx.bezierCurveTo(8, -4, 16, -8, 21, -16);
+    ctx.bezierCurveTo(25, -9, 21, -3, 16, -1);
+    ctx.quadraticCurveTo(14, 4, 9, 2);
+    ctx.quadraticCurveTo(4, 6, -3, 4);
+    ctx.closePath();
+  });
+  ctx.restore();
+
+  // Haunches and hind feet, stepping in turn as he shuffles
+  mirrored((side) => {
+    const lift = Math.max(0, step * side) * 4;
+    shape(HENRY_FUR, () => ctx.ellipse(11, -10 - lift * 0.4, 8.5, 9.5, -0.25, 0, Math.PI * 2));
+    shape(HENRY_TAN, () => ctx.ellipse(12, -3.2 - lift, 7, 3.2, 0, 0, Math.PI * 2));
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const toe of [10, 14]) {
+      ctx.moveTo(toe, -1 - lift);
+      ctx.lineTo(toe, -3.4 - lift);
+    }
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Long body with feathered sides
+  shape(HENRY_FUR, () => {
+    ctx.moveTo(-7, -56);
+    ctx.bezierCurveTo(-12, -42, -13, -30, -14, -24);
+    ctx.quadraticCurveTo(-17, -20, -14, -17);
+    ctx.quadraticCurveTo(-16, -11, -11, -8);
+    ctx.quadraticCurveTo(-6, -3, 0, -5);
+    ctx.quadraticCurveTo(6, -3, 11, -8);
+    ctx.quadraticCurveTo(16, -11, 14, -17);
+    ctx.quadraticCurveTo(17, -20, 14, -24);
+    ctx.bezierCurveTo(13, -30, 12, -42, 7, -56);
+    ctx.closePath();
+  });
+  ctx.save();
+  ctx.strokeStyle = HENRY_FUR_HI;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (const [x, y] of [[-5, -24], [0, -20], [5, -24], [-3, -14], [3, -14]]) {
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 1.5, y + 3, x, y + 6);
+  }
+  ctx.stroke();
+  ctx.restore();
+  // The two tan chest patches of a black-and-tan
+  mirrored(() => shape(HENRY_TAN, () => ctx.ellipse(4.6, -40, 3.6, 4.6, 0.35, 0, Math.PI * 2), false));
+
+  // Front paws held up, spreading for balance as the balls slip
+  mirrored((side) => {
+    ctx.save();
+    ctx.translate(9, -39);
+    ctx.rotate(-0.55 - Math.abs(lean) * 0.9 - step * side * 0.08);
+    shape(HENRY_FUR, () => ctx.roundRect(-3.4, -3, 6.8, 15, 3.4));
+    shape(HENRY_TAN, () => ctx.ellipse(0, 12, 4.2, 3.4, 0, 0, Math.PI * 2));
+    ctx.restore();
+  });
+
+  // Head
+  shape(HENRY_FUR, () => ctx.ellipse(0, -62, 13, 12, 0, 0, Math.PI * 2));
+  mirrored(() => {
+    // Long feathered ear
+    ctx.save();
+    ctx.translate(9.5, -68);
+    ctx.rotate(-0.12 - Math.abs(step) * 0.08);
+    shape("#17110f", () => {
+      ctx.moveTo(-1, -2);
+      ctx.bezierCurveTo(7, -3, 10, 6, 10, 15);
+      ctx.quadraticCurveTo(11, 21, 7.5, 20);
+      ctx.quadraticCurveTo(6, 25, 3.5, 21.5);
+      ctx.quadraticCurveTo(0, 23, 0.5, 17);
+      ctx.bezierCurveTo(1, 10, 1, 4, -1, -2);
+      ctx.closePath();
+    });
+    ctx.strokeStyle = HENRY_FUR_HI;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(4.5, 5);
+    ctx.quadraticCurveTo(6.5, 11, 5.5, 17);
+    ctx.stroke();
+    ctx.restore();
+    // Eyebrow and eye
+    shape(HENRY_TAN_HI, () => ctx.ellipse(4.8, -69.4, 2.3, 1.4, 0.25, 0, Math.PI * 2), false);
+    shape("#fdf6e8", () => ctx.ellipse(5, -64.4, 3, 3.4, 0, 0, Math.PI * 2), false);
+    shape("#120c09", () => ctx.ellipse(4.7, -64.2, 2.1, 2.5, 0, 0, Math.PI * 2), false);
+  });
+  shape("#ffffff", () => {
+    ctx.arc(-3.9, -65.3, 0.9, 0, Math.PI * 2);
+    ctx.arc(5.5, -65.3, 0.9, 0, Math.PI * 2);
+  }, false);
+
+  // Muzzle pointing at the camera
+  if (barkFlash) {
+    shape("#5a1d1d", () => ctx.ellipse(0, -50.5, 4, 4.4, 0, 0, Math.PI * 2));
+    shape("#e76f7f", () => ctx.ellipse(0, -48.8, 2.4, 1.8, 0, 0, Math.PI * 2), false);
+  }
+  shape(HENRY_TAN, () => ctx.ellipse(0, -56, 7, 5.6, 0, 0, Math.PI * 2));
+  shape(HENRY_TAN_HI, () => {
+    ctx.ellipse(-3.2, -54.6, 2.4, 1.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(3.2, -54.6, 2.4, 1.8, 0, 0, Math.PI * 2);
+  }, false);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -57);
+  ctx.lineTo(0, -54);
+  ctx.moveTo(-3.6, -53.4);
+  ctx.quadraticCurveTo(-1.6, -51.8, 0, -54);
+  ctx.quadraticCurveTo(1.6, -51.8, 3.6, -53.4);
+  ctx.stroke();
+  shape("#070505", () => ctx.ellipse(0, -58.6, 3.4, 2.5, 0, 0, Math.PI * 2), false);
+  shape("rgba(255,255,255,0.55)", () => ctx.ellipse(-0.9, -59.5, 1.1, 0.6, 0, 0, Math.PI * 2), false);
   ctx.restore();
 }
 
