@@ -38,6 +38,16 @@
 
 ![Three balls slipping](changelog/2026-12-31-circus-balance-slipping.png)
 
+### Jetpack swimming, and a closed-in water level
+- Swimming in Level 3 now works like the double jump. The first left or right press is a normal swim, and each press after that fires a jetpack thrust that builds up speed behind a stream of bubbles. After about a second without left or right, the next press is a normal swim again.
+- A rock ceiling and a sandy seabed now close the level in. Henry bumps his head on the ceiling, with a thud and stars, and rests on the seabed instead of falling out of the level. The spikes on the seabed still hurt.
+- Changed `game.js` and `LEVEL_GUIDE.md`. No other level changes.
+- Verified with `node --check game.js`, `node tmp/verify-swim-boost.js` and `node tmp/verify-finish-landing.js`.
+
+![Second press fires the thrust](changelog/2026-12-31-swim-thrust.png)
+
+![Henry bumping his head on the ceiling](changelog/2026-12-31-water-ceiling.png)
+
 ## 2026-12-28
 ### Slower lift-off on the moon
 - On Level 4, Henry now takes about a third longer to reach the top of a jump, so the moon's gravity feels weaker. Jumps reach the same height as before, and the fall is unchanged.
