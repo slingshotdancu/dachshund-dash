@@ -1,5 +1,20 @@
 # Dachshund Dash Changelog
 
+## 2026-12-31
+### Balance the circus balls by moving
+- On Level 15, balancing now starts by itself once Henry has every ball for the gate. Holding Up is no longer needed.
+- The balls slowly slip off his head to one side. Moving the same way brings them back, and letting go near the middle settles them in a straight stack for a moment. Two and three balls slip faster, overshoot more and settle for less time.
+- If they fall, they bounce onto the floor. Pick them all up to try again, with the timer starting over.
+- While balancing, Henry sits up on his hind legs facing the camera and shuffles left and right. He can't jump, and fire rings stop him instead of burning him.
+- Changed `game.js` and `LEVEL_GUIDE.md`.
+- Verified with `node --check game.js` and `node tmp/verify-circus-balance.js`.
+
+![One ball slipping](changelog/2026-12-31-circus-balance-one.png)
+
+![Three balls lined up](changelog/2026-12-31-circus-balance-centered.png)
+
+![Three balls slipping](changelog/2026-12-31-circus-balance-slipping.png)
+
 ## 2026-12-28
 ### Slower lift-off on the moon
 - On Level 4, Henry now takes about a third longer to reach the top of a jump, so the moon's gravity feels weaker. Jumps reach the same height as before, and the fall is unchanged.
