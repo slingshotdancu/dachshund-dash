@@ -1,6 +1,18 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-31
+### A busier, more realistic casino
+- The Level 14 slot machines are now full cabinets with spinning reels, levers, jackpot meters and names: Royal Reels, Jackpot Party, Lucky Ducks, Diamond Dig, Bone Bonanza and Triple Sevens.
+- People sit and play them. One or two winners at a time throw their arms up while the machine flashes "WINNER!" and pours out coins.
+- Roulette, blackjack and poker tables stand closer to the front, with dealers and players. The roulette ball lands on the number shown on the board, and the blackjack dealer deals cards.
+- The room now has a patterned carpet, gilded walls, chandeliers and a lit marquee. It is all scenery, so the platforms, enemies and ashtrays play as before.
+- Changed `game.js` and `LEVEL_GUIDE.md`.
+- Verified with `node --check game.js` and `node tmp/verify-casino.js`.
+
+![Roulette and blackjack in front of the slot machines](changelog/2026-12-31-casino-start.png)
+
+![Winners at the slots behind blackjack and poker](changelog/2026-12-31-casino-tables.png)
+
 ### Realistic tornado in the storm level
 - The Level 13 tornado was a flat grey shape. It is now a full funnel that turns, sways and tapers from a sagging wall cloud down to the ground, with a brown dust cloud and planks, branches and scraps circling it.
 - Storm clouds now drift across the top of the sky, with pale light behind the funnel. Lightning strikes behind the tornado.
