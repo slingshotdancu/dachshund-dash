@@ -1,6 +1,20 @@
 # Dachshund Dash Changelog
 
 ## 2026-12-31
+### Paired rings of fire and trampolines at the circus
+- Level 15 now has five pairs of rings of fire. No single jump gets through a pair, so Henry has to double jump partway. In three pairs the second ring is higher; in the two harder ones both rings are level.
+- Three mini trampolines: Henry sinks into the mat and springs back up as high as a normal jump. Pressing jump as he hits the mat sends him more than three times higher, and the view follows him up.
+- Each trampoline has a ring of fire high above it with a bone inside. Only the super bounce reaches it, and walking under it is safe. The level now has 27 bones instead of 24.
+- The level select tip, focus and hazard labels for Level 15 mention the rings and trampolines.
+- Changed `game.js` and `LEVEL_GUIDE.md`.
+- Verified with `node --check game.js` and `node tmp/verify-circus-trampolines.js`.
+
+![Henry double jumping through a pair of rings](changelog/2026-12-31-circus-double-rings.png)
+
+![Henry sinking into a trampoline](changelog/2026-12-31-circus-trampoline.png)
+
+![Henry super bouncing through a high ring](changelog/2026-12-31-circus-high-ring.png)
+
 ### Realistic tornado in the storm level
 - The Level 13 tornado was a flat grey shape. It is now a full funnel that turns, sways and tapers from a sagging wall cloud down to the ground, with a brown dust cloud and planks, branches and scraps circling it.
 - Storm clouds now drift across the top of the sky, with pale light behind the funnel. Lightning strikes behind the tornado.
