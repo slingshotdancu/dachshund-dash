@@ -14379,6 +14379,7 @@ const LEVEL_CHEATS = {
   },
   supafek: activateRainbow,
   superfek: activateRainbow,
+  henvincible: activateRainbow,
   henergy() {
     state.lives += 1;
     renderLives();
