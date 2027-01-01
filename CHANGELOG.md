@@ -1,6 +1,12 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-01
+### Stronger layer over the casino background
+- The pale layer over the Level 14 background goes from 6% to 38% opaque, with a cooler tint, so Henry, the platforms, enemies and bones stand clear of it. They are drawn on top at full strength.
+- Changed `game.js`.
+- Verified with `node --check game.js`, `node tmp/verify-casino.js` and a screenshot comparison of several strengths.
+
+![Henry and the platforms in front of the washed-out casino](changelog/2027-01-01-casino-haze-strong.png)
 
 ### Level 11 gets its own music
 - Level 11 (Night) now loops `assets/nightlevel.wav` instead of the classic track.
