@@ -221,6 +221,7 @@ const STOMP_BOUNCE_VELOCITY = -9.2;
 const ENEMY_DEATH_GRAVITY = 0.55;
 
 const MAX_LIVES = 3; // health hearts per run
+const MAX_HUD_HEARTS = 8; // extra hearts beyond this show as a count
 const LEVEL_RESPAWNS = 3; // lives/continues per level
 const HIT_INVULN_MS = 1100;
 
@@ -677,13 +678,14 @@ if (LEVELS[14]) {
   L.worldWidth = 10200;
   L.platforms = [{ x: 0, y: 500, w: 10200, h: 40 }];
   L.spikes = [];
+  // The last seal before each gate patrols close to it, so the gate is on screen while balancing.
   L.enemies = [
-    { x: 1700, y: 456, w: 50, h: 44, dir: 1, minX: 1500, maxX: 2100, speed: 1.2, kind: "seal", sealGate: 0 },
+    { x: 2140, y: 456, w: 50, h: 44, dir: 1, minX: 1980, maxX: 2320, speed: 1.2, kind: "seal", sealGate: 0 },
     { x: 5000, y: 456, w: 50, h: 44, dir: -1, minX: 4800, maxX: 5400, speed: 1.2, kind: "seal", sealGate: 1 },
-    { x: 5300, y: 456, w: 50, h: 44, dir: 1, minX: 5100, maxX: 5700, speed: 1.3, kind: "seal", sealGate: 1 },
+    { x: 5540, y: 456, w: 50, h: 44, dir: 1, minX: 5380, maxX: 5720, speed: 1.3, kind: "seal", sealGate: 1 },
     { x: 8400, y: 456, w: 50, h: 44, dir: -1, minX: 8200, maxX: 8700, speed: 1.1, kind: "seal", sealGate: 2 },
     { x: 8700, y: 456, w: 50, h: 44, dir: 1, minX: 8500, maxX: 9000, speed: 1.3, kind: "seal", sealGate: 2 },
-    { x: 9000, y: 456, w: 50, h: 44, dir: -1, minX: 8800, maxX: 9300, speed: 1.2, kind: "seal", sealGate: 2 },
+    { x: 9140, y: 456, w: 50, h: 44, dir: -1, minX: 8980, maxX: 9320, speed: 1.2, kind: "seal", sealGate: 2 },
   ];
   L.lavaPools = [];
   L.hearts = [{ x: 3300, y: 460, w: 24, h: 24 }, { x: 6600, y: 460, w: 24, h: 24 }];
@@ -1139,7 +1141,10 @@ const state = {
   totalBones: LEVELS[0].totalBones,
   lives: MAX_LIVES,
   debugInvincible: false,
+  rainbowInvincible: false, // also kills on touch and stands on the bottom of the screen
+  outlineOnly: false,
   invincibilityNoticeUntil: 0,
+  cheatNotice: "",
   levelRespawnsLeft: LEVEL_RESPAWNS,
   invulnerableUntil: 0,
   hitControlLockUntil: 0,
@@ -1553,6 +1558,11 @@ function updateTunnelDigging(level, now) {
     }
     statusEl.textContent = `${level.name}: Tunnel opened!`;
   }
+}
+
+// Hearts can go past MAX_LIVES, so the total grows with them.
+function heartsText() {
+  return `${Math.max(0, state.lives)}/${Math.max(MAX_LIVES, state.lives)}`;
 }
 
 function renderLives() {
@@ -2460,6 +2470,8 @@ function goToStartScreen() {
   state.lives = MAX_LIVES;
   state.levelRespawnsLeft = LEVEL_RESPAWNS;
   state.debugInvincible = false;
+  state.rainbowInvincible = false;
+  state.outlineOnly = false;
   state.invincibilityNoticeUntil = 0;
   state.invulnerableUntil = 0;
   state.hitControlLockUntil = 0;
@@ -3095,7 +3107,7 @@ function takeHit(reasonText) {
   state.invulnerableUntil = now + HIT_INVULN_MS;
   applyHitKnockback();
   resolvePlayerPenetration(levelRuntime);
-  statusEl.textContent = `${reasonText} Knocked back! Hearts left: ${state.lives}/${MAX_LIVES}`;
+  statusEl.textContent = `${reasonText} Knocked back! Hearts left: ${heartsText()}`;
 }
 
 function continueRun() {
@@ -3110,7 +3122,9 @@ function continueRun() {
   stopDieSound();
   stopBgMusic();
   startBgMusic();
+  const outlineOnly = state.outlineOnly;
   loadLevel(state.currentLevelIndex, { resetLives: true, preserveRespawns: true });
+  state.outlineOnly = outlineOnly; // same level, so it carries over
 }
 
 function quitToStart() {
@@ -3576,6 +3590,8 @@ function loadLevel(index, options = {}) {
   state.totalBones = levelRuntime.totalBones;
   state.bonesCollected = 0;
   state.debugInvincible = false;
+  state.rainbowInvincible = false;
+  state.outlineOnly = false;
   state.invincibilityNoticeUntil = 0;
   state.combat.barkWaves = [];
   state.combat.barkCooldownUntil = 0;
@@ -3728,6 +3744,17 @@ function landOnPlatforms(level, dog) {
   }
 }
 
+function standOnScreenBottom(level, dog, now) {
+  if (!state.rainbowInvincible) return;
+  const floorY = level.underground ? level.worldHeight : canvas.height;
+  if (dog.y + dog.h < floorY) return;
+  dog.y = floorY - dog.h;
+  dog.vy = Math.min(0, dog.vy);
+  dog.onGround = true;
+  state.lastGroundedAt = now;
+  state.superJumpUsed = false;
+}
+
 function followDogWithCamera(level, dog) {
   const targetCam = dog.x - canvas.width * 0.35;
   state.cameraX = Math.max(0, Math.min(level.worldWidth - canvas.width, targetCam));
@@ -3788,7 +3815,7 @@ function updateBoss(level, dog) {
       dog.y = boss.y - dog.h;
       dog.vy = STOMP_BOUNCE_VELOCITY;
       dog.onGround = false;
-      boss.health -= 1;
+      boss.health = state.rainbowInvincible ? 0 : boss.health - 1;
       playKillSound();
       statusEl.textContent = `${level.name}: ${boss.name} HP ${Math.max(0, boss.health)}/${boss.maxHealth}`;
       if (boss.health <= 0) {
@@ -3796,6 +3823,12 @@ function updateBoss(level, dog) {
         boss.vy = -2.4;
         statusEl.textContent = `${level.name}: ${boss.name} defeated! Reach the flag!`;
       }
+    } else if (state.rainbowInvincible) {
+      boss.health = 0;
+      boss.dying = true;
+      boss.vy = -2.4;
+      playKillSound();
+      statusEl.textContent = `${level.name}: ${boss.name} defeated! Reach the flag!`;
     } else {
       takeHit(now < boss.dashUntil ? `${boss.name} dash-slammed you!` : `${boss.name} rammed you!`);
     }
@@ -3967,6 +4000,8 @@ const CIRCUS_BALANCE = [
 ];
 const CIRCUS_CENTER_ZONE = 0.14;
 const CIRCUS_SHUFFLE_FACTOR = 0.4;
+// Henry only balances this close to the gate, which keeps the gate on screen.
+const CIRCUS_GATE_VIEW = 540;
 const CIRCUS_BALL_COLORS = ["#ffd34d", "#5ee8ff", "#ff6ebf"];
 const CIRCUS_BALL_STROKES = ["#d63b4f", "#1a8fa8", "#c43d8a"];
 
@@ -4296,7 +4331,7 @@ function circusStartSealBalance(level, sg, now) {
   sg.slipDir = Math.random() < 0.5 ? -1 : 1;
   sg.steadyUntil = now + 500;
   state.jumpBufferedUntil = 0;
-  statusEl.textContent = `${level.name}: Move the way the ball${sg.sealCount > 1 ? "s slip" : " slips"} to stay balanced for ${sg.balanceMs / 1000}s`;
+  statusEl.textContent = `${level.name}: Move the way the ball${sg.sealCount > 1 ? "s slip" : " slips"} for ${sg.balanceMs / 1000}s to open the gate`;
 }
 
 function circusDropStack(level, sg, now) {
@@ -4333,8 +4368,9 @@ function updateCircusLooseBall(level, sg, ball, frames) {
   if (!ball.vx) return;
   const fromX = ball.x;
   ball.x += ball.vx * frames;
-  // Bounce back before the locked gate or a fire ring, so the ball can always be reached.
-  const walls = [sg.gate.x, ...(level.flameHoops || []).map((h) => h.x)];
+  // Bounce back before the locked gate or a fire ring, so the ball can always be reached,
+  // and before rolling too far from the gate to balance again.
+  const walls = [sg.gate.x, sg.gate.x - CIRCUS_GATE_VIEW, ...(level.flameHoops || []).map((h) => h.x)];
   for (const wall of walls) {
     if (Math.abs(ball.x - wall) < 45 && Math.abs(ball.x - wall) < Math.abs(fromX - wall)) {
       ball.x = fromX;
@@ -4385,12 +4421,14 @@ function updateCircusSealGates(level, now) {
       if (sg.stack.length < sg.sealCount) {
         const next = sg.droppedBalls.length < sg.sealCount ? "Defeat more seals!" : "Pick up the rest!";
         statusEl.textContent = `${level.name}: Ball ${sg.stack.length}/${sg.sealCount}. ${next}`;
+      } else if (dog.x < sg.gate.x - CIRCUS_GATE_VIEW) {
+        statusEl.textContent = `${level.name}: Carry the ball${sg.sealCount > 1 ? "s" : ""} toward the gate to balance`;
       }
     }
   }
 
   if (!sg.balancing) {
-    if (sg.stack.length >= sg.sealCount && dog.onGround) circusStartSealBalance(level, sg, now);
+    if (sg.stack.length >= sg.sealCount && dog.onGround && dog.x >= sg.gate.x - CIRCUS_GATE_VIEW) circusStartSealBalance(level, sg, now);
     return;
   }
 
@@ -4680,6 +4718,9 @@ function updateCircusHazards(level, now) {
     }
   }
 
+  const balancingGate = circusActiveSealGate(level);
+  if (balancingGate?.balancing) dog.x = Math.max(dog.x, balancingGate.gate.x - CIRCUS_GATE_VIEW);
+
   const gates = level.circusSealGates
     ? level.circusSealGates.map((s) => s.gate)
     : level.circusStages
@@ -4930,6 +4971,7 @@ function drawCircusAwareDog(level) {
     drawDachshund(dog);
     return;
   }
+  if (drawDisguised(dog, () => drawCircusAwareDog(level))) return;
   const now = Date.now();
   ctx.save();
   if (now < state.invulnerableUntil && Math.floor(now / 80) % 2 === 0) ctx.globalAlpha *= 0.45;
@@ -5301,6 +5343,7 @@ function update() {
   resolvePlayerPenetration(level);
   updateTrampolines(level, now);
   keepInsideWater(level, dog, now);
+  standOnScreenBottom(level, dog, now);
   updateCircusHazards(level, now);
 
   if (dog.onGround) state.airJumpsUsed = 0;
@@ -5431,6 +5474,9 @@ function update() {
         defeatEnemy(e, dog.vx * 0.15);
         playKillSound();
         statusEl.textContent = `${level.name}: Stomp!`;
+      } else if (state.rainbowInvincible) {
+        defeatEnemy(e, dog.facing * 1.2);
+        playKillSound();
       } else {
         takeHit("You bumped an enemy!");
       }
@@ -5711,6 +5757,12 @@ function updateMailGrab(level, m, dog) {
     dog.onGround = false;
     if (m.grab % 9 === 0) tone(170 + Math.random() * 60, 70, "sawtooth", 0.035, 90);
     if (m.grab === 0) finishMailRip(level, m, dog);
+    return;
+  }
+  if (state.rainbowInvincible && m.phase === "shorts" && intersects(dog, mailBodyRect(m))) {
+    m.rips = MAIL_RIPS_NEEDED - 1;
+    m.grabFacing = dog.facing;
+    finishMailRip(level, m, dog);
     return;
   }
   if (m.phase === "shorts" && m.grabReady && m.panic <= 0 && !dog.onGround && intersects(mailMouthRect(dog), mailShortsRect(m))) {
@@ -7464,6 +7516,7 @@ const CASINO_FOLK = [
 const CASINO_SLOT_W = 116;
 const CASINO_SLOT_H = 238;
 const CASINO_BANK_PITCH = 490;
+const CASINO_HAZE = "rgba(255, 236, 224, 0.06)";
 const CASINO_SPIN_MS = 9_000;
 const CASINO_ROULETTE = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const CASINO_REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
@@ -8327,6 +8380,9 @@ function drawCasinoBackdrop(cam) {
     drawCasinoTable(i, 30 + i * 430 - cam * 0.6, 338, now);
   }
   ctx.fillStyle = "rgba(30, 8, 28, 0.12)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // A faint pale haze lifts the whole background away from Henry's black coat.
+  ctx.fillStyle = CASINO_HAZE;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.restore();
 }
@@ -10739,7 +10795,78 @@ function drawHenryFront({ step = 0, lean = 0, wag = 0, barkFlash = false }) {
   ctx.restore();
 }
 
+const DISGUISE_PAD = 120;
+let disguiseFigure = null;
+let disguiseShape = null;
+let paintingDisguise = false;
+
+// Repaints Henry in flashing rainbow colors, as a bare outline, or as a rainbow outline.
+// Returns false when he should be drawn as usual.
+function drawDisguised(dog, paint) {
+  if (paintingDisguise || !(state.rainbowInvincible || state.outlineOnly)) return false;
+  const now = Date.now();
+  const w = Math.ceil(dog.w + DISGUISE_PAD * 2);
+  const h = Math.ceil(dog.h + DISGUISE_PAD * 2);
+  const left = dog.x - DISGUISE_PAD;
+  const top = dog.y - DISGUISE_PAD;
+  disguiseFigure ||= document.createElement("canvas");
+  disguiseShape ||= document.createElement("canvas");
+  for (const c of [disguiseFigure, disguiseShape]) {
+    c.width = w; // setting the size also clears it
+    c.height = h;
+  }
+
+  const stage = ctx;
+  ctx = disguiseFigure.getContext("2d");
+  paintingDisguise = true;
+  try {
+    ctx.translate(-left, -top);
+    paint();
+  } finally {
+    ctx = stage;
+    paintingDisguise = false;
+  }
+
+  let layer = disguiseFigure;
+  if (state.outlineOnly) {
+    const shape = disguiseShape.getContext("2d");
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2;
+      shape.drawImage(disguiseFigure, Math.cos(angle) * 2, Math.sin(angle) * 2);
+    }
+    shape.globalCompositeOperation = "source-in";
+    shape.fillStyle = "#ffffff";
+    shape.fillRect(0, 0, w, h);
+    shape.globalCompositeOperation = "destination-out";
+    // Repeated so see-through parts are cut out fully as well.
+    for (let i = 0; i < 6; i++) shape.drawImage(disguiseFigure, 0, 0);
+    layer = disguiseShape;
+  }
+
+  if (state.rainbowInvincible) {
+    const paintLayer = layer.getContext("2d");
+    paintLayer.setTransform(1, 0, 0, 1, 0, 0);
+    const colors = paintLayer.createLinearGradient(DISGUISE_PAD - 20, 0, w - DISGUISE_PAD + 20, 0);
+    for (let i = 0; i <= 6; i++) colors.addColorStop(i / 6, `hsl(${(i * 50 + now * 0.5) % 360}, 100%, 58%)`);
+    paintLayer.globalCompositeOperation = "source-atop";
+    paintLayer.globalAlpha = state.outlineOnly ? 1 : 0.68;
+    paintLayer.fillStyle = colors;
+    paintLayer.fillRect(0, 0, w, h);
+  }
+
+  ctx.save();
+  if (state.outlineOnly) {
+    // A dark edge keeps the outline readable on pale backgrounds.
+    ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+    ctx.shadowBlur = 3;
+  }
+  ctx.drawImage(layer, left, top);
+  ctx.restore();
+  return true;
+}
+
 function drawDachshund(dog) {
+  if (drawDisguised(dog, () => drawDachshund(dog))) return;
   const x = dog.x;
   const now = Date.now();
   const celebrating = state.mode === "celebrating" && !state.finishLanding;
@@ -10922,11 +11049,26 @@ function drawCapeIcon(x, y, active, secondsLeft) {
   ctx.restore();
 }
 
+function heartsOnHUD() {
+  return Math.max(MAX_LIVES, Math.min(MAX_HUD_HEARTS, state.lives));
+}
+
 function drawLivesHUD() {
   // Current health shown as hearts, placed to the right of the bark/cape icons.
-  const total = MAX_LIVES;
   const left = Math.max(0, state.lives);
+  const total = heartsOnHUD();
   ctx.save();
+  if (left > total) {
+    // Too many to line up: the last slot becomes a count.
+    ctx.font = "bold 18px 'Roboto', system-ui";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
+    ctx.lineWidth = 4;
+    ctx.strokeText(`×${left}`, 122 + total * 28, 38);
+    ctx.fillText(`×${left}`, 122 + total * 28, 38);
+  }
   for (let i = 0; i < total; i++) {
     ctx.save();
     ctx.translate(136 + i * 28, 37);
@@ -10986,7 +11128,7 @@ function drawBonesHUD(total, collected) {
   const margin = 12;
   const rowH = 26;
   // Wrap onto extra rows instead of running into the hearts on the left.
-  const heartsRight = 136 + MAX_LIVES * 28;
+  const heartsRight = 136 + heartsOnHUD() * 28 + (state.lives > MAX_HUD_HEARTS ? 28 : 0);
   const maxPerRow = Math.max(1, Math.floor((canvas.width - margin - heartsRight + gap) / (w + gap)));
   const rows = Math.max(1, Math.ceil(total / maxPerRow));
   const perRow = Math.ceil(total / rows);
@@ -11362,7 +11504,7 @@ function drawRunSnapshotCard(level, options = {}) {
     x + 16,
     y + 52
   );
-  ctx.fillText(`Hearts: ${Math.max(0, state.lives)}/${MAX_LIVES} • Continues: ${state.levelRespawnsLeft}`, x + 16, y + 74);
+  ctx.fillText(`Hearts: ${heartsText()} • Continues: ${state.levelRespawnsLeft}`, x + 16, y + 74);
 
   let lineY = y + 98;
   if (showAbilities) {
@@ -12467,7 +12609,7 @@ function render() {
     ctx.font = "bold 22px 'Roboto', system-ui";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const notice = "Invincibility Activated!";
+    const notice = state.cheatNotice;
     const noticeWidth = ctx.measureText(notice).width + 34;
     const noticeX = (canvas.width - noticeWidth) / 2;
     const noticeY = 54;
@@ -12693,6 +12835,75 @@ function setKey(code, value) {
   if (value) startBgMusic();
 }
 
+function showCheatNotice(text) {
+  state.cheatNotice = text;
+  state.invincibilityNoticeUntil = Date.now() + 2600;
+  statusEl.textContent = text;
+}
+
+function activateRainbow() {
+  state.debugInvincible = true;
+  state.rainbowInvincible = true;
+  playSecretSound();
+  showCheatNotice("Invincibility Mode Activated!");
+}
+
+// Each runs only while a level is loaded: title card, playing, paused or celebrating.
+const LEVEL_CHEATS = {
+  h3nry() {
+    state.debugInvincible = true;
+    showCheatNotice("Invincibility Activated!");
+  },
+  supafek: activateRainbow,
+  superfek: activateRainbow,
+  henergy() {
+    state.lives += 1;
+    renderLives();
+    playHeartSound();
+    showCheatNotice("Extra Heart!");
+  },
+  henvisible() {
+    state.outlineOnly = true;
+    playSecretSound();
+    showCheatNotice("Henry Vanished!");
+  },
+};
+const CHEAT_CODES = ["henry", ...Object.keys(LEVEL_CHEATS)];
+let swallowedCheatKey = null;
+
+// True when the key belongs to a code being typed, so it must not also bark, pause or restart.
+// A code's first letter still works as a normal control.
+function typeCheatKey(e) {
+  if (e.repeat) return e.code === swallowedCheatKey;
+  swallowedCheatKey = null;
+  const match = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(e.code);
+  if (!match) return false;
+  state.cheatBuffer = (state.cheatBuffer + (match[1] || match[2]).toLowerCase()).slice(-12);
+
+  const typed = CHEAT_CODES.find((code) => state.cheatBuffer.endsWith(code));
+  if (typed) {
+    state.cheatBuffer = "";
+    swallowedCheatKey = e.code;
+    if (typed !== "henry") {
+      if (["title", "playing", "paused", "celebrating"].includes(state.mode)) LEVEL_CHEATS[typed]();
+    } else if (state.mode !== "paused") {
+      stopBgMusic();
+      playSecretSound();
+      openLevelSelect();
+    }
+    return true;
+  }
+
+  const pending = CHEAT_CODES.some((code) => {
+    for (let length = Math.min(state.cheatBuffer.length, code.length - 1); length >= 2; length--) {
+      if (code.startsWith(state.cheatBuffer.slice(-length))) return true;
+    }
+    return false;
+  });
+  if (pending) swallowedCheatKey = e.code;
+  return pending;
+}
+
 window.addEventListener("keydown", (e) => {
   if (state.levelSelectOpen) {
     if (e.code === "Escape") {
@@ -12734,6 +12945,11 @@ window.addEventListener("keydown", (e) => {
 
   if (e.code === "KeyM") {
     toggleAudioMute();
+    e.preventDefault();
+    return;
+  }
+
+  if (typeCheatKey(e)) {
     e.preventDefault();
     return;
   }
@@ -12846,43 +13062,6 @@ window.addEventListener("keydown", (e) => {
     }
     if (state.mode === "title") {
       beginLevelPlay();
-      e.preventDefault();
-      return;
-    }
-  }
-
-  if (/^(Key[A-Z]|Digit[0-9])$/.test(e.code)) {
-    const typedCharacter = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.code.slice(5);
-    state.cheatBuffer = (state.cheatBuffer + typedCharacter).slice(-12);
-    if (state.cheatBuffer.endsWith("henry")) {
-      stopBgMusic();
-      playSecretSound();
-      openLevelSelect();
-      state.cheatBuffer = "";
-      e.preventDefault();
-      return;
-    }
-
-    if (state.cheatBuffer.endsWith("h3nry")) {
-      state.cheatBuffer = "";
-      if (["playing", "title"].includes(state.mode)) {
-        state.debugInvincible = true;
-        state.invincibilityNoticeUntil = Date.now() + 2600;
-        statusEl.textContent = "Invincibility Activated!";
-      }
-      e.preventDefault();
-      return;
-    }
-
-    const codes = ["henry", "h3nry"];
-    const pendingCode = codes.some((code) => {
-      const maxPrefixLength = Math.min(state.cheatBuffer.length, code.length - 1);
-      for (let length = maxPrefixLength; length > 0; length -= 1) {
-        if (code.startsWith(state.cheatBuffer.slice(-length))) return true;
-      }
-      return false;
-    });
-    if (pendingCode) {
       e.preventDefault();
       return;
     }

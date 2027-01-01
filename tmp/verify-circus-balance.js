@@ -120,11 +120,44 @@ const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-31-circu
   }
   assert(idle[0] > idle[1] && idle[1] > idle[2], `not harder each time: ${idle}`);
 
+  // Defeat the seals where they really patrol, in either order. Even if Henry shuffles left
+  // the whole time, the gate is on screen when the timer runs out.
+  for (const gate of [0, 1, 2]) {
+    for (const [end, reverse] of [["minX", false], ["maxX", false], ["minX", true]]) {
+      const r = await page.evaluate(([g, end, reverse]) => {
+        loadLevel(14, { resetLives: true });
+        beginLevelPlay();
+        window.gateNo = g;
+        keys(0);
+        levelRuntime.circusActiveSealGate = g;
+        const seals = levelRuntime.enemies.filter((e) => e.sealGate === g);
+        if (reverse) seals.reverse();
+        levelRuntime.enemies = [];
+        for (const seal of seals) {
+          seal.x = end === "maxX" ? seal.maxX - seal.w : seal.minX;
+          state.dog.x = seal.x - 30;
+          state.dog.y = 464;
+          tick();
+          defeatEnemy(seal);
+          for (let i = 0; i < 4; i++) tick();
+        }
+        const atOnce = sg().balancing;
+        for (let f = 0; f < 600 && !sg().balancing; f++) { keys(1); tick(); }
+        while (sg().balancing) { keys(-1); sg().lean = 0; sg().leanV = 0; tick(); }
+        const left = sg().gate.x - state.cameraX;
+        return { atOnce, won: sg().complete, shown: left >= 0 && left + sg().gate.w <= canvas.width };
+      }, [gate, end, reverse]);
+      assert(r.won && r.shown, JSON.stringify({ gate, end, reverse, r }));
+      if (!reverse) assert(r.atOnce, `gate ${gate}: did not balance where the last seal fell`);
+    }
+  }
+
   // Rings stop him while balancing, and balls never roll past the gate.
   const safe = await page.evaluate(() => {
     setup(1);
     const ring = levelRuntime.flameHoops.reduce((a, h) => (h.x < sg().gate.x && h.x > a.x ? h : a), { x: 0 });
     state.dog.x = ring.x + 30;
+    sg().gate.x = ring.x + 400; // bring the gate close, or its own limit stops him first
     const lives = state.lives;
     for (let f = 0; f < 90; f++) { keys(-1); sg().lean = 0; sg().leanV = 0; tick(); }
     const stopped = state.dog.x >= ring.x + 7 && state.lives === lives;
@@ -147,6 +180,15 @@ const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-31-circu
     const clip = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.6, width: box.width * 0.4, height: box.height * 0.4 };
     await page.screenshot({ path: shot(name), clip });
   };
+  await page.evaluate(() => {
+    setup(1);
+    for (let f = 0; f < 660 && !sg().complete; f++) { keys(-1); sg().lean = 0; sg().leanV = 0; tick(); }
+    keys(0);
+    for (let f = 0; f < 12; f++) tick();
+  });
+  await page.waitForTimeout(120);
+  await page.locator("#game").screenshot({ path: path.join(__dirname, "..", "changelog", "2027-01-01-circus-gate-in-view.png") });
+
   await capture("one", 0, 0.6, 1);
   await capture("centered", 2, 0, 0);
   await capture("slipping", 2, -0.6, -1);

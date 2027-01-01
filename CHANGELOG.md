@@ -17,6 +17,22 @@
 
 ![A heart stuck in a dirt block](changelog/2027-01-01-dig-heart.png)
 
+### Circus gates stay in view while balancing
+- On Level 15, the last seal before each gate now patrols right next to it, so Henry balances the balls where he can see the gate open.
+- Henry can't shuffle so far left that the gate leaves the screen. If he picks up the last ball farther away, he carries the balls toward the gate and balancing starts there.
+- The status text now says that balancing opens the gate.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-circus-balance.js`.
+
+![The gate opening in view](changelog/2027-01-01-circus-gate-in-view.png)
+
+### Henry stands out more in the casino
+- Level 14 has a faint pale layer, 6% opaque, over the whole background. Henry, the platforms, enemies and bones are drawn on top of it at full strength.
+- Changed `game.js`.
+- Verified with `node --check game.js`, `node tmp/verify-casino.js` and a before and after screenshot.
+
+![Henry in front of the softened casino](changelog/2027-01-01-casino-haze.png)
+
 ## 2026-12-31
 ### A busier, more realistic casino
 - The Level 14 slot machines are now full cabinets with spinning reels, levers, jackpot meters and names: Royal Reels, Jackpot Party, Lucky Ducks, Diamond Dig, Bone Bonanza and Triple Sevens.
