@@ -2869,8 +2869,14 @@ function applyMusicVolume(paused = false) {
   }
 }
 
+// The faint and game over screens stay silent so Die.wav is heard on its own.
+function musicSilenced() {
+  return state.mode === "dead" || state.mode === "gameover";
+}
+
 function startBgMusic() {
   unlockAudio();
+  if (musicSilenced()) return;
   if (capeAmbientAudio) return;
   if ((bgMusic.started && bgMusic.handle) || bgMusic.loadingToken === bgMusic.token) return;
   const token = bgMusic.token;
@@ -3085,6 +3091,10 @@ function stopTornadoSound() {
 function playTornadoSound() {
   if (tornadoAudio) return;
   playBufferedSound("assets/Tornado.wav", { volume: sfxVolume(0.55), loop: true }).then((handle) => {
+    if (musicSilenced()) {
+      handle?.stop();
+      return;
+    }
     tornadoAudio = handle;
   });
 }
@@ -3098,6 +3108,10 @@ function playCapeAmbient() {
   stopCapeAmbient();
   stopBgMusic();
   playBufferedSound("assets/water.wav", { volume: sfxVolume(0.35), loop: true }).then((handle) => {
+    if (musicSilenced()) {
+      handle?.stop();
+      return;
+    }
     capeAmbientAudio = handle;
   });
 }

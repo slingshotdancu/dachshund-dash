@@ -2,6 +2,13 @@
 
 ## 2027-01-01
 
+### Silence behind the faint sound
+- Background music now stays off on the You Fainted and Game Over screens, so the faint sound plays on its own. Before, any key press or tap there started the music again.
+- Cape and tornado loops that were still loading when Henry fainted no longer start either.
+- Music comes back when you continue or restart.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-fainted-silence.js`.
+
 ### Level 11 gets its own music
 - Level 11 (Night) now loops `assets/nightlevel.wav` instead of the classic track.
 - The sound button calls it "Night mix".
