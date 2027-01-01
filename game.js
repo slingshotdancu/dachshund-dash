@@ -445,6 +445,119 @@ function makeLevelTemplate(levelNum) {
   };
 }
 
+// ---- Level 2: the bathtub house ----
+// Two storeys, cut away like a doll's house. Henry climbs the stairs, jumps in the tub halfway
+// along, trudges to the towels soaking wet, and then has the zoomies.
+const HOUSE_WIDTH = 9440;
+const HOUSE_DOWN = 500; // floor heights
+const HOUSE_UP = 60;
+const HOUSE_ROOM_H = 400;
+const HOUSE_SLAB = 40;
+const HOUSE_STAIRS = { x: 2300, steps: 22, run: 44, rise: 20 };
+const HOUSE_STAIRS_END = HOUSE_STAIRS.x + HOUSE_STAIRS.steps * HOUSE_STAIRS.run;
+const HOUSE_WELL_X = 2720; // the floor above the stairs is open from here
+const HOUSE_TUB = { x: 4560, w: 320, rim: 20, top: HOUSE_UP - 80, water: HOUSE_UP - 76, floor: HOUSE_UP - 66 };
+const HOUSE_TOWELS = { x: 6050, w: 180, h: 62 };
+const HOUSE_WET_SPEED = 0.45;
+const HOUSE_WET_JUMP = 0.8;
+const HOUSE_ROLL_TICKS = 130;
+const HOUSE_ZOOM_TICKS = 30 * 60;
+const HOUSE_ZOOM_SPEED = 16;
+// Furniture Henry can stand on: [look, x, floor, width, height of its top above the floor].
+const HOUSE_FURNITURE = [
+  ["sofa", 330, HOUSE_DOWN, 250, 54],
+  ["coffee", 680, HOUSE_DOWN, 150, 56],
+  ["fireplace", 870, HOUSE_DOWN, 240, 200],
+  ["table", 1260, HOUSE_DOWN, 210, 82],
+  ["counter", 1560, HOUSE_DOWN, 360, 92],
+  ["fridge", 1930, HOUSE_DOWN, 108, 212],
+  ["bookcase", 2360, HOUSE_UP, 130, 150],
+  ["console", 3560, HOUSE_UP, 140, 72],
+  ["toilet", 4050, HOUSE_UP, 88, 52],
+  ["vanity", 4210, HOUSE_UP, 170, 90],
+  ["shelf", 5400, HOUSE_UP, 160, 92],
+  ["washer", 5780, HOUSE_UP, 100, 94],
+  ["washer", 5884, HOUSE_UP, 100, 94],
+  ["console", 6760, HOUSE_UP, 140, 72],
+  ["shelf", 7720, HOUSE_UP, 170, 176],
+  ["console", 7960, HOUSE_UP, 140, 72],
+  ["bed", 8830, HOUSE_UP, 300, 66],
+];
+
+function buildHouseLevel() {
+  const down = HOUSE_DOWN;
+  const up = HOUSE_UP;
+  const { x: stairX, steps, run, rise } = HOUSE_STAIRS;
+  const tub = HOUSE_TUB;
+  const mouse = (x, floor, minX, maxX, speed) => ({ kind: "mouse", x, y: floor - 26, w: 38, h: 26, dir: 1, minX, maxX, speed });
+  const vacuum = (x, floor, minX, maxX, speed) => ({ kind: "vacuum", x, y: floor - 24, w: 60, h: 24, dir: -1, minX, maxX, speed });
+  const duck = (x, floor, minX, maxX, speed) => ({ kind: "duck", x, y: floor - 38, w: 42, h: 38, dir: -1, minX, maxX, speed });
+  const bricks = (x, floor, w) => ({ x, y: floor - 14, w, h: 14 });
+  const boxes = (x) => ({ x, y: up - HOUSE_ROOM_H, w: 116, h: HOUSE_ROOM_H, boxes: true });
+  return {
+    id: 2,
+    name: "Level 2",
+    house: true,
+    worldWidth: HOUSE_WIDTH,
+    totalBones: 9,
+    platforms: [
+      { x: 0, y: down, w: stairX, h: 40 },
+      ...Array.from({ length: steps }, (_, i) => ({ x: stairX + i * run, y: down - (i + 1) * rise, w: run, h: 40 + (i + 1) * rise, stair: true })),
+      // Upstairs floor, open above the stairs
+      { x: 0, y: up, w: HOUSE_WELL_X, h: HOUSE_SLAB },
+      { x: HOUSE_STAIRS_END, y: up, w: HOUSE_WIDTH - HOUSE_STAIRS_END, h: HOUSE_SLAB },
+      { x: 0, y: up - HOUSE_ROOM_H - 60, w: HOUSE_WIDTH, h: 60 },
+      // Bathtub: two rims and a raised bottom, so Henry's back shows above the side
+      { x: tub.x, y: tub.top, w: tub.rim, h: 80 },
+      { x: tub.x + tub.w - tub.rim, y: tub.top, w: tub.rim, h: 80 },
+      { x: tub.x + tub.rim, y: tub.floor, w: tub.w - tub.rim * 2, h: 66 },
+      ...HOUSE_FURNITURE.map(([, x, floor, w, h]) => ({ x, y: floor - h, w, h: 14, oneWay: true })),
+      boxes(6480),
+      boxes(7420),
+      boxes(8420),
+    ],
+    spikes: [
+      bricks(610, down, 48), bricks(1110, down, 60), bricks(2090, down, 60),
+      bricks(3430, up, 48),
+      bricks(6960, up, 72), bricks(8140, up, 84),
+    ],
+    enemies: [
+      vacuum(900, down, 700, 1080, 1.5),
+      mouse(1640, down - 92, 1565, 1915, 1.5),
+      vacuum(1800, down, 1500, 2060, 2),
+      mouse(3600, up, 3500, 3860, 1.9),
+      duck(4420, up, 4130, 4520, 1.4),
+      mouse(5480, up, 5350, 5690, 1.1),
+      vacuum(6820, up, 6640, 6930, 2.2),
+      mouse(7180, up, 7060, 7400, 2.4),
+      mouse(7640, up, 7560, 7900, 2.6),
+      vacuum(7860, up, 7560, 8110, 2.4),
+      mouse(8300, up, 8240, 8410, 2),
+      vacuum(8700, up, 8560, 9180, 2.6),
+    ],
+    bones: [
+      { x: 455, y: down - 96, r: 11 },
+      { x: 990, y: down - 238, r: 11 },
+      { x: 1984, y: down - 250, r: 11 },
+      { x: 2880, y: down - 320, r: 11 },
+      { x: 4720, y: up - 140, r: 11 },
+      { x: 5480, y: up - 130, r: 11 },
+      { x: 7250, y: up - 150, r: 11 },
+      { x: 7805, y: up - 214, r: 11 },
+      { x: 8980, y: up - 110, r: 11 },
+    ],
+    hearts: [
+      { x: 1352, y: down - 130, w: 24, h: 24 },
+      { x: 2412, y: up - 190, w: 24, h: 24 }, // across the stairwell, a leap only the zoomies can make
+    ],
+    capes: [],
+    sirens: [],
+    toys: [],
+    finishFlag: { x: 9330, y: up - 80, w: 16, h: 80 },
+    boss: null,
+  };
+}
+
 const LEVELS = [
   {
     id: 1,
@@ -483,54 +596,7 @@ const LEVELS = [
     finishFlag: { x: 2340, y: 420, w: 16, h: 80 },
     boss: null,
   },
-  {
-    id: 2,
-    name: "Level 2",
-    worldWidth: 3000,
-    totalBones: 7,
-    platforms: [
-      { x: 0, y: 500, w: 420, h: 40 },
-      { x: 500, y: 448, w: 170, h: 22 },
-      { x: 760, y: 390, w: 170, h: 22 },
-      { x: 1020, y: 340, w: 190, h: 22 },
-      { x: 1290, y: 390, w: 170, h: 22 },
-      { x: 1540, y: 450, w: 210, h: 22 },
-      { x: 1830, y: 388, w: 210, h: 22 },
-      { x: 2120, y: 332, w: 190, h: 22 },
-      { x: 2400, y: 390, w: 180, h: 22 },
-      { x: 2660, y: 455, w: 180, h: 22 },
-      { x: 2870, y: 500, w: 130, h: 40 },
-    ],
-    spikes: [
-      { x: 430, y: 500, w: 60, h: 24 },
-      { x: 680, y: 500, w: 70, h: 24 },
-      { x: 1210, y: 500, w: 80, h: 24 },
-      { x: 1460, y: 500, w: 70, h: 24 },
-      { x: 2050, y: 500, w: 85, h: 24 },
-      { x: 2580, y: 500, w: 70, h: 24 },
-    ],
-    enemies: [
-      { x: 530, y: 418, w: 38, h: 30, dir: 1, minX: 500, maxX: 660, speed: 2.0 },
-      { x: 1060, y: 310, w: 38, h: 30, dir: -1, minX: 1020, maxX: 1210, speed: 2.2 },
-      { x: 1870, y: 358, w: 38, h: 30, dir: 1, minX: 1830, maxX: 2040, speed: 2.1 },
-      { x: 2430, y: 360, w: 38, h: 30, dir: -1, minX: 2400, maxX: 2580, speed: 2.35 },
-    ],
-    bones: [
-      { x: 320, y: 450, r: 11 },
-      { x: 560, y: 398, r: 11 },
-      { x: 840, y: 340, r: 11 },
-      { x: 1120, y: 290, r: 11 },
-      { x: 1920, y: 338, r: 11 },
-      { x: 2200, y: 282, r: 11 },
-      { x: 2730, y: 408, r: 11 },
-    ],
-    hearts: [{ x: 1700, y: 420, w: 24, h: 24 }],
-    capes: [{ x: 2325, y: 294, w: 28, h: 30 }],
-    sirens: [],
-    toys: [],
-    finishFlag: { x: 2940, y: 420, w: 16, h: 80 },
-    boss: null,
-  },
+  buildHouseLevel(),
   ...Array.from({ length: 18 }, (_, i) => makeLevelTemplate(i + 3)),
 ];
 
@@ -1702,6 +1768,14 @@ function launchStatePowerPreview(level = levelRuntime) {
       label: "Power preview: super bark is ready, and this moon stage uses floatier jumps."
     };
   }
+  if (level?.house) {
+    return {
+      text: "Bark · Zoomies",
+      tone: "boost",
+      meterState: "preview-ready",
+      label: "Power preview: super bark is ready, and a bath followed by the towels gives Henry the zoomies."
+    };
+  }
   if (Array.isArray(level?.capes) && level.capes.length) {
     return {
       text: "Bark · Cape",
@@ -1739,6 +1813,9 @@ function runSummaryPower(level = levelRuntime) {
 
   if (level?.tunnel) {
     parts.push("Dig ↓");
+  } else if (level?.bath) {
+    const { phase, ticks } = level.bath;
+    parts.push(phase === "zoom" ? `Zoomies ${Math.ceil(ticks / 60)}s` : phase === "wet" ? "Soaking wet" : phase === "rolling" ? "Drying off" : "No zoomies");
   } else {
     parts.push(capeLeft > 0 ? `Cape ${Math.ceil(capeLeft / 1000)}s` : "Cape inactive");
   }
@@ -1849,12 +1926,16 @@ function levelSelectGoalPreview(level) {
   };
 }
 
+function spikeNoun(level) {
+  return level.house ? "toy brick pile" : "spike";
+}
+
 function levelSelectHazardText(level) {
   if (!level) return "Hazards: platforming";
 
   const hazards = [];
   if (Array.isArray(level.spikes) && level.spikes.length) {
-    hazards.push(`${level.spikes.length} spike${level.spikes.length === 1 ? "" : "s"}`);
+    hazards.push(`${level.spikes.length} ${spikeNoun(level)}${level.spikes.length === 1 ? "" : "s"}`);
   }
   if (Array.isArray(level.enemies) && level.enemies.length) {
     hazards.push(`${level.enemies.length} ${level.giantEnemies ? "big patrol" : "patrol"}${level.enemies.length === 1 ? "" : "s"}`);
@@ -1880,6 +1961,7 @@ function levelSelectTipText(level) {
   if (!level) return "Tip: finish the warmup and touch the flag";
   if (level.underground) return "Tip: Hold ↓ to dig down, and jump while holding ↓ to dig up. The golden paw is close to the start.";
   if (level.tunnel) return "Tip: Hold ↓ to dig, then add BARK to chew through dirt faster.";
+  if (level.house) return "Tip: Jump in the bathtub, then find the towels. Dry off in them to get the zoomies and smash through the boxes.";
   if (level.water) return "Tip: Paddle up with jump taps, and press ← or → again while swimming for a jetpack thrust.";
   if (level.trampolines?.length) return "Tip: Double jump through paired rings, and press jump as you hit a trampoline to reach the high ones.";
   if (level.moon) return "Tip: Let floaty jumps breathe—tap early and land gently on the next platform.";
@@ -1897,6 +1979,7 @@ function levelSelectFocusPill(level) {
   if (!level) return { icon: "🦴", text: "Path bones", label: "Focus: scoop the bones on your main path" };
   if (level.underground) return { icon: "↕", text: "Dig up + down", label: "Focus: hold down to dig, and jump while holding down to dig up" };
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
+  if (level.house) return { icon: "🛁", text: "Tub, then towels", label: "Focus: jump in the bathtub, then dry off in the towels to get the zoomies" };
   if (level.water) return { icon: "→", text: "Tap twice", label: "Focus: tap jump to swim up, and press left or right again for a jetpack thrust" };
   if (level.trampolines?.length) return { icon: "⤒", text: "Time bounces", label: "Focus: press jump as you hit a trampoline to bounce super high" };
   if (level.moon) return { icon: "◔", text: "Float jumps", label: "Focus: start moon jumps early and land gently" };
@@ -1915,7 +1998,7 @@ function levelSelectHazardPills(level) {
 
   const pills = [];
   if (Array.isArray(level.spikes) && level.spikes.length) {
-    pills.push({ icon: "▲", text: String(level.spikes.length), label: `${level.spikes.length} spike${level.spikes.length === 1 ? "" : "s"}` });
+    pills.push({ icon: "▲", text: String(level.spikes.length), label: `${level.spikes.length} ${spikeNoun(level)}${level.spikes.length === 1 ? "" : "s"}` });
   }
   if (Array.isArray(level.enemies) && level.enemies.length) {
     pills.push({ icon: level.giantEnemies ? "!" : "🐾", text: String(level.enemies.length), label: `${level.enemies.length} ${level.giantEnemies ? "big patrol" : "patrol"}${level.enemies.length === 1 ? "" : "s"}` });
@@ -2012,6 +2095,7 @@ function levelSelectStageText(level) {
 }
 
 function levelSelectStageIcon(level) {
+  if (level?.house) return "🛁";
   const theme = levelSelectThemeKey(level);
   const icons = {
     classic: "★",
@@ -2058,6 +2142,7 @@ function runSummaryTheme(level = levelRuntime) {
   if (level?.windGusts) labels.push("Wind");
   if (level?.storm) labels.push("Storm");
   if (level?.casino) labels.push("Casino");
+  if (level?.house) labels.push("Bath Time");
   if (level?.circus) labels.push("Circus");
   if (level?.underground) labels.push("Underground");
 
@@ -2176,6 +2261,14 @@ function mobileSpecialActionMeta(level) {
       theme: "tunnel",
     };
   }
+  if (level?.house) {
+    return {
+      text: "RUB",
+      caption: "Zoomies stop",
+      ariaLabel: "Hold during the zoomies to stop and rub Henry's face on the carpet.",
+      theme: "default",
+    };
+  }
   if (level?.water) {
     return {
       text: "DIVE",
@@ -2201,6 +2294,14 @@ function desktopSpecialActionMeta(level) {
         ? "Dig controls: hold down to dig through dirt, jump while holding down to dig up, and add bark to chew faster."
         : "Dig controls: hold down to dig through dirt, then add bark to chew faster.",
       theme: "tunnel",
+    };
+  }
+  if (level?.house) {
+    return {
+      label: "Face rub",
+      text: "S / ↓ during the zoomies",
+      ariaLabel: "Face rub controls: hold S or down arrow during the zoomies to stop and rub Henry's face on the carpet.",
+      theme: "default",
     };
   }
   if (level?.water) {
@@ -3306,6 +3407,7 @@ function hydrateLevelRuntime(level) {
     trampolines: (level.trampolines || []).map((t) => ({ ...t, launchedAt: 0, superBounce: false })),
     ballStation: level.ballStation ? { ...level.ballStation } : null,
     mail: level.mailman ? createMailFight() : null,
+    bath: level.house ? createBath() : null,
     lockedGate: level.lockedGate ? { ...level.lockedGate, open: false, openedAt: 0 } : null,
   };
 }
@@ -3383,8 +3485,9 @@ function levelPreviewRows(level) {
   if (level.hearts?.length) pickups.push("heart pickup");
   if (level.capes?.length) pickups.push("super cape");
   if (level.sirens?.length) pickups.push("toy toss");
+  if (level.house) pickups.push("zoomies from the bathtub and towels");
 
-  const threats = ["spikes", "giant corgi patrols"];
+  const threats = level.house ? ["toy bricks", "robot vacuums", "mice"] : ["spikes", "giant corgi patrols"];
   if (level.tunnel) threats.push("dirt walls");
   if (level.sirens?.length) threats.push("siren slowdown");
   if (level.boss) threats.push(level.boss.name);
@@ -3764,6 +3867,8 @@ function followDogWithCamera(level, dog) {
   } else if (level.circus) {
     // The big top is taller than the screen: follow Henry up when a trampoline launches him.
     state.cameraY = Math.min(0, dog.y - CIRCUS_CAMERA_TOP);
+  } else if (level.bath) {
+    followHouseDog(level, dog);
   } else {
     state.cameraY = 0;
   }
@@ -5199,6 +5304,7 @@ function update() {
         dog.facing = 1;
       }
     }
+    if (level.bath) steerBathDog(level.bath, dog);
 
     if (Date.now() < state.sirenSlowUntil) {
       dog.vx *= SIREN_SLOW_FACTOR;
@@ -5214,7 +5320,7 @@ function update() {
     const circusBalancing = Boolean(circusActiveSealGate(level)?.balancing);
     if (circusBalancing) dog.vx *= CIRCUS_SHUFFLE_FACTOR;
 
-    const noMovementInput = !circusBalancing && !state.keys.left && !state.keys.right && !state.keys.jump && !state.keys.down && !windActive;
+    const noMovementInput = !circusBalancing && (!level.bath || level.bath.phase === "dry") && !state.keys.left && !state.keys.right && !state.keys.jump && !state.keys.down && !windActive;
     if (noMovementInput && dog.onGround) {
       if (Date.now() > state.idleNextWagAt) {
         state.idleWagUntil = Date.now() + 1400;
@@ -5266,7 +5372,7 @@ function update() {
   const hasBufferedJump = now <= state.jumpBufferedUntil;
   const canUseGroundJump = dog.onGround || (now - state.lastGroundedAt) <= COYOTE_TIME_MS;
   if (!waterMode && !capeActive && hasBufferedJump && canUseGroundJump && now >= state.hitControlLockUntil) {
-    dog.vy = JUMP_VELOCITY * (level.moon ? MOON_JUMP_VELOCITY_FACTOR : 1);
+    dog.vy = JUMP_VELOCITY * (level.moon ? MOON_JUMP_VELOCITY_FACTOR : isSoggy(level) ? HOUSE_WET_JUMP : 1);
     dog.onGround = false;
     state.superJumpUsed = false;
     state.airJumpsUsed = 0;
@@ -5283,7 +5389,7 @@ function update() {
   const newJumpTap = state.lastJumpTapAt > state.lastAirJumpConsumedAt;
   const nearApex = dog.vy > -2; // wait until upward velocity has nearly ended (close to peak)
   if (!waterMode && !dog.onGround && newJumpTap && state.airJumpsUsed < 1 && nearApex) {
-    dog.vy = JUMP_VELOCITY * (level.moon ? MOON_JUMP_VELOCITY_FACTOR : 1);
+    dog.vy = JUMP_VELOCITY * (level.moon ? MOON_JUMP_VELOCITY_FACTOR : isSoggy(level) ? HOUSE_WET_JUMP : 1);
     state.airJumpsUsed += 1;
     state.lastAirJumpConsumedAt = state.lastJumpTapAt;
     state.superJumpUsed = true; // prevent super-jump float chaining
@@ -5293,7 +5399,7 @@ function update() {
   }
 
   // Super jump: keep holding jump to trigger a second, stronger lift while rising.
-  if (!waterMode && !capeActive && state.keys.jump && state.jumpHeld && !dog.onGround && !state.superJumpUsed) {
+  if (!waterMode && !capeActive && state.keys.jump && state.jumpHeld && !dog.onGround && !state.superJumpUsed && !isSoggy(level)) {
     const heldLongEnough = state.jumpHoldStartedAt && (Date.now() - state.jumpHoldStartedAt) >= SUPER_JUMP_MIN_ASCENT_MS;
     if (heldLongEnough && dog.vy < 0) {
       dog.vy += SUPER_JUMP_BOOST;
@@ -5328,9 +5434,15 @@ function update() {
 
   dog.x += dog.vx;
   dog.x = Math.max(0, Math.min(level.worldWidth - dog.w, dog.x));
+  const walking = dog.onGround;
+  if (level.bath) {
+    smashHouseBoxes(level, dog);
+    climbHouseStairs(level, dog);
+  }
 
   dog.y += dog.vy * riseFactor;
   landOnPlatforms(level, dog);
+  if (level.bath && walking) descendHouseStairs(level, dog);
 
   const collapsedCloud = updateCloudPlatforms(level, now, state.supportingPlatform || null);
   if (collapsedCloud) {
@@ -5345,6 +5457,7 @@ function update() {
   keepInsideWater(level, dog, now);
   standOnScreenBottom(level, dog, now);
   updateCircusHazards(level, now);
+  if (level.bath) updateBath(level, dog);
 
   if (dog.onGround) state.airJumpsUsed = 0;
 
@@ -5477,7 +5590,12 @@ function update() {
       } else if (state.rainbowInvincible) {
         defeatEnemy(e, dog.facing * 1.2);
         playKillSound();
-      } else {
+      } else if (hasZoomies(level)) {
+        defeatEnemy(e, (Math.sign(dog.vx) || dog.facing) * 9);
+        e.vy = -9;
+        playKillSound();
+        statusEl.textContent = `${level.name}: Bowled over!`;
+      } else if (level.bath?.phase !== "rolling") {
         takeHit("You bumped an enemy!");
       }
     }
@@ -5499,7 +5617,9 @@ function update() {
   });
 
   for (const s of level.spikes) {
-    if (intersects(dog, s)) takeHit("Ouch, spikes!");
+    if (!intersects(dog, s)) continue;
+    if (hasZoomies(level)) scatterToyBricks(level, s, dog);
+    else takeHit(level.house ? "Ouch, toy bricks!" : "Ouch, spikes!");
   }
   for (const pool of level.lavaPools || []) {
     if (intersects(dog, pool)) takeHit("Too hot! Lava!");
@@ -8410,6 +8530,11 @@ function drawParallax() {
     return;
   }
 
+  if (level.house) {
+    drawHouse(level);
+    return;
+  }
+
   if (level.casino) {
     drawCasinoBackdrop(cam);
     return;
@@ -8915,6 +9040,10 @@ function roundedRect(x, y, w, h, r) {
 }
 
 function drawPlatform(p) {
+  if (levelRuntime.house) {
+    if (p.boxes && p.active) drawHouseBoxes(p);
+    return; // floors, stairs and furniture are part of the house
+  }
   if (levelRuntime.underground && p.dugOut) {
     // A dug cell is an open tunnel.
     ctx.fillStyle = "#4a3120";
@@ -9989,6 +10118,16 @@ function drawEnemy(e) {
     return;
   }
 
+  if (e.kind === "vacuum") {
+    villainFrame(e, 60, 24, e.dir, () => drawVacuumFigure(phase, isDying));
+    return;
+  }
+
+  if (e.kind === "duck") {
+    villainFrame(e, 42, 38, e.dir, () => drawDuckFigure(phase, isDying));
+    return;
+  }
+
   villainFrame(e, 64, 40, e.dir, () =>
     drawCorgiFigure({
       fur: isDying ? "#a7683a" : e.giant ? "#cf6b2c" : "#e0863a",
@@ -10279,6 +10418,8 @@ function drawHenryFigure(opts) {
     helmet = false,
     barkFlash = false,
     sneezing = false,
+    wet = false,
+    rub = null, // face down on the carpet: the phase of the rubbing
     now = Date.now(),
   } = opts;
   const upright = pose === "upright";
@@ -10306,6 +10447,23 @@ function drawHenryFigure(opts) {
     legs.farFront = -1.05 - Math.sin(runPhase) * 0.95;
     legs.nearFront = -1.05 + Math.sin(runPhase) * 0.95;
   }
+  if (rub !== null) {
+    legs.farBack = -0.5;
+    legs.nearBack = -0.25 + Math.sin(rub) * 0.12;
+    legs.farFront = -1.5;
+    legs.nearFront = -1.25 + Math.sin(rub) * 0.25;
+  }
+  const hindLeg = (hipX, hipY, angle, far) => {
+    ctx.save();
+    if (rub !== null) {
+      // Rump in the air, so the hind legs stretch to reach the floor.
+      ctx.translate(hipX, hipY);
+      ctx.scale(1.1, 1.75);
+      ctx.translate(-hipX, -hipY);
+    }
+    henryLeg(hipX, hipY, angle, far, pajamas);
+    ctx.restore();
+  };
   const frontLeg = (hipX, hipY, angle, far) => {
     ctx.save();
     if (dig) {
@@ -10329,11 +10487,16 @@ function drawHenryFigure(opts) {
     ctx.translate(-12, -26);
   }
   ctx.translate(0, bob);
+  if (rub !== null) {
+    ctx.translate(54, 38);
+    ctx.rotate(0.34);
+    ctx.translate(-54, -34);
+  }
 
   // ---- Tail: feathered plume ----
   ctx.save();
   ctx.translate(5, 12);
-  ctx.rotate(-0.15 + wag * 0.6 + (airborne ? 0.25 : 0));
+  ctx.rotate(-0.15 + wag * 0.6 + (airborne ? 0.25 : 0) - (wet ? 0.95 : 0));
   henryFill(() => {
     ctx.moveTo(2, -3);
     ctx.bezierCurveTo(-5, -4, -11, -8, -15, -15);
@@ -10347,7 +10510,7 @@ function drawHenryFigure(opts) {
 
   // ---- Far legs ----
   if (!upright && !dead) {
-    henryLeg(14, 23, legs.farBack, true, pajamas);
+    hindLeg(14, 23, legs.farBack, true);
     frontLeg(49, 23, legs.farFront, true);
   } else if (dead || upright) {
     henryLeg(49, 23, upright ? -1.2 : 0, true, pajamas);
@@ -10403,7 +10566,7 @@ function drawHenryFigure(opts) {
 
   // ---- Near legs ----
   if (!upright && !dead) {
-    henryLeg(18, 24, legs.nearBack, false, pajamas);
+    hindLeg(18, 24, legs.nearBack, false);
     frontLeg(52, 24, legs.nearFront, false);
   } else {
     henryLeg(53, 23, upright ? -1.5 : 0.1, false, pajamas);
@@ -10440,7 +10603,33 @@ function drawHenryFigure(opts) {
     ctx.stroke();
   }
 
+  if (wet) {
+    // Soaked coat: clumped, shiny strands
+    ctx.strokeStyle = "rgba(150, 205, 240, 0.6)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (const [x, y, long] of [[12, 14, 7], [18, 19, 8], [24, 13, 5], [29, 18, 9], [36, 14, 6], [41, 20, 7], [47, 13, 6]]) {
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - 1, y + long * 0.6, x - 4, y + long);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(214, 240, 255, 0.9)";
+    ctx.beginPath();
+    ctx.moveTo(15, 11.5);
+    ctx.quadraticCurveTo(24, 9.6, 33, 10);
+    ctx.stroke();
+    ctx.strokeStyle = HENRY_OUTLINE;
+    ctx.lineWidth = 1.6;
+  }
+
   // ---- Head ----
+  ctx.save();
+  if (wet || rub !== null) {
+    ctx.translate(56, 12);
+    ctx.rotate(wet ? 0.3 : 0.3 + Math.sin(rub) * 0.3);
+    if (rub !== null) ctx.scale(1, 0.86 + Math.cos(rub) * 0.14); // the cheek squashes as it turns
+    ctx.translate(-56, -12);
+  }
   // Skull
   henryFill(() => {
     ctx.ellipse(63, 7, 10.5, 9, 0, 0, Math.PI * 2);
@@ -10490,7 +10679,7 @@ function drawHenryFigure(opts) {
     ctx.stroke();
     ctx.strokeStyle = HENRY_OUTLINE;
     ctx.lineWidth = 1.6;
-  } else if (sneezing) {
+  } else if (sneezing || rub !== null) {
     ctx.strokeStyle = "#fdf6e8";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -10511,6 +10700,13 @@ function drawHenryFigure(opts) {
     ctx.beginPath();
     ctx.arc(70.8, 5.3, 0.9, 0, Math.PI * 2);
     ctx.fill();
+    if (wet) {
+      // Unimpressed: a heavy eyelid
+      ctx.fillStyle = HENRY_FUR_HI;
+      ctx.beginPath();
+      ctx.ellipse(69, 5.6, 3.5, 3.8, 0.15, Math.PI, 0);
+      ctx.fill();
+    }
   }
 
   // Nose
@@ -10570,6 +10766,7 @@ function drawHenryFigure(opts) {
   ctx.quadraticCurveTo(0.5, 13, 1.5, 18);
   ctx.stroke();
   ctx.restore();
+  ctx.restore(); // head
   ctx.strokeStyle = HENRY_OUTLINE;
   ctx.lineWidth = 1.6;
 
@@ -10867,6 +11064,7 @@ function drawDisguised(dog, paint) {
 
 function drawDachshund(dog) {
   if (drawDisguised(dog, () => drawDachshund(dog))) return;
+  if (levelRuntime.bath && state.mode !== "celebrating" && drawBathDog(levelRuntime.bath, dog)) return;
   const x = dog.x;
   const now = Date.now();
   const celebrating = state.mode === "celebrating" && !state.finishLanding;
@@ -11904,6 +12102,7 @@ function drawOverlay() {
     ctx.textAlign = "center";
     drawSausageText(levelRuntime.name, canvas.width / 2, canvas.height / 2 + 8, 82);
     const tags = [];
+    if (levelRuntime.house) tags.push("Bath Time");
     if (levelRuntime.water) tags.push("Swim");
     if (levelRuntime.moon) tags.push("Moon");
     if (levelRuntime.cloud) tags.push("Clouds");
@@ -12460,7 +12659,10 @@ function render() {
     ctx.fill();
   }
   if (state.swimBubbles.length) drawSwimBubbles(now);
-  for (const s of level.spikes) drawSpike(s);
+  for (const s of level.spikes) {
+    if (level.house) drawToyBricks(s);
+    else drawSpike(s);
+  }
   for (const b of level.bones) drawBone(b);
   for (const pw of level.paws || []) if (!pw.taken) drawGiantPaw(pw, Date.now());
   for (const h of level.hearts || []) drawHeartPickup(h);
@@ -12485,6 +12687,7 @@ function render() {
     drawMailEffects(level);
   } else if (lair) drawWithLairRim(state.dog, () => drawCircusAwareDog(level));
   else if (!isLevelDark(level, now)) drawCircusAwareDog(level);
+  if (level.bath) drawBathFront(level, now);
   drawHeadBump(now);
   drawCircusHoopFronts(level, now);
   drawCircusBallAndTimer(level, now);
@@ -12558,6 +12761,8 @@ function render() {
 
   drawMobilePortalChip();
   drawMobileTouchGuide();
+
+  if (level.bath) drawBathHUD(level.bath);
 
   if (level.mail) {
     drawMailHUD(level);
@@ -12784,6 +12989,1324 @@ function render() {
   }
 
   ctx.restore();
+}
+
+// ---- Level 2: bath, towels and zoomies ----
+// The timers count updates, so they stop while the game is paused.
+function createBath() {
+  return {
+    phase: "dry", // dry | wet | rolling | zoom
+    ticks: 0, // left in the current phase
+    clock: 0,
+    inTub: false,
+    rubbing: false,
+    cameraFloor: HOUSE_DOWN,
+    lead: 0.35, // how far across the screen Henry runs
+    lift: 0, // smooths the hop from one stair to the next
+    ripple: 0,
+    bits: [], // drops, suds, carpet fluff, cardboard, towels
+    puddles: [],
+    hintAt: 0,
+  };
+}
+
+function isSoggy(level) {
+  return level.bath?.phase === "wet" || level.bath?.phase === "rolling";
+}
+
+function hasZoomies(level) {
+  return level.bath?.phase === "zoom";
+}
+
+function houseTone(...args) {
+  if (!AUDIO.muted) tone(...args);
+}
+
+function steerBathDog(bath, dog) {
+  if (bath.phase === "wet") {
+    dog.vx *= HOUSE_WET_SPEED;
+  } else if (bath.phase === "rolling") {
+    const center = HOUSE_TOWELS.x + HOUSE_TOWELS.w / 2 - dog.w / 2;
+    dog.vx = Math.max(-5, Math.min(5, (center - dog.x) * 0.2));
+    state.jumpBufferedUntil = 0;
+    state.lastAirJumpConsumedAt = state.lastJumpTapAt;
+  } else if (bath.phase === "zoom") {
+    dog.vx = state.keys.down ? 0 : Math.sign(dog.vx) * HOUSE_ZOOM_SPEED;
+  }
+}
+
+function addHouseBit(bath, kind, x, y, vx, vy, life, extra = {}) {
+  if (bath.bits.length > 320) bath.bits.shift();
+  bath.bits.push({ kind, x, y, vx, vy, life, age: 0, spin: Math.random() * 6, turn: (Math.random() - 0.5) * 0.4, size: 1, ...extra });
+}
+
+function smashHouseBoxes(level, dog) {
+  if (!hasZoomies(level) || !dog.vx) return;
+  for (const p of level.platforms) {
+    if (!p.boxes || !p.active || !intersects(dog, p)) continue;
+    p.active = false;
+    const dir = Math.sign(dog.vx);
+    for (let i = 0; i < 46; i++) {
+      addHouseBit(level.bath, "box", p.x + Math.random() * p.w, p.y + 60 + Math.random() * (p.h - 60), dir * (4 + Math.random() * 14), -7 + Math.random() * 7, 90, {
+        size: 8 + Math.random() * 20,
+        color: ["#d6a266", "#c48d50", "#e5b97e"][i % 3],
+      });
+    }
+    state.shakeUntil = Date.now() + 260;
+    state.shakeIntensity = 7;
+    playKillSound();
+    houseTone(150, 220, "sawtooth", 0.05, 50);
+    statusEl.textContent = `${level.name}: CRASH! Right through the boxes!`;
+  }
+}
+
+function scatterToyBricks(level, pile, dog) {
+  level.spikes = level.spikes.filter((s) => s !== pile);
+  for (let i = 0; i < 14; i++) {
+    addHouseBit(level.bath, "brick", pile.x + Math.random() * pile.w, pile.y, (Math.sign(dog.vx) || 1) * (3 + Math.random() * 12), -5 - Math.random() * 8, 80, {
+      size: 9,
+      color: TOY_BRICK_COLORS[i % TOY_BRICK_COLORS.length],
+    });
+  }
+  houseTone(900, 90, "square", 0.02, 500);
+}
+
+// The stairs are real steps, but low enough that Henry trots up and down without jumping.
+function climbHouseStairs(level, dog) {
+  if (dog.vy < 0) return;
+  const feet = dog.y + dog.h;
+  let top = feet;
+  for (const p of level.platforms) {
+    if (p.stair && p.y < top && feet - p.y <= HOUSE_STAIRS.rise + 4 && intersects(dog, p)) top = p.y;
+  }
+  // The top step meets the upstairs floor.
+  if (top === feet) return;
+  level.bath.lift += feet - top;
+  dog.y = top - dog.h;
+  dog.vy = 0;
+}
+
+function descendHouseStairs(level, dog) {
+  if (dog.onGround || dog.vy < 0) return;
+  const feet = dog.y + dog.h;
+  let step = null;
+  for (const p of level.platforms) {
+    if (!isPlatformSolid(p) || p.oneWay || dog.x >= p.x + p.w || dog.x + dog.w <= p.x) continue;
+    if (p.y >= feet - 1 && p.y - feet <= HOUSE_STAIRS.rise + 2 && (!step || p.y < step.y)) step = p;
+  }
+  if (!step) return;
+  level.bath.lift -= step.y - feet;
+  dog.y = step.y - dog.h;
+  dog.vy = 0;
+  dog.onGround = true;
+  state.lastGroundedAt = Date.now();
+  state.superJumpUsed = false;
+  state.supportingPlatform = step;
+}
+
+function splashInTub(level, dog) {
+  const bath = level.bath;
+  const cx = dog.x + dog.w / 2;
+  for (let i = 0; i < 44; i++) {
+    addHouseBit(bath, "drop", cx + (Math.random() - 0.5) * 90, HOUSE_TUB.water, (Math.random() - 0.5) * 11, -4 - Math.random() * 9, 70, { size: 2.5 + Math.random() * 3.5 });
+  }
+  for (let i = 0; i < 16; i++) {
+    addHouseBit(bath, "suds", cx + (Math.random() - 0.5) * 200, HOUSE_TUB.water - 6, (Math.random() - 0.5) * 3, -1 - Math.random() * 2.5, 110, { size: 4 + Math.random() * 8 });
+  }
+  bath.ripple = 1;
+  houseTone(520, 260, "sawtooth", 0.035, 90);
+  setTimeout(() => houseTone(300, 200, "triangle", 0.04, 700), 110);
+}
+
+function updateBath(level, dog) {
+  const bath = level.bath;
+  const towels = HOUSE_TOWELS;
+  const cx = dog.x + dog.w / 2;
+  const feet = dog.y + dog.h;
+  bath.clock += 1;
+  bath.lift *= 0.72;
+  bath.ripple *= 0.96;
+
+  const inTub = cx > HOUSE_TUB.x + 10 && cx < HOUSE_TUB.x + HOUSE_TUB.w - 10 && feet > HOUSE_TUB.water + 2 && feet <= HOUSE_UP;
+  if (inTub && !bath.inTub) {
+    splashInTub(level, dog);
+    if (bath.phase !== "wet") {
+      bath.phase = "wet";
+      state.superJumpFloatUntil = 0;
+      statusEl.textContent = `${level.name}: Soaking wet! Henry hates this. Find the towels!`;
+    }
+  }
+  bath.inTub = inTub;
+  if (inTub && bath.clock % 9 === 0) {
+    addHouseBit(bath, "suds", HOUSE_TUB.x + 40 + Math.random() * (HOUSE_TUB.w - 80), HOUSE_TUB.water - 8, (Math.random() - 0.5) * 0.8, -0.6 - Math.random(), 120, { size: 3 + Math.random() * 6 });
+  }
+
+  if (bath.phase === "wet" && !inTub) {
+    if (bath.clock % 2 === 0) {
+      addHouseBit(bath, "drop", dog.x + 6 + Math.random() * (dog.w - 8), dog.y + dog.h * (0.45 + Math.random() * 0.4), (Math.random() - 0.5) * 0.8, 0.4, 60, { size: 2 + Math.random() * 1.6 });
+    }
+    if (dog.onGround && bath.clock % 16 === 0) {
+      bath.puddles.push({ x: cx + (Math.random() - 0.5) * 30, y: feet, r: 11 + Math.random() * 13, age: 0 });
+      if (dog.vx) houseTone(190, 60, "triangle", 0.02, 120);
+    }
+    if (feet > HOUSE_UP - towels.h && feet <= HOUSE_UP && cx > towels.x + 15 && cx < towels.x + towels.w - 15) {
+      bath.phase = "rolling";
+      bath.ticks = HOUSE_ROLL_TICKS;
+      bath.puddles = [];
+      dog.vy = -8;
+      dog.onGround = false;
+      statusEl.textContent = `${level.name}: Towels! Roll, Henry, roll!`;
+    }
+  } else if (bath.phase === "rolling") {
+    bath.ticks -= 1;
+    if (bath.clock % 5 === 0) {
+      addHouseBit(bath, "drop", cx + (Math.random() - 0.5) * 60, dog.y + 10, (Math.random() - 0.5) * 9, -3 - Math.random() * 4, 50, { size: 2.4 });
+    }
+    if (bath.clock % 22 === 0) {
+      addHouseBit(bath, "towel", cx + (Math.random() - 0.5) * 80, dog.y, (Math.random() - 0.5) * 5, -6 - Math.random() * 3, 80, { size: 26, color: HOUSE_TOWEL_COLORS[Math.floor(Math.random() * HOUSE_TOWEL_COLORS.length)] });
+      houseTone(260 + Math.random() * 120, 90, "triangle", 0.03, 420);
+    }
+    if (bath.ticks <= 0) {
+      bath.phase = "zoom";
+      bath.ticks = HOUSE_ZOOM_TICKS;
+      playShortBarkSound();
+      houseTone(260, 420, "sawtooth", 0.035, 1500);
+      statusEl.textContent = `${level.name}: ZOOMIES! Run with ← →, hold ↓ to rub his face on the carpet`;
+    }
+  } else if (bath.phase === "zoom") {
+    bath.ticks -= 1;
+    const running = Math.abs(dog.vx) > 1;
+    bath.rubbing = !running && dog.onGround;
+    if (running && dog.onGround) {
+      for (let i = 0; i < 2; i++) {
+        addHouseBit(bath, "fluff", cx - Math.sign(dog.vx) * 30, feet - 3, -Math.sign(dog.vx) * Math.random() * 3, -0.6 - Math.random() * 1.8, 34, { size: 4 + Math.random() * 7, color: "#f4e6cf" });
+      }
+    } else if (bath.rubbing && bath.clock % 3 === 0) {
+      addHouseBit(bath, "fluff", cx + dog.facing * (44 + Math.random() * 16), feet - 3, (Math.random() - 0.5) * 4, -1 - Math.random() * 2, 30, { size: 2 + Math.random() * 4, color: Math.random() > 0.5 ? "#d98a80" : "#f4e6cf" });
+      if (bath.clock % 9 === 0) houseTone(150 + Math.random() * 90, 50, "sawtooth", 0.012, 110);
+    }
+    if (bath.ticks <= 0) {
+      bath.phase = "dry";
+      const blocked = level.platforms.some((p) => p.boxes && p.active);
+      statusEl.textContent = `${level.name}: The zoomies wore off. ${blocked ? "Back to the tub for more!" : "Good dog."}`;
+    }
+  }
+  if (bath.phase !== "zoom") bath.rubbing = false;
+
+  if (bath.phase !== "zoom" && bath.clock > bath.hintAt) {
+    const reach = { x: dog.x - 4, y: dog.y, w: dog.w + 8, h: dog.h };
+    if (level.platforms.some((p) => p.boxes && p.active && intersects(reach, p))) {
+      bath.hintAt = bath.clock + 120;
+      statusEl.textContent = `${level.name}: The boxes won't budge. Only the zoomies can smash them: tub first, then towels!`;
+    }
+  }
+
+  for (const bit of bath.bits) {
+    bit.age += 1;
+    bit.x += bit.vx;
+    bit.y += bit.vy;
+    bit.spin += bit.turn;
+    if (bit.kind === "suds" || bit.kind === "fluff") bit.vx *= 0.96;
+    else bit.vy += bit.kind === "towel" ? 0.22 : 0.42;
+    if (bit.kind === "drop" && bit.vy > 0 && bit.y > houseFloorUnder(bit.x, bit.y)) bit.age = bit.life;
+  }
+  bath.bits = bath.bits.filter((bit) => bit.age < bit.life);
+  for (const puddle of bath.puddles) puddle.age += 1;
+  bath.puddles = bath.puddles.filter((puddle) => puddle.age < 420);
+}
+
+function houseFloorUnder(x, y) {
+  if (y <= HOUSE_UP + 12 && (x < HOUSE_WELL_X || x > HOUSE_STAIRS_END)) return HOUSE_UP;
+  return x > HOUSE_STAIRS.x ? houseStairLine(x) : HOUSE_DOWN;
+}
+
+// The slope through the front edges of the steps
+function houseStairLine(x) {
+  const along = Math.max(0, Math.min(HOUSE_STAIRS_END, x) - HOUSE_STAIRS.x);
+  return HOUSE_DOWN - (along * HOUSE_STAIRS.rise) / HOUSE_STAIRS.run;
+}
+
+function followHouseDog(level, dog) {
+  const bath = level.bath;
+  const feet = dog.y + dog.h;
+  if (dog.onGround) bath.cameraFloor = feet <= HOUSE_UP ? HOUSE_UP : state.supportingPlatform?.stair ? feet : HOUSE_DOWN;
+  state.cameraY += (bath.cameraFloor - HOUSE_DOWN - state.cameraY) * 0.16;
+  if (Math.abs(bath.cameraFloor - HOUSE_DOWN - state.cameraY) < 0.5) state.cameraY = bath.cameraFloor - HOUSE_DOWN;
+  state.cameraY = Math.max(dog.y + dog.h + 40 - canvas.height, Math.min(dog.y - 90, state.cameraY));
+  state.cameraY = Math.max(HOUSE_UP - HOUSE_DOWN, Math.min(0, state.cameraY));
+  // Zooming left, look further left.
+  bath.lead += ((hasZoomies(level) && dog.facing < 0 ? 0.57 : 0.35) - bath.lead) * 0.08;
+  state.cameraX = Math.max(0, Math.min(level.worldWidth - canvas.width, dog.x - canvas.width * bath.lead));
+}
+
+// Draws Henry for every phase but the dry one. Returns false when the normal drawing should run.
+function drawBathDog(bath, dog) {
+  const now = Date.now();
+  const zooming = bath.phase === "zoom" && Math.abs(dog.vx) > 1;
+  const onStairs = dog.onGround && dog.x + dog.w > HOUSE_STAIRS.x && dog.x < HOUSE_STAIRS_END && dog.y + dog.h > HOUSE_UP - 1;
+  if (bath.phase === "dry" && !onStairs && Math.abs(bath.lift) < 0.5) return false;
+
+  ctx.save();
+  if (now < state.invulnerableUntil && Math.floor(now / 80) % 2 === 0) ctx.globalAlpha *= 0.45;
+  ctx.translate(dog.x + dog.w / 2, dog.y + dog.h + bath.lift);
+  if (onStairs) {
+    const left = houseStairLine(dog.x + 10);
+    const right = houseStairLine(dog.x + dog.w - 10);
+    ctx.translate(dog.w / 2, -4);
+    ctx.rotate(Math.atan2(right - left, dog.w - 20));
+    ctx.translate(-dog.w / 2, 0);
+  }
+  ctx.scale(dog.facing < 0 ? -1 : 1, 1);
+
+  const figure = {
+    runPhase: bath.clock * (bath.phase === "wet" ? 0.17 : 0.33),
+    moving: Math.abs(dog.vx) > 0.05,
+    airborne: !dog.onGround,
+    vy: dog.vy,
+    barkFlash: now < state.combat.barkFlashUntil,
+    now,
+  };
+  if (zooming) {
+    drawZoomBlur(bath, dog, figure);
+  } else if (bath.phase === "rolling") {
+    // On his back, wriggling
+    const t = bath.clock;
+    const settled = dog.onGround;
+    ctx.translate(Math.sin(t * 0.3) * 9, settled ? -27 : -18);
+    ctx.rotate(Math.sin(t * 0.3 + 1) * 0.28);
+    ctx.scale(1, settled ? (Math.sin(t * 0.14) > -0.75 ? -1 : 1) : Math.cos(t * 0.4));
+    ctx.translate(-dog.w / 2, -18);
+    drawHenryFigure({ ...figure, runPhase: t * 0.7, moving: true, airborne: false, wet: bath.ticks > HOUSE_ROLL_TICKS * 0.4, sneezing: false, wag: Math.sin(t * 0.9) });
+  } else if (bath.rubbing) {
+    const t = bath.clock * 0.62;
+    ctx.translate(Math.sin(t) * 7 - dog.w / 2, -dog.h);
+    drawHenryFigure({ ...figure, moving: false, airborne: false, rub: t, wag: Math.sin(bath.clock * 1.1) * 1.1 });
+  } else {
+    // A full-body shiver now and then while he is soaked
+    const shiver = bath.phase === "wet" && bath.clock % 110 < 26 ? Math.sin(bath.clock * 2.2) * 1.8 : 0;
+    ctx.translate(shiver - dog.w / 2, -dog.h);
+    drawHenryFigure({ ...figure, wet: bath.phase === "wet", wag: now < state.barkWagUntil ? Math.sin(now * 0.11) : 0 });
+  }
+  ctx.restore();
+  return true;
+}
+
+// Henry at full tilt: the figure is painted once, then smeared along his path.
+let zoomFigure = null;
+function drawZoomBlur(bath, dog, figure) {
+  const pad = 30;
+  const w = dog.w + pad * 2;
+  const h = dog.h + pad * 2;
+  zoomFigure ||= document.createElement("canvas");
+  zoomFigure.width = w * 2;
+  zoomFigure.height = h * 2;
+  const screen = ctx;
+  ctx = zoomFigure.getContext("2d");
+  ctx.scale(2, 2);
+  ctx.translate(pad, pad);
+  drawHenryFigure({ ...figure, runPhase: bath.clock * 1.9, moving: true });
+  ctx = screen;
+
+  const alpha = ctx.globalAlpha;
+  // Long streaks of coat colour behind him
+  [["#211a17", -27, 9, 210], ["#4a382e", -19, 7, 250], ["#b8763a", -13, 4, 180], ["#211a17", -8, 5, 220], ["#d89a55", -25, 2.5, 150]].forEach(([color, y, thick, long], i) => {
+    const reach = long * (0.8 + 0.2 * Math.sin(bath.clock * 0.9 + i * 2));
+    const g = ctx.createLinearGradient(25, 0, -reach, 0);
+    g.addColorStop(0, color);
+    g.addColorStop(1, `${color}00`);
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(25, y - thick / 2);
+    ctx.quadraticCurveTo(-reach * 0.5, y - thick / 2 + Math.sin(bath.clock * 0.7 + i) * 4, -reach, y);
+    ctx.quadraticCurveTo(-reach * 0.5, y + thick / 2, 25, y + thick / 2);
+    ctx.fill();
+  });
+  for (let i = 27; i >= 0; i--) {
+    const stretch = 1.15 + i * 0.015;
+    ctx.globalAlpha = alpha * 0.17 * (1 - i / 32);
+    ctx.drawImage(zoomFigure, -w / 2 - i * 4 + 14 - (w * (stretch - 1)) / 2, -dog.h - pad + Math.sin(bath.clock * 1.7 + i) * 1.5, w * stretch, h);
+  }
+  // Legs going too fast to see
+  ctx.lineCap = "round";
+  for (const x of [-26, 22]) {
+    for (let i = 0; i < 3; i++) {
+      const a = bath.clock * 1.3 + i * 2.1;
+      ctx.globalAlpha = alpha * 0.5;
+      ctx.strokeStyle = i ? "#211a17" : "#d89a55";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(x, -7, 17, 7, 0, a, a + 1.5);
+      ctx.stroke();
+    }
+  }
+  // Speed lines
+  ctx.globalAlpha = alpha * 0.75;
+  ctx.strokeStyle = "#fffaf0";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const y = -44 + i * 8.5;
+    const start = -60 - ((bath.clock * 23 + i * 61) % 130);
+    ctx.moveTo(start, y);
+    ctx.lineTo(start - 46 - i * 6, y);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = alpha;
+}
+
+function drawBathBit(bit) {
+  const left = 1 - bit.age / bit.life;
+  ctx.save();
+  ctx.translate(bit.x, bit.y);
+  ctx.globalAlpha = Math.min(1, left * 2.5);
+  if (bit.kind === "drop") {
+    ctx.fillStyle = "#6cc5f5";
+    ctx.strokeStyle = "rgba(24, 84, 130, 0.8)";
+    ctx.lineWidth = 1;
+    ctx.rotate(Math.atan2(bit.vy, bit.vx) - Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(0, -bit.size * 1.9);
+    ctx.quadraticCurveTo(bit.size * 1.2, 0, 0, bit.size);
+    ctx.quadraticCurveTo(-bit.size * 1.2, 0, 0, -bit.size * 1.9);
+    ctx.fill();
+    ctx.stroke();
+  } else if (bit.kind === "suds") {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.strokeStyle = "rgba(120, 180, 220, 0.9)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, bit.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    casinoDot(ctx, -bit.size * 0.35, -bit.size * 0.35, bit.size * 0.22, bit.size * 0.22, "#ffffff");
+  } else if (bit.kind === "fluff") {
+    ctx.globalAlpha *= 0.7;
+    casinoDot(ctx, 0, 0, bit.size * (1.5 - left * 0.5), bit.size * (1.3 - left * 0.5), bit.color);
+  } else {
+    ctx.rotate(bit.spin);
+    const w = bit.size;
+    const h = bit.kind === "box" ? bit.size * 0.7 : bit.kind === "towel" ? bit.size * 0.8 : 7;
+    casinoBox(ctx, -w / 2, -h / 2, w, h, bit.kind === "towel" ? 7 : 1.5, bit.color, MAIL_ART_OUTLINE, 1.6);
+  }
+  ctx.restore();
+}
+
+// Everything that belongs in front of Henry: the side of the tub, the towels he is buried in, drops.
+function drawBathFront(level, now) {
+  const bath = level.bath;
+  drawTubFront(bath, now);
+  drawTowelPile(bath, true);
+  if (state.mode !== "celebrating") for (const bit of bath.bits) drawBathBit(bit);
+}
+
+function drawBathHUD(bath) {
+  if (state.mode !== "playing" || bath.phase === "dry") return;
+  const zoom = bath.phase === "zoom";
+  const label = zoom ? `ZOOMIES! ${Math.ceil(bath.ticks / 60)}` : bath.phase === "wet" ? "Soaking wet! Find the towels" : "Drying off...";
+  const share = zoom ? bath.ticks / HOUSE_ZOOM_TICKS : bath.phase === "rolling" ? 1 - bath.ticks / HOUSE_ROLL_TICKS : 1;
+  ctx.save();
+  ctx.font = `${zoom ? 900 : "bold"} 17px 'Roboto', system-ui`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const w = zoom ? 250 : ctx.measureText(label).width + 44;
+  const x = canvas.width / 2 - w / 2;
+  const y = 66 + (zoom ? Math.sin(bath.clock * 0.6) * 1.5 : 0);
+  casinoBox(ctx, x, y, w, 32, 16, "rgba(20, 24, 40, 0.86)", zoom ? "#ffd766" : "#8fd8ff", 2);
+  ctx.beginPath();
+  ctx.roundRect(x + 4, y + 4, w - 8, 24, 12);
+  ctx.clip();
+  ctx.fillStyle = zoom ? casinoGradient(ctx, x, 0, x + w, 0, "#ff7a3d", "#ffc53d") : "rgba(70, 160, 220, 0.55)";
+  ctx.fillRect(x + 4, y + 4, (w - 8) * share, 24);
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(20, 14, 10, 0.75)";
+  ctx.strokeText(label, canvas.width / 2, y + 17);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(label, canvas.width / 2, y + 17);
+  ctx.restore();
+}
+
+// ---- Level 2: the house itself ----
+// Rooms and furniture are painted once into layers, in the same flat cartoon style as the mailman's living room.
+const TOY_BRICK_COLORS = ["#e2453c", "#f6c52f", "#3b82d6", "#45a858"];
+const HOUSE_TOWEL_COLORS = ["#f7f1e6", "#8fcbe0", "#f2a9a0", "#f5d58a", "#a9d3a5"];
+const HOUSE_TRIM = "#fbf3df";
+const HOUSE_TRIM_LINE = "#a78a63";
+const HOUSE_TILE = 240; // wall layers repeat at this width
+const HOUSE_ROOMS = [
+  { id: "living", x: 0, w: 1180, floor: HOUSE_DOWN },
+  { id: "kitchen", x: 1180, w: 1120, floor: HOUSE_DOWN },
+  { id: "study", x: 0, w: HOUSE_WELL_X, floor: HOUSE_UP },
+  { id: "hall", x: HOUSE_STAIRS_END, w: 3900 - HOUSE_STAIRS_END, floor: HOUSE_UP },
+  { id: "bath", x: 3900, w: 1200, floor: HOUSE_UP },
+  { id: "hall", x: 5100, w: 580, floor: HOUSE_UP },
+  { id: "laundry", x: 5680, w: 720, floor: HOUSE_UP },
+  { id: "hall", x: 6400, w: 2240, floor: HOUSE_UP },
+  { id: "bedroom", x: 8640, w: HOUSE_WIDTH - 8640, floor: HOUSE_UP },
+];
+const HOUSE_WALLS = {
+  living: { paper: "#f0d9a8", mark: "#e6c98c", panel: "#fbf3df", floor: "wood", print: "stripe" },
+  kitchen: { paper: "#bfe0cf", mark: "#a8d2bd", panel: "#fdfaf0", floor: "checker", print: "dots" },
+  study: { paper: "#c9d3e8", mark: "#b5c2dd", panel: "#fbf3df", floor: "carpet", print: "stripe" },
+  hall: { paper: "#f3c9b4", mark: "#eab79f", panel: "#fbf3df", floor: "carpet", print: "paws" },
+  bath: { paper: "#a9dbe8", mark: "#8fccdc", panel: "#f6fcfd", floor: "tile", print: "tiles" },
+  laundry: { paper: "#f6e6a6", mark: "#ecd787", panel: "#fdfaf0", floor: "carpet", print: "dots" },
+  bedroom: { paper: "#cdbfe6", mark: "#bbaadb", panel: "#fbf3df", floor: "carpet", print: "paws" },
+};
+const HOUSE_FLOORS = {
+  wood: { top: "#b5703e", line: "#8f5229", front: "#7a4526" },
+  checker: { top: "#f4efe2", line: "#d8615a", front: "#b9a98c" },
+  tile: { top: "#e9f6fa", line: "#a5cfdc", front: "#93b9c6" },
+  carpet: { top: "#c8625c", line: "#dc8478", front: "#9c403f" },
+};
+// Scenery only: [look, x, floor, height of its bottom edge above the floor].
+const HOUSE_DECOR = [
+  ["frontdoor", 60, HOUSE_DOWN, 0], ["rug", 300, HOUSE_DOWN, -24], ["window", 350, HOUSE_DOWN, 150], ["lamp", 600, HOUSE_DOWN, 0],
+  ["portrait0", 708, HOUSE_DOWN, 190],
+  ["window", 1240, HOUSE_DOWN, 150], ["cabinets", 1560, HOUSE_DOWN, 220], ["clock", 1470, HOUSE_DOWN, 270], ["bowls", 2150, HOUSE_DOWN, 0], ["portrait2", 2120, HOUSE_DOWN, 180],
+  ["window", 420, HOUSE_UP, 130], ["window", 1500, HOUSE_UP, 130], ["window", 2040, HOUSE_UP, 130], ["plant", 1820, HOUSE_UP, 0], ["portrait1", 2560, HOUSE_UP, 190], ["portrait3", 900, HOUSE_UP, 190],
+  ["portrait0", 3330, HOUSE_UP, 185], ["portrait3", 3460, HOUSE_UP, 165], ["portrait2", 3590, HOUSE_UP, 185], ["plant", 3770, HOUSE_UP, 0],
+  ["mirror", 4235, HOUSE_UP, 140], ["frosted", 4040, HOUSE_UP, 190], ["towelrail", 4410, HOUSE_UP, 120], ["bathmat", 4900, HOUSE_UP, -22], ["scale", 5010, HOUSE_UP, 0],
+  ["door", 5140, HOUSE_UP, 0], ["portrait1", 5300, HOUSE_UP, 190], ["portrait0", 5430, HOUSE_UP, 200], ["plant", 5600, HOUSE_UP, 0],
+  ["soapshelf", 5780, HOUSE_UP, 190], ["clothesline", 5990, HOUSE_UP, 190], ["basket", 6270, HOUSE_UP, 0],
+  ["door", 6630, HOUSE_UP, 0], ["portrait2", 6790, HOUSE_UP, 190], ["window", 7000, HOUSE_UP, 130], ["lamp", 7270, HOUSE_UP, 0], ["portrait3", 7560, HOUSE_UP, 190],
+  ["portrait0", 7990, HOUSE_UP, 190], ["window", 8160, HOUSE_UP, 130], ["plant", 8350, HOUSE_UP, 0], ["door", 8560 - 24, HOUSE_UP, 0],
+  ["window", 8860, HOUSE_UP, 140], ["portrait1", 9170, HOUSE_UP, 200], ["dogbed", 9190, HOUSE_UP, -8],
+];
+
+function houseBox(c, x, y, w, h, r, fill, lineWidth = 2.2) {
+  casinoBox(c, x, y, w, h, r, fill, MAIL_ART_OUTLINE, lineWidth);
+}
+
+function housePath(c, fill, pathFn, lineWidth = 2.2) {
+  c.beginPath();
+  pathFn();
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill();
+  }
+  if (lineWidth) {
+    c.strokeStyle = MAIL_ART_OUTLINE;
+    c.lineWidth = lineWidth;
+    c.stroke();
+  }
+}
+
+function paintHousePrint(c, look, h) {
+  c.fillStyle = look.paper;
+  c.fillRect(0, 0, HOUSE_TILE, h);
+  c.fillStyle = look.mark;
+  c.strokeStyle = look.mark;
+  if (look.print === "stripe") {
+    for (let x = 0; x < HOUSE_TILE; x += 40) c.fillRect(x, 0, 18, h);
+  } else if (look.print === "dots") {
+    for (let y = 15, row = 0; y < h; y += 30, row++) for (let x = row % 2 ? 10 : 30; x < HOUSE_TILE; x += 40) casinoDot(c, x, y, 4, 4, look.mark);
+  } else if (look.print === "tiles") {
+    c.lineWidth = 2;
+    c.strokeStyle = "#c9ecf4";
+    for (let x = 0; x <= HOUSE_TILE; x += 40) c.strokeRect(x, -4, 40, h + 8);
+    for (let y = 0; y < h; y += 40) c.strokeRect(-4, y, HOUSE_TILE + 8, 40);
+  } else {
+    for (let y = 24, row = 0; y < h; y += 50, row++) {
+      for (let x = row % 2 ? 20 : 50; x < HOUSE_TILE; x += 60) {
+        casinoDot(c, x, y + 3, 5.5, 4.5, look.mark);
+        for (const [dx, dy] of [[-6, -3], [-2, -6.5], [2.5, -6.5], [6.5, -3]]) casinoDot(c, x + dx, y + dy, 2, 2.6, look.mark);
+      }
+    }
+  }
+}
+
+// One repeat of a room, from its ceiling down to the underside of its floor.
+function paintHouseWall(c, look) {
+  const floorY = HOUSE_ROOM_H;
+  paintHousePrint(c, look, floorY);
+  c.fillStyle = casinoGradient(c, 0, 0, 0, floorY, "rgba(60, 30, 20, 0.16)", "rgba(60, 30, 20, 0)", "rgba(60, 30, 20, 0)");
+  c.fillRect(0, 0, HOUSE_TILE, floorY);
+  // Crown moulding
+  c.fillStyle = HOUSE_TRIM;
+  c.fillRect(0, 0, HOUSE_TILE, 15);
+  c.fillStyle = HOUSE_TRIM_LINE;
+  c.fillRect(0, 15, HOUSE_TILE, 2);
+  // Panelling
+  const railY = floorY - 118;
+  c.fillStyle = look.panel;
+  c.fillRect(0, railY, HOUSE_TILE, 96);
+  c.fillStyle = HOUSE_TRIM_LINE;
+  c.fillRect(0, railY, HOUSE_TILE, 2);
+  c.fillRect(0, railY + 9, HOUSE_TILE, 1.6);
+  c.strokeStyle = "rgba(167, 138, 99, 0.55)";
+  c.lineWidth = 1.6;
+  for (let x = 9; x < HOUSE_TILE; x += 80) c.strokeRect(x, railY + 21, 62, 48);
+  c.fillRect(0, floorY - 38, HOUSE_TILE, 1.6);
+  // Floor, seen at a slant behind Henry, then its front edge
+  const f = HOUSE_FLOORS[look.floor];
+  const back = floorY - 24;
+  c.fillStyle = f.top;
+  c.fillRect(0, back, HOUSE_TILE, 30);
+  c.fillStyle = f.line;
+  if (look.floor === "checker") {
+    for (let x = 0; x < HOUSE_TILE; x += 60) {
+      mailPoly(c, [[x + 4, back], [x + 34, back], [x + 30, back + 13], [x, back + 13]]);
+      c.fill();
+      mailPoly(c, [[x + 30, back + 13], [x + 60, back + 13], [x + 56, back + 30], [x + 26, back + 30]]);
+      c.fill();
+    }
+  } else if (look.floor === "carpet") {
+    for (let y = back + 4; y < floorY + 4; y += 6) for (let x = (y * 7) % 11; x < HOUSE_TILE; x += 12) c.fillRect(x, y, 5, 1.6);
+  } else {
+    for (let y = back + 8; y < floorY + 4; y += 9) c.fillRect(0, y, HOUSE_TILE, 1.5);
+    for (let x = 20, i = 0; x < HOUSE_TILE; x += 60, i++) c.fillRect(x, back + (i % 3) * 9, 1.5, 8);
+  }
+  c.fillStyle = MAIL_ART_OUTLINE;
+  c.fillRect(0, back - 1, HOUSE_TILE, 2);
+  c.fillStyle = f.front;
+  c.fillRect(0, floorY + 6, HOUSE_TILE, 12);
+  c.fillStyle = "rgba(40, 20, 12, 0.35)";
+  c.fillRect(0, floorY + 6, HOUSE_TILE, 2);
+  if (look.floor === "carpet") {
+    // Shaggy edge
+    c.fillStyle = f.top;
+    for (let x = 0; x < HOUSE_TILE; x += 8) {
+      mailPoly(c, [[x, floorY + 5], [x + 8, floorY + 5], [x + 4, floorY + 12]]);
+      c.fill();
+    }
+  }
+  // Joists under the boards
+  c.fillStyle = "#6b4128";
+  c.fillRect(0, floorY + 18, HOUSE_TILE, 22);
+  c.fillStyle = "#573320";
+  for (let x = 12; x < HOUSE_TILE; x += 60) c.fillRect(x, floorY + 22, 22, 14);
+}
+
+function drawHouseRoom(room) {
+  const look = HOUSE_WALLS[room.id];
+  const top = room.floor - HOUSE_ROOM_H;
+  const from = Math.max(room.x, state.cameraX - 20);
+  const to = Math.min(room.x + room.w, state.cameraX + canvas.width + 20);
+  if (to <= from) return;
+  const layer = casinoLayer(`house-wall-${room.id}`, HOUSE_TILE, HOUSE_ROOM_H + HOUSE_SLAB, (c) => paintHouseWall(c, look));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(from, top, to - from, HOUSE_ROOM_H + HOUSE_SLAB);
+  ctx.clip();
+  for (let x = room.x + Math.floor((from - room.x) / HOUSE_TILE) * HOUSE_TILE; x < to; x += HOUSE_TILE) {
+    ctx.drawImage(layer, x, top, HOUSE_TILE + 0.6, HOUSE_ROOM_H + HOUSE_SLAB);
+  }
+  ctx.restore();
+}
+
+function paintHouseWindow(c, sceneX, sceneY) {
+  houseBox(c, 0, 4, 190, 172, 3, HOUSE_TRIM);
+  c.save();
+  c.beginPath();
+  c.rect(14, 18, 162, 144);
+  c.clip();
+  // The same street the mailman walks down
+  c.drawImage(casinoLayer("house-street", canvas.width, canvas.height, paintMailOutside), -sceneX, -sceneY, canvas.width, canvas.height);
+  c.fillStyle = "rgba(255, 255, 255, 0.22)";
+  mailPoly(c, [[40, 18], [78, 18], [30, 162], [-8, 162]]);
+  c.fill();
+  c.restore();
+  c.strokeStyle = MAIL_ART_OUTLINE;
+  c.lineWidth = 2;
+  c.strokeRect(14, 18, 162, 144);
+  houseBox(c, 91, 18, 8, 144, 0, HOUSE_TRIM, 1.5);
+  houseBox(c, 14, 84, 162, 8, 0, HOUSE_TRIM, 1.5);
+  houseBox(c, -6, 170, 202, 13, 2, HOUSE_TRIM);
+  // Curtains
+  for (const side of [0, 1]) {
+    c.save();
+    c.translate(side ? 190 : 0, 0);
+    c.scale(side ? -1 : 1, 1);
+    housePath(c, "#e8806f", () => {
+      c.moveTo(-12, 2);
+      c.lineTo(62, 2);
+      c.quadraticCurveTo(50, 70, 10, 104);
+      c.quadraticCurveTo(14, 140, 10, 168);
+      c.lineTo(-14, 168);
+      c.closePath();
+    });
+    housePath(c, null, () => {
+      c.moveTo(8, 6);
+      c.quadraticCurveTo(6, 60, -2, 98);
+      c.moveTo(30, 6);
+      c.quadraticCurveTo(24, 60, 4, 98);
+    }, 1.3);
+    houseBox(c, -14, 99, 27, 8, 4, "#f6c95c", 1.6);
+    c.restore();
+  }
+  houseBox(c, -22, -4, 234, 8, 4, "#b5703e");
+}
+
+function paintHousePortrait(c, kind) {
+  houseBox(c, 0, 0, 92, 84, 3, ["#c48a2a", "#8a4d28", "#4f7f8f", "#b5703e"][kind]);
+  houseBox(c, 9, 9, 74, 66, 1, ["#bfe3ef", "#f5dfae", "#f2c4bd", "#cfe3b8"][kind], 1.5);
+  c.save();
+  c.beginPath();
+  c.rect(10, 10, 72, 64);
+  c.clip();
+  const ink = "#1b1210";
+  if (kind === 0) {
+    // Young Henry, nose to the camera
+    casinoDot(c, 46, 70, 24, 22, "#211a17");
+    casinoDot(c, 46, 42, 17, 16, "#211a17");
+    for (const s of [-1, 1]) {
+      casinoDot(c, 46 + s * 17, 48, 6, 14, "#3b2f2a");
+      casinoDot(c, 46 + s * 6, 38, 3.4, 3.8, "#fdf6e8");
+      casinoDot(c, 46 + s * 5.5, 38.5, 2, 2.4, ink);
+      casinoDot(c, 46 + s * 6, 32.5, 2.6, 1.5, "#d89a55");
+    }
+    casinoDot(c, 46, 49, 8.5, 6.5, "#b8763a");
+    casinoDot(c, 46, 46, 3.6, 2.6, ink);
+  } else if (kind === 1) {
+    // A bone on a plinth
+    c.save();
+    c.translate(46, 36);
+    c.rotate(-0.4);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) casinoDot(c, s * 18, t * 5, 7, 6.4, "#fffaf0");
+    c.fillStyle = "#fffaf0";
+    c.fillRect(-18, -5, 36, 10);
+    c.restore();
+    houseBox(c, 26, 60, 40, 20, 2, "#c9a06a", 1.5);
+  } else if (kind === 2) {
+    // Sausage still life
+    casinoDot(c, 46, 54, 30, 9, "#fffaf0");
+    for (const y of [42, 50]) houseBox(c, 24, y, 44, 10, 5, "#c65a3a", 1.5);
+  } else {
+    // Long dog, long hills
+    casinoDot(c, 20, 78, 44, 26, "#7fb86a");
+    casinoDot(c, 74, 80, 36, 22, "#5f9f58");
+    houseBox(c, 22, 42, 46, 12, 6, "#211a17", 0);
+    casinoDot(c, 70, 40, 8, 7, "#211a17");
+    casinoDot(c, 78, 43, 6, 3.4, "#b8763a");
+    c.fillStyle = "#211a17";
+    for (const x of [26, 34, 56, 62]) c.fillRect(x, 50, 4, 9);
+  }
+  c.restore();
+}
+
+function paintHouseDoor(c, color, front) {
+  houseBox(c, 0, 0, 124, 232, 2, HOUSE_TRIM);
+  houseBox(c, 12, 12, 100, 220, 1, color);
+  c.strokeStyle = "rgba(58, 36, 26, 0.55)";
+  c.lineWidth = 2;
+  if (front) {
+    houseBox(c, 30, 28, 64, 56, [32, 32, 4, 4], "#bfe7f5");
+    c.beginPath();
+    c.moveTo(62, 28);
+    c.lineTo(62, 84);
+    c.stroke();
+    houseBox(c, 40, 196, 44, 22, 4, "#3a241a", 1.5); // dog flap
+  } else {
+    for (const y of [28, 82]) for (const x of [24, 67]) c.strokeRect(x, y, 33, 44);
+  }
+  for (const x of [24, 67]) if (!front) c.strokeRect(x, 140, 33, 76);
+  houseBox(c, 96, 124, 10, 10, 5, "#f6c95c", 1.6);
+}
+
+const HOUSE_ART = {
+  window: [240, 190, (c) => { c.translate(25, 5); paintHouseWindow(c, 60, 130); }],
+  frosted: [110, 110, (c) => {
+    housePath(c, HOUSE_TRIM, () => c.arc(55, 55, 52, 0, Math.PI * 2));
+    housePath(c, "#d9f2f8", () => c.arc(55, 55, 41, 0, Math.PI * 2));
+    c.fillStyle = "rgba(255, 255, 255, 0.7)";
+    mailPoly(c, [[40, 20], [58, 16], [34, 88], [22, 78]]);
+    c.fill();
+    housePath(c, null, () => { c.moveTo(55, 14); c.lineTo(55, 96); c.moveTo(14, 55); c.lineTo(96, 55); });
+  }],
+  portrait0: [96, 90, (c) => { c.translate(2, 2); paintHousePortrait(c, 0); }],
+  portrait1: [96, 90, (c) => { c.translate(2, 2); paintHousePortrait(c, 1); }],
+  portrait2: [96, 90, (c) => { c.translate(2, 2); paintHousePortrait(c, 2); }],
+  portrait3: [96, 90, (c) => { c.translate(2, 2); paintHousePortrait(c, 3); }],
+  frontdoor: [128, 234, (c) => { c.translate(2, 2); paintHouseDoor(c, "#3f8f86", true); }],
+  door: [128, 234, (c) => { c.translate(2, 2); paintHouseDoor(c, "#f4ead2", false); }],
+  lamp: [90, 200, (c) => {
+    const g = c.createRadialGradient(45, 50, 4, 45, 50, 45);
+    g.addColorStop(0, "rgba(255, 236, 160, 0.75)");
+    g.addColorStop(1, "rgba(255, 236, 160, 0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 90, 110);
+    houseBox(c, 42, 60, 6, 130, 0, "#8a4d28", 1.6);
+    houseBox(c, 22, 188, 46, 9, 4, "#8a4d28");
+    housePath(c, "#ffe9ae", () => { c.moveTo(28, 14); c.lineTo(62, 14); c.lineTo(76, 64); c.lineTo(14, 64); c.closePath(); });
+  }],
+  plant: [90, 130, (c) => {
+    for (const [a, l] of [[-1.05, 54], [-0.6, 68], [-0.15, 76], [0.35, 70], [0.8, 60], [1.2, 48]]) {
+      c.save();
+      c.translate(45, 92);
+      c.rotate(a);
+      housePath(c, a > 0 ? "#4f9a55" : "#67b563", () => { c.moveTo(0, 0); c.quadraticCurveTo(-15, -l * 0.6, 0, -l); c.quadraticCurveTo(15, -l * 0.6, 0, 0); }, 1.8);
+      housePath(c, null, () => { c.moveTo(0, -4); c.lineTo(0, -l + 12); }, 1.1);
+      c.restore();
+    }
+    housePath(c, "#d9743f", () => { c.moveTo(22, 90); c.lineTo(68, 90); c.lineTo(61, 127); c.lineTo(29, 127); c.closePath(); });
+    houseBox(c, 18, 84, 54, 11, 3, "#e88a52");
+  }],
+  rug: [460, 30, (c) => {
+    housePath(c, "#3f8f86", () => c.ellipse(230, 15, 225, 11, 0, 0, Math.PI * 2));
+    housePath(c, "#f5dfae", () => c.ellipse(230, 15, 196, 8, 0, 0, Math.PI * 2), 1.5);
+    housePath(c, "#3f8f86", () => c.ellipse(230, 15, 172, 6, 0, 0, Math.PI * 2), 1.2);
+  }],
+  fireplace: [240, 206, (c) => {
+    houseBox(c, 14, 20, 212, 194, 2, "#b65b43");
+    c.strokeStyle = "rgba(90, 36, 24, 0.55)";
+    c.lineWidth = 1.5;
+    for (let y = 32, r = 0; y < 212; y += 15, r++) {
+      c.beginPath();
+      c.moveTo(15, y);
+      c.lineTo(225, y);
+      for (let x = r % 2 ? 30 : 46; x < 225; x += 32) { c.moveTo(x, y); c.lineTo(x, Math.min(213, y + 15)); }
+      c.stroke();
+    }
+    houseBox(c, 56, 92, 128, 122, [60, 60, 0, 0], "#2a1712");
+    for (const [x, w, h, color] of [[92, 30, 54, "#ff8a3d"], [122, 36, 70, "#ffb13d"], [150, 26, 46, "#ff8a3d"], [122, 18, 38, "#ffe48a"]]) {
+      housePath(c, color, () => { c.moveTo(x - w / 2, 200); c.quadraticCurveTo(x - w / 2, 200 - h * 0.6, x + 2, 200 - h); c.quadraticCurveTo(x + w / 2, 200 - h * 0.5, x + w / 2, 200); c.closePath(); }, 0);
+    }
+    houseBox(c, 74, 196, 92, 14, 7, "#7a4526");
+    houseBox(c, 0, 6, 240, 17, 3, HOUSE_TRIM);
+  }],
+  sofa: [254, 128, (c) => {
+    houseBox(c, 24, 4, 206, 90, [24, 24, 4, 4], "#4a86a8");
+    housePath(c, null, () => { c.moveTo(127, 6); c.lineTo(127, 72); }, 1.6);
+    houseBox(c, 30, 72, 97, 26, 8, "#6aa7c6");
+    houseBox(c, 127, 72, 97, 26, 8, "#6aa7c6");
+    houseBox(c, 20, 96, 214, 22, 3, "#3d7392");
+    for (const x of [2, 222]) houseBox(c, x, 54, 30, 64, [14, 14, 4, 4], "#5795b6");
+    for (const x of [18, 224]) houseBox(c, x, 118, 12, 9, 1, "#7a4526", 1.6);
+    c.save();
+    c.translate(186, 52);
+    c.rotate(0.25);
+    houseBox(c, -18, -18, 36, 36, 7, "#f6c95c");
+    c.restore();
+  }],
+  coffee: [154, 60, (c) => {
+    for (const x of [14, 130]) houseBox(c, x, 12, 10, 46, 1, "#8a4d28");
+    houseBox(c, 20, 38, 114, 7, 1, "#a5622f", 1.6);
+    houseBox(c, 2, 2, 150, 13, 4, "#c47f45");
+  }],
+  shelf: [174, 60, (c) => {
+    for (const x of [24, 138]) housePath(c, "#8a4d28", () => { c.moveTo(x, 14); c.lineTo(x + 10, 14); c.lineTo(x + 10, 20); c.lineTo(x, 40); c.closePath(); }, 1.8);
+    houseBox(c, 2, 2, 170, 14, 2, "#c47f45");
+  }],
+  console: [144, 76, (c) => {
+    for (const x of [10, 124]) houseBox(c, x, 30, 9, 45, 1, "#8a4d28");
+    houseBox(c, 8, 12, 127, 28, 2, "#b06d3a");
+    houseBox(c, 62, 22, 20, 8, 4, "#f6c95c", 1.5);
+    houseBox(c, 2, 2, 140, 12, 3, "#c98a50");
+  }],
+  bookcase: [134, 154, (c) => {
+    houseBox(c, 2, 2, 130, 150, 2, "#a5622f");
+    for (let row = 0; row < 3; row++) {
+      houseBox(c, 11, 14 + row * 46, 112, 38, 1, "#5d3520", 1.6);
+      for (let i = 0; i < 9; i++) {
+        const h = 24 + casinoRandom(row * 9 + i) * 10;
+        houseBox(c, 14 + i * 12, 52 + row * 46 - h, 10, h, 1, ["#e2453c", "#3b82d6", "#f6c52f", "#45a858", "#8f6ac0"][(row * 2 + i) % 5], 1.2);
+      }
+    }
+  }],
+  table: [214, 88, (c) => {
+    for (const x of [22, 180]) houseBox(c, x, 14, 12, 73, 1, "#d9c9a5");
+    houseBox(c, 2, 2, 210, 14, 4, "#fbf3df");
+    housePath(c, "#e2453c", () => { c.moveTo(60, 3); c.lineTo(154, 3); c.lineTo(154, 34); for (let x = 154; x > 60; x -= 23.5) c.quadraticCurveTo(x - 11.75, 46, x - 23.5, 34); c.closePath(); }, 1.8);
+    c.fillStyle = "rgba(255, 255, 255, 0.4)";
+    for (let x = 70; x < 150; x += 20) c.fillRect(x, 4, 8, 32);
+  }],
+  counter: [366, 98, (c) => {
+    houseBox(c, 6, 12, 352, 84, 1, "#fdfaf0");
+    for (let i = 0; i < 4; i++) {
+      if (i === 2) continue;
+      houseBox(c, 14 + i * 88, 20, 76, 18, 2, "#e7f3ec", 1.5);
+      houseBox(c, 14 + i * 88, 43, 76, 46, 2, "#e7f3ec", 1.5);
+      houseBox(c, 44 + i * 88, 27, 16, 4, 2, "#8d9aa0", 1);
+      houseBox(c, 78 + i * 88, 60, 4, 12, 2, "#8d9aa0", 1);
+    }
+    houseBox(c, 186, 14, 84, 81, 2, "#c9d2d6");
+    houseBox(c, 196, 44, 64, 38, 4, "#3a2a2a", 1.6);
+    casinoDot(c, 228, 66, 20, 8, "rgba(255, 150, 60, 0.75)");
+    for (let i = 0; i < 4; i++) casinoDot(c, 200 + i * 18, 29, 4, 4, "#3a241a");
+    houseBox(c, 2, 2, 360, 13, 3, "#8a6a58");
+  }],
+  cabinets: [366, 120, (c) => {
+    for (let i = 0; i < 4; i++) {
+      if (i === 2) continue;
+      houseBox(c, 6 + i * 89, 4, 86, 100, 2, "#fdfaf0");
+      houseBox(c, 16 + i * 89, 15, 66, 78, 2, "#e7f3ec", 1.5);
+      houseBox(c, 72 + i * 89, 72, 4, 14, 2, "#8d9aa0", 1);
+    }
+    housePath(c, "#c9d2d6", () => { c.moveTo(206, 4); c.lineTo(246, 4); c.lineTo(246, 60); c.lineTo(270, 92); c.lineTo(182, 92); c.lineTo(206, 60); c.closePath(); });
+  }],
+  clock: [64, 64, (c) => {
+    housePath(c, "#e2453c", () => c.arc(32, 32, 30, 0, Math.PI * 2));
+    housePath(c, "#fffdf5", () => c.arc(32, 32, 23, 0, Math.PI * 2), 1.6);
+    housePath(c, null, () => { c.moveTo(32, 32); c.lineTo(32, 15); c.moveTo(32, 32); c.lineTo(44, 38); }, 2.6);
+  }],
+  fridge: [112, 218, (c) => {
+    houseBox(c, 2, 2, 108, 210, 10, "#f2b84b");
+    housePath(c, null, () => { c.moveTo(3, 74); c.lineTo(109, 74); });
+    houseBox(c, 14, 40, 7, 26, 3, "#fdfaf0", 1.6);
+    houseBox(c, 14, 84, 7, 48, 3, "#fdfaf0", 1.6);
+    houseBox(c, 46, 92, 46, 38, 1, "#fffdf5", 1.4);
+    c.save();
+    c.translate(69, 112);
+    houseBox(c, -14, -4, 26, 7, 3.5, "#211a17", 0);
+    casinoDot(c, 14, -5, 5, 4, "#211a17");
+    c.restore();
+    casinoDot(c, 69, 93, 3.5, 3.5, "#e2453c");
+    c.fillStyle = "rgba(255, 255, 255, 0.35)";
+    c.fillRect(98, 14, 5, 186);
+  }],
+  bowls: [110, 26, (c) => {
+    for (const [x, color, fill] of [[2, "#e2453c", "#8a4d28"], [58, "#3b82d6", "#8fd8ff"]]) {
+      casinoDot(c, x + 24, 7, 18, 5, fill);
+      housePath(c, color, () => { c.moveTo(x + 7, 7); c.lineTo(x + 41, 7); c.lineTo(x + 48, 24); c.lineTo(x, 24); c.closePath(); });
+    }
+  }],
+  toilet: [96, 104, (c) => {
+    houseBox(c, 2, 4, 32, 58, 4, "#ffffff");
+    houseBox(c, 0, 2, 37, 9, 3, "#eaf4f7");
+    houseBox(c, 24, 18, 10, 5, 2, "#c9d2d6", 1.2);
+    housePath(c, "#ffffff", () => { c.moveTo(20, 60); c.lineTo(88, 60); c.quadraticCurveTo(88, 84, 62, 86); c.lineTo(66, 102); c.lineTo(26, 102); c.lineTo(28, 84); c.closePath(); });
+    houseBox(c, 20, 50, 72, 12, 6, "#f2a9a0");
+  }],
+  vanity: [176, 130, (c) => {
+    houseBox(c, 8, 48, 158, 80, 2, "#5fa3a0");
+    for (const x of [18, 92]) { houseBox(c, x, 60, 64, 58, 2, "#77bab6", 1.6); casinoDot(c, x === 18 ? 74 : 100, 88, 3.5, 3.5, "#f6c95c"); }
+    houseBox(c, 2, 38, 170, 13, 4, "#ffffff");
+    housePath(c, null, () => { c.moveTo(87, 38); c.lineTo(87, 18); c.quadraticCurveTo(87, 9, 98, 9); c.quadraticCurveTo(107, 9, 107, 18); }, 8);
+    c.strokeStyle = "#d3dde1";
+    c.lineWidth = 4;
+    c.stroke();
+  }],
+  mirror: [124, 154, (c) => {
+    housePath(c, "#f6c95c", () => c.ellipse(62, 77, 58, 73, 0, 0, Math.PI * 2));
+    housePath(c, "#dff3f8", () => c.ellipse(62, 77, 48, 62, 0, 0, Math.PI * 2), 1.6);
+    c.fillStyle = "rgba(255, 255, 255, 0.8)";
+    mailPoly(c, [[38, 40], [60, 24], [36, 110], [24, 96]]);
+    c.fill();
+  }],
+  towelrail: [130, 84, (c) => {
+    // An empty rail, with a note that says where the towels went
+    houseBox(c, 4, 8, 122, 7, 3, "#d3dde1");
+    for (const x of [2, 118]) houseBox(c, x, 4, 10, 15, 3, "#aebbc0", 1.6);
+    c.save();
+    c.translate(65, 45);
+    c.rotate(-0.06);
+    houseBox(c, -44, -26, 88, 54, 2, "#fff6b8", 1.6);
+    c.fillStyle = "#3a241a";
+    c.textAlign = "center";
+    c.font = "bold 13px 'Roboto', system-ui";
+    c.fillText("TOWELS ARE", 0, -7);
+    c.fillText("IN THE", 0, 8);
+    c.fillText("LAUNDRY \u2192", 0, 23);
+    c.restore();
+  }],
+  bathmat: [130, 24, (c) => {
+    housePath(c, "#f5d58a", () => c.ellipse(65, 12, 62, 9, 0, 0, Math.PI * 2));
+    housePath(c, "#fbeaba", () => c.ellipse(65, 12, 46, 5.5, 0, 0, Math.PI * 2), 1.3);
+  }],
+  scale: [60, 16, (c) => {
+    houseBox(c, 2, 4, 56, 10, 3, "#e9eef0");
+    houseBox(c, 22, 2, 16, 6, 2, "#e2453c", 1.3);
+  }],
+  soapshelf: [210, 74, (c) => {
+    houseBox(c, 2, 56, 204, 12, 2, "#c47f45");
+    houseBox(c, 16, 12, 38, 44, 3, "#3b82d6");
+    c.fillStyle = "#fffdf5";
+    c.textAlign = "center";
+    c.font = "900 13px 'Roboto', system-ui";
+    c.fillText("SUDS", 35, 40);
+    houseBox(c, 66, 20, 30, 36, [12, 12, 3, 3], "#f2a9a0");
+    houseBox(c, 74, 8, 14, 13, 3, "#e2453c", 1.6);
+    houseBox(c, 112, 30, 44, 26, 2, "#45a858");
+    houseBox(c, 168, 24, 22, 32, 3, "#f6c52f");
+  }],
+  clothesline: [330, 100, (c) => {
+    housePath(c, null, () => { c.moveTo(0, 8); c.quadraticCurveTo(165, 26, 330, 8); }, 2);
+    housePath(c, "#e2453c", () => { c.moveTo(30, 13); c.lineTo(48, 14); c.lineTo(50, 58); c.lineTo(68, 72); c.lineTo(58, 84); c.lineTo(32, 68); c.closePath(); });
+    housePath(c, "#fffdf5", () => { c.moveTo(100, 18); c.lineTo(166, 19); c.lineTo(184, 40); c.lineTo(170, 50); c.lineTo(162, 42); c.lineTo(162, 88); c.lineTo(104, 88); c.lineTo(104, 42); c.lineTo(96, 50); c.lineTo(82, 40); c.closePath(); });
+    casinoDot(c, 133, 60, 9, 9, "#8fcbe0");
+    housePath(c, "#3b82d6", () => { c.moveTo(214, 19); c.lineTo(280, 16); c.lineTo(284, 90); c.lineTo(254, 90); c.lineTo(248, 48); c.lineTo(240, 90); c.lineTo(212, 90); c.closePath(); });
+    for (const x of [33, 104, 160, 218, 274]) houseBox(c, x, 9, 5, 13, 1, "#f5d58a", 1.2);
+  }],
+  basket: [100, 88, (c) => {
+    casinoDot(c, 34, 24, 20, 16, "#8fcbe0");
+    casinoDot(c, 62, 22, 22, 18, "#f2a9a0");
+    housePath(c, "#d9a860", () => { c.moveTo(6, 28); c.lineTo(94, 28); c.lineTo(84, 86); c.lineTo(16, 86); c.closePath(); });
+    c.strokeStyle = "rgba(90, 54, 22, 0.5)";
+    c.lineWidth = 1.6;
+    for (let y = 42; y < 84; y += 13) { c.beginPath(); c.moveTo(10, y); c.lineTo(90, y); c.stroke(); }
+    houseBox(c, 2, 24, 96, 11, 4, "#e8bd78");
+  }],
+  washer: [104, 98, (c) => {
+    houseBox(c, 2, 2, 100, 94, 5, "#f4f8fa");
+    housePath(c, null, () => { c.moveTo(3, 23); c.lineTo(101, 23); }, 1.6);
+    casinoDot(c, 18, 13, 5, 5, "#3b82d6");
+    houseBox(c, 62, 8, 30, 9, 2, "#2a3a44", 1.2);
+    housePath(c, "#c9d2d6", () => c.arc(52, 59, 31, 0, Math.PI * 2));
+    housePath(c, "#7cc3df", () => c.arc(52, 59, 23, 0, Math.PI * 2), 1.8);
+  }],
+  bed: [330, 150, (c) => {
+    houseBox(c, 2, 8, 20, 138, [9, 9, 2, 2], "#8a4d28");
+    houseBox(c, 304, 62, 16, 84, [7, 7, 2, 2], "#8a4d28");
+    houseBox(c, 16, 100, 294, 34, 3, "#fdfaf0");
+    houseBox(c, 26, 54, 76, 34, 14, "#ffffff");
+    housePath(c, "#3f8f86", () => { c.moveTo(92, 82); c.lineTo(306, 82); c.lineTo(306, 128); for (let x = 306; x > 92; x -= 21.4) c.quadraticCurveTo(x - 10.7, 140, x - 21.4, 128); c.closePath(); });
+    houseBox(c, 92, 80, 34, 50, 4, "#f5dfae", 1.8);
+    c.fillStyle = "rgba(255, 255, 255, 0.28)";
+    for (let x = 142; x < 300; x += 34) c.fillRect(x, 84, 12, 44);
+  }],
+  dogbed: [170, 46, (c) => {
+    housePath(c, "#8a4d28", () => c.ellipse(85, 26, 82, 18, 0, 0, Math.PI * 2));
+    housePath(c, "#f5dfae", () => c.ellipse(85, 21, 62, 10, 0, 0, Math.PI * 2), 1.8);
+    c.fillStyle = "#fffaf0";
+    c.textAlign = "center";
+    c.font = "900 11px 'Roboto', system-ui";
+    c.fillText("HENRY", 85, 41);
+  }],
+};
+// How far each furniture layer's top-left corner sits from the platform's.
+const HOUSE_FURNITURE_OFFSET = {
+  sofa: [-2, -72], fireplace: [0, -6], toilet: [-20, -50], vanity: [-2, -38], bed: [-14, -80],
+};
+
+function drawHouseArt(look, x, y) {
+  const [w, h, paint] = HOUSE_ART[look];
+  if (x > state.cameraX + canvas.width + 20 || x + w < state.cameraX - 20 || y > state.cameraY + canvas.height || y + h < state.cameraY) return;
+  ctx.drawImage(casinoLayer(`house-${look}`, w, h, paint), x, y, w, h);
+}
+
+// A wall seen edge-on between two rooms, with a wide doorway under it.
+function drawHouseDoorway(x, floor) {
+  if (x < state.cameraX - 40 || x > state.cameraX + canvas.width + 40) return;
+  const top = floor - HOUSE_ROOM_H;
+  houseBox(ctx, x - 9, top - 1, 18, HOUSE_ROOM_H - 196, 0, HOUSE_TRIM, 2);
+  houseBox(ctx, x - 15, floor - 204, 30, 13, 2, "#e9d7b0", 2);
+  ctx.fillStyle = "rgba(58, 36, 26, 0.12)";
+  ctx.fillRect(x - 15, floor - 191, 30, 167);
+}
+
+function drawHouseStairwell() {
+  const { x, steps, run, rise } = HOUSE_STAIRS;
+  const end = HOUSE_STAIRS_END;
+  if (x > state.cameraX + canvas.width + 20 || end + 700 < state.cameraX) return;
+  const wall = casinoLayer("house-stairwell", HOUSE_TILE, 440, (c) => paintHousePrint(c, HOUSE_WALLS.hall, 440));
+  const paper = (left, right, top, bottom) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, right - left, bottom - top);
+    ctx.clip();
+    for (let px = left; px < right; px += HOUSE_TILE) for (let py = top; py < bottom; py += 400) ctx.drawImage(wall, px, py, HOUSE_TILE + 0.6, 440);
+    ctx.restore();
+  };
+  paper(x, HOUSE_WELL_X, 100, 540);
+  paper(HOUSE_WELL_X, end, HOUSE_UP - HOUSE_ROOM_H, 540);
+  for (const [left, right, top] of [[x, HOUSE_WELL_X, 100], [HOUSE_WELL_X, end, HOUSE_UP - HOUSE_ROOM_H]]) {
+    ctx.fillStyle = casinoGradient(ctx, 0, top, 0, top + HOUSE_ROOM_H, "rgba(60, 30, 20, 0.16)", "rgba(60, 30, 20, 0)", "rgba(60, 30, 20, 0)");
+    ctx.fillRect(left, top, right - left, HOUSE_ROOM_H);
+  }
+  ctx.fillStyle = "#5d3520";
+  ctx.fillRect(end, HOUSE_UP + HOUSE_SLAB, 900, 440);
+  ctx.fillStyle = HOUSE_TRIM;
+  ctx.fillRect(x, 100, HOUSE_WELL_X - x, 15);
+  ctx.fillRect(HOUSE_WELL_X, HOUSE_UP - HOUSE_ROOM_H, end - HOUSE_WELL_X, 15);
+  // Family portraits climb with the stairs
+  [110, 570, 800].forEach((along, i) => drawHouseArt(`portrait${i + 1}`, x + along, houseStairLine(x + along + 46) - 250));
+
+  // Banister behind Henry
+  const bottomY = houseStairLine(x + 20);
+  const rail = (dy, width, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x + 20, bottomY - dy);
+    ctx.lineTo(end - 14, houseStairLine(end - 14) - dy);
+    ctx.stroke();
+  };
+  for (let i = 0; i < steps; i++) houseBox(ctx, x + i * run + 18, houseStairLine(x + i * run + 22) - 76, 7, 76, 0, HOUSE_TRIM, 1.5);
+  rail(78, 14, MAIL_ART_OUTLINE);
+  rail(78, 9.5, "#a5622f");
+  for (const px of [x + 4, end - 22]) {
+    const base = px < x + 50 ? HOUSE_DOWN : HOUSE_UP;
+    houseBox(ctx, px, base - 104, 18, 104, 2, "#a5622f");
+    housePath(ctx, "#c47f45", () => ctx.arc(px + 9, base - 110, 11, 0, Math.PI * 2));
+  }
+
+  // Panelled side, then the carpeted steps
+  housePath(ctx, "#fbf3df", () => {
+    ctx.moveTo(x, 540);
+    for (let i = 0; i < steps; i++) {
+      ctx.lineTo(x + i * run, HOUSE_DOWN - (i + 1) * rise);
+      ctx.lineTo(x + (i + 1) * run, HOUSE_DOWN - (i + 1) * rise);
+    }
+    ctx.lineTo(end, 540);
+    ctx.closePath();
+  });
+  ctx.strokeStyle = "rgba(167, 138, 99, 0.6)";
+  ctx.lineWidth = 2;
+  for (let px = x + 130; px < end - 60; px += 104) {
+    const a = houseStairLine(px) + 52;
+    const b = houseStairLine(px + 84) + 52;
+    mailPoly(ctx, [[px, a], [px + 84, b], [px + 84, 486], [px, 486]]);
+    ctx.stroke();
+  }
+  for (let i = 0; i < steps; i++) {
+    const sx = x + i * run;
+    const sy = HOUSE_DOWN - (i + 1) * rise;
+    houseBox(ctx, sx - 4, sy, run + 4, 9, 2, "#c8625c", 1.8);
+    houseBox(ctx, sx, sy + 9, 7, rise - 9, 0, "#9c403f", 1.4);
+  }
+}
+
+// Books, vases and the like standing on the furniture, behind Henry.
+function drawHouseTrinkets(look, x, y, i) {
+  if (x > state.cameraX + canvas.width + 20 || x + 400 < state.cameraX) return;
+  if (look === "shelf") {
+    for (let k = 0; k < 4; k++) houseBox(ctx, x + 10 + k * 11, y - 30 - (k % 2) * 6, 10, 30 + (k % 2) * 6, 1, TOY_BRICK_COLORS[(k + i) % 4], 1.4);
+  } else if (look === "console") {
+    housePath(ctx, "#8fcbe0", () => { ctx.moveTo(x + 104, y); ctx.quadraticCurveTo(x + 92, y - 20, x + 108, y - 32); ctx.lineTo(x + 120, y - 32); ctx.quadraticCurveTo(x + 136, y - 20, x + 124, y); ctx.closePath(); }, 1.8);
+    for (const [dx, dy, color] of [[-10, -50, "#f6c52f"], [0, -58, "#e2453c"], [11, -49, "#f2a9a0"]]) {
+      housePath(ctx, null, () => { ctx.moveTo(x + 114, y - 32); ctx.lineTo(x + 114 + dx, y + dy); }, 1.8);
+      housePath(ctx, color, () => ctx.arc(x + 114 + dx, y + dy, 6.5, 0, Math.PI * 2), 1.5);
+    }
+  } else if (look === "washer") {
+    // Laundry going round
+    const t = Date.now() * 0.004 + i;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + 50, y + 57, 21, 0, Math.PI * 2);
+    ctx.clip();
+    for (let k = 0; k < 4; k++) casinoDot(ctx, x + 50 + Math.cos(t + k * 1.6) * 12, y + 57 + Math.sin(t + k * 1.6) * 12, 9, 7, HOUSE_TOWEL_COLORS[(k + i) % 5]);
+    ctx.restore();
+  }
+}
+
+function paintTub(c) {
+  // Claw feet
+  for (const x of [34, 262]) housePath(c, "#f6c95c", () => { c.moveTo(x, 66); c.lineTo(x + 24, 66); c.quadraticCurveTo(x + 20, 78, x + 28, 82); c.lineTo(x - 2, 82); c.quadraticCurveTo(x + 6, 76, x, 66); });
+  housePath(c, "#ffffff", () => {
+    c.moveTo(6, 8);
+    c.lineTo(314, 8);
+    c.bezierCurveTo(312, 50, 296, 72, 258, 73);
+    c.lineTo(62, 73);
+    c.bezierCurveTo(24, 72, 8, 50, 6, 8);
+    c.closePath();
+  }, 2.6);
+  c.fillStyle = "#cfe6ee";
+  c.beginPath();
+  c.moveTo(24, 46);
+  c.bezierCurveTo(60, 60, 260, 60, 297, 46);
+  c.bezierCurveTo(286, 68, 276, 71, 258, 71);
+  c.lineTo(62, 71);
+  c.bezierCurveTo(44, 71, 32, 66, 24, 46);
+  c.fill();
+  houseBox(c, 0, 1, 320, 13, 6.5, "#ffffff", 2.6);
+}
+
+function drawTubBack(bath, now) {
+  const { x, w, top, water } = HOUSE_TUB;
+  if (x > state.cameraX + canvas.width + 60 || x + w < state.cameraX - 60) return;
+  // Shower curtain, drawn back, and the rail it hangs from
+  houseBox(ctx, x - 16, HOUSE_UP - 330, w + 32, 7, 3, "#d3dde1", 2);
+  housePath(ctx, "#f5d58a", () => {
+    ctx.moveTo(x - 6, HOUSE_UP - 324);
+    ctx.lineTo(x + 56, HOUSE_UP - 324);
+    ctx.quadraticCurveTo(x + 46, HOUSE_UP - 190, x + 52, top + 4);
+    ctx.lineTo(x - 8, top + 4);
+    ctx.quadraticCurveTo(x, HOUSE_UP - 190, x - 6, HOUSE_UP - 324);
+  });
+  for (let i = 0; i < 4; i++) {
+    housePath(ctx, null, () => { ctx.moveTo(x + 6 + i * 13, HOUSE_UP - 322); ctx.lineTo(x + 4 + i * 13, top + 2); }, 1.3);
+    casinoDot(ctx, x + 12 + i * 11, HOUSE_UP - 290 + i * 48, 7, 5.5, "#e2453c");
+  }
+  // Tap, still running
+  housePath(ctx, null, () => { ctx.moveTo(x + w - 22, top - 2); ctx.lineTo(x + w - 22, top - 46); ctx.quadraticCurveTo(x + w - 22, top - 58, x + w - 38, top - 58); ctx.lineTo(x + w - 50, top - 52); }, 11);
+  ctx.strokeStyle = "#f6c95c";
+  ctx.lineWidth = 6.5;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(120, 205, 245, 0.85)";
+  ctx.fillRect(x + w - 54 + Math.sin(now * 0.02) * 0.6, top - 50, 7, water - top + 52);
+  // Water and the far suds
+  ctx.fillStyle = "#7fd0ee";
+  ctx.fillRect(x + 14, water - 3, w - 28, 12);
+  drawTubSuds(bath, now, 1, -5);
+}
+
+function drawTubSuds(bath, now, layer, lift) {
+  const { x, w, water } = HOUSE_TUB;
+  for (let i = 0; i < 17; i++) {
+    const r = (layer ? 8 : 5) + casinoRandom(i + layer * 31) * (layer ? 9 : 6);
+    const bx = x + 26 + (i * (w - 52)) / 16;
+    const away = Math.abs(bx - (state.dog.x + state.dog.w / 2)) < 50 && bath.inTub ? 5 : 0;
+    const by = water + lift + away + Math.sin(now * 0.002 + i * 1.3) * (1.5 + bath.ripple * 7);
+    casinoDot(ctx, bx, by, r + 1.4, r + 1.4, "#8fbfd6");
+    casinoDot(ctx, bx, by, r, r, "#f7fdff");
+  }
+}
+
+function drawTubFront(bath, now) {
+  const { x, w, top } = HOUSE_TUB;
+  if (x > state.cameraX + canvas.width + 60 || x + w < state.cameraX - 60) return;
+  drawTubSuds(bath, now, 0, 6);
+  ctx.drawImage(casinoLayer("house-tub", w + 4, 86, (c) => { c.translate(2, 0); paintTub(c); }), x - 2, top - 2, w + 4, 86);
+}
+
+// The pile is drawn in two halves, so Henry can be buried in the middle of it.
+function drawTowelPile(bath, front) {
+  const { x, w } = HOUSE_TOWELS;
+  if (x > state.cameraX + canvas.width + 60 || x + w < state.cameraX - 60) return;
+  const rolling = bath.phase === "rolling";
+  const heaps = front
+    ? [[0, 20, 62, 24, 0], [66, 17, 60, 21, 2], [124, 19, 58, 24, 4]]
+    : [[14, 34, 70, 30, 3], [88, 36, 74, 32, 1], [44, 54, 84, 30, 2], [64, 68, 54, 22, 0]];
+  heaps.forEach(([dx, rise, hw, hh, color], i) => {
+    const jiggle = rolling ? Math.sin(bath.clock * 0.5 + i * 2) * 3.5 : 0;
+    const sag = rolling && !front ? 12 : 0;
+    const left = x + dx + jiggle;
+    const top = HOUSE_UP - rise + sag + (rolling ? Math.cos(bath.clock * 0.43 + i) * 2 : 0);
+    housePath(ctx, HOUSE_TOWEL_COLORS[color], () => {
+      ctx.moveTo(left, top + hh);
+      ctx.bezierCurveTo(left - 8, top + 6, left + 10, top - 4, left + hw * 0.45, top);
+      ctx.bezierCurveTo(left + hw * 0.8, top - 5, left + hw + 10, top + 6, left + hw, Math.min(HOUSE_UP, top + hh));
+      ctx.closePath();
+    });
+    housePath(ctx, null, () => {
+      ctx.moveTo(left + 8, top + hh * 0.55);
+      ctx.quadraticCurveTo(left + hw * 0.5, top + hh * 0.2, left + hw - 7, top + hh * 0.6);
+    }, 1.3);
+  });
+}
+
+function drawHouse(level) {
+  const bath = level.bath;
+  const now = Date.now();
+  ctx.save();
+  // Attic rafters, and the dark between the walls
+  ctx.fillStyle = "#4a2c1d";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.translate(-state.cameraX, -state.cameraY);
+  ctx.fillStyle = "#6b4128";
+  const roof = HOUSE_UP - HOUSE_ROOM_H;
+  for (let x = Math.floor(state.cameraX / 120) * 120; x < state.cameraX + canvas.width; x += 120) ctx.fillRect(x, roof - 90, 26, 78);
+  ctx.fillRect(state.cameraX, roof - 14, canvas.width, 14);
+
+  drawHouseStairwell();
+  for (const room of HOUSE_ROOMS) drawHouseRoom(room);
+  drawHouseDoorway(1180, HOUSE_DOWN);
+  for (const x of [3900, 5100, 5680, 6400, 8640]) drawHouseDoorway(x, HOUSE_UP);
+  // The cut edge of the floor beside the stairwell
+  houseBox(ctx, HOUSE_WELL_X - 8, HOUSE_UP, 9, HOUSE_SLAB, 2, "#a5622f", 2);
+
+  for (const [look, x, floor, lift] of HOUSE_DECOR) drawHouseArt(look, x, floor - lift - HOUSE_ART[look][1] + 1);
+  HOUSE_FURNITURE.forEach(([look, x, floor, , height], i) => {
+    const [dx, dy] = HOUSE_FURNITURE_OFFSET[look] || [-2, -2];
+    drawHouseArt(look, x + dx, floor - height + dy);
+    drawHouseTrinkets(look, x, floor - height, i);
+  });
+  drawTubBack(bath, now);
+  drawTowelPile(bath, false);
+
+  for (const puddle of bath.puddles) {
+    ctx.globalAlpha = Math.min(0.75, (420 - puddle.age) / 200);
+    casinoDot(ctx, puddle.x, puddle.y + 1, puddle.r, 3.4, "#6cc5f5");
+    casinoDot(ctx, puddle.x - puddle.r * 0.3, puddle.y, puddle.r * 0.35, 1.1, "#e2f7ff");
+  }
+  // A light wash keeps the scenery behind Henry and the bad guys.
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(255, 246, 228, 0.14)";
+  ctx.fillRect(state.cameraX, state.cameraY, canvas.width, canvas.height);
+  ctx.restore();
+}
+
+function drawHouseBoxes(p) {
+  const size = 58;
+  for (let row = 0; row * size < p.h; row++) {
+    for (let k = 0; k < 2; k++) {
+      const n = casinoRandom(p.x + row * 7 + k * 3);
+      const x = p.x + k * size + (n - 0.5) * 5;
+      const y = p.y + p.h - (row + 1) * size + 1;
+      houseBox(ctx, x, y, size, size, 2, n > 0.5 ? "#d6a266" : "#c99457");
+      ctx.fillStyle = "#ecd3a4";
+      ctx.fillRect(x + size / 2 - 5, y + 1, 10, 18);
+      ctx.fillStyle = "rgba(58, 36, 26, 0.75)";
+      if (n > 0.66) {
+        ctx.font = "900 11px 'Roboto', system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText(["FRAGILE", "TOYS", "BOOKS"][row % 3], x + size / 2, y + 40);
+      } else if (n < 0.33) {
+        casinoDot(ctx, x + 20, y + 42, 5, 4, "rgba(58, 36, 26, 0.6)");
+        for (const [dx, dy] of [[-5, -5], [0, -8], [5, -5]]) casinoDot(ctx, x + 20 + dx, y + 42 + dy, 2, 2.4, "rgba(58, 36, 26, 0.6)");
+      }
+    }
+  }
+  ctx.textAlign = "start";
+}
+
+function drawToyBricks(s) {
+  const floor = s.y + s.h;
+  const brick = (x, y, color) => {
+    for (const dx of [3, 11]) houseBox(ctx, x + dx, y - 3, 5, 4, 1, color, 1.2);
+    houseBox(ctx, x, y, 19, 9, 1.5, color, 1.6);
+  };
+  const count = Math.floor(s.w / 20);
+  for (let i = 0; i < count; i++) brick(s.x + i * 20 + 1, floor - 9, TOY_BRICK_COLORS[i % 4]);
+  for (let i = 0; i < count - 1; i++) brick(s.x + i * 20 + 11, floor - 18, TOY_BRICK_COLORS[(i + 2) % 4]);
+}
+
+// A robot vacuum with a grudge, 60 x 24.
+function drawVacuumFigure(phase, dying) {
+  villainShape(() => ctx.ellipse(17, 21, 5, 3, 0, 0, Math.PI * 2), "#2a2a30");
+  villainShape(() => ctx.ellipse(44, 21, 5, 3, 0, 0, Math.PI * 2), "#2a2a30");
+  // Side brush
+  ctx.save();
+  ctx.strokeStyle = "#f6c52f";
+  ctx.lineWidth = 2;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(54, 19);
+    ctx.lineTo(60 + (dying ? 0 : Math.sin(phase * 2 + i) * 3), 21 + i * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  villainShape(() => {
+    ctx.moveTo(2, 18);
+    ctx.quadraticCurveTo(2, 7, 14, 6);
+    ctx.lineTo(46, 6);
+    ctx.quadraticCurveTo(58, 7, 58, 18);
+    ctx.quadraticCurveTo(58, 21, 54, 21);
+    ctx.lineTo(6, 21);
+    ctx.quadraticCurveTo(2, 21, 2, 18);
+    ctx.closePath();
+  }, dying ? "#5b6068" : "#717884");
+  ctx.fillStyle = "#4b505a";
+  ctx.fillRect(4, 15, 52, 3);
+  villainShape(() => ctx.roundRect(19, 2, 17, 5, 2), "#e2453c");
+  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.fillRect(10, 8, 24, 2);
+  villainEye(42, 11, 2.6, dying, 0.6);
+  villainEye(50, 11, 2.6, dying, -0.6);
+}
+
+// A cross rubber duck, 42 x 38.
+function drawDuckFigure(phase, dying) {
+  const yellow = dying ? "#d3ac3c" : "#ffd23c";
+  const waddle = dying ? 0 : Math.sin(phase * 0.7) * 0.07;
+  ctx.translate(20, 38);
+  ctx.rotate(waddle);
+  ctx.translate(-20, -38);
+  villainShape(() => {
+    ctx.moveTo(3, 18);
+    ctx.quadraticCurveTo(10, 24, 18, 20);
+    ctx.lineTo(32, 20);
+    ctx.quadraticCurveTo(40, 30, 31, 37);
+    ctx.lineTo(12, 37);
+    ctx.quadraticCurveTo(1, 33, 3, 18);
+    ctx.closePath();
+  }, yellow);
+  villainShape(() => { ctx.moveTo(10, 25); ctx.quadraticCurveTo(18, 22, 22, 27); ctx.quadraticCurveTo(18, 33, 10, 25); }, "#f5b726");
+  villainShape(() => ctx.ellipse(27, 12, 10.5, 10.5, 0, 0, Math.PI * 2), yellow);
+  villainShape(() => { ctx.moveTo(35, 11); ctx.quadraticCurveTo(43, 11, 42, 15); ctx.quadraticCurveTo(38, 19, 34, 17); ctx.closePath(); }, "#ff7a3d");
+  villainEye(30, 9, 3, dying, 0.6);
 }
 
 // Movement is tuned in pixels per update, so update() must run 60 times a second

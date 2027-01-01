@@ -2,6 +2,28 @@
 
 ## 2027-01-01
 
+### Level 2 is now a house with a bathtub
+- Level 2 runs through a two-storey house: living room, kitchen, up the stairs to the bathroom, then the laundry, a long hallway and the bedroom.
+- The bathtub sits exactly halfway. Jumping in leaves Henry soaking wet: he drips, leaves puddles, and moves and jumps sluggishly until he finds the towels in the laundry.
+- In the towels he rolls around, then gets the zoomies for 30 seconds. Left and right make him a blur. Letting go or holding Down stops him dead, and he rubs his face on the carpet.
+- With the zoomies he bowls over bad guys, scatters toy bricks, and smashes three stacks of boxes that block the hallway. If they run out, the tub and towels work again.
+- New bad guys: robot vacuums and a rubber duck, alongside the mice. 9 bones and 2 hearts, one of them across the stairwell where only a zoomies leap can reach.
+- The old Level 2 is saved in `saved-levels/level-2-classic.js`.
+- Changed `game.js`, `LEVEL_GUIDE.md` and `README.md`.
+- Verified with `node --check game.js` and `node tmp/verify-bathtub-house.js`.
+
+![The living room](changelog/2027-01-01-house-start.png)
+
+![Splash](changelog/2027-01-01-house-tub.png)
+
+![Soaking wet in the hallway](changelog/2027-01-01-house-soaked.png)
+
+![Rolling in the towels](changelog/2027-01-01-house-towels.png)
+
+![Zoomies through the boxes](changelog/2027-01-01-house-zoomies.png)
+
+![Rubbing his face on the carpet](changelog/2027-01-01-house-face-rub.png)
+
 ### Digging level: early golden paw, digging up, solid floor
 - On Level 16 the golden paw now sits on the surface, just past the wall Henry starts behind. He digs under the wall and back up to reach it, with most of the level left to use it on.
 - Henry can dig upward. Hold Down and jump: he hangs on to the dirt above, digs through it and springs up through the hole.

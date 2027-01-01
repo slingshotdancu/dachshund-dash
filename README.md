@@ -66,7 +66,7 @@ If iPhone Safari warns about the certificate, install and trust `.cert/cert.pem`
 ## Full level map overview (1-20)
 
 - **Level 1:** Intro layout, basic enemy/spike timing.
-- **Level 2:** Harder staggered jumps, denser hazards, first cape pickup.
+- **Level 2:** A house with a bathtub halfway: get soaked, dry off in the towels, then use the zoomies to smash through the boxes.
 - **Level 3:** Wider gaps, added patrol pressure.
 - **Level 4:** Mixed low/high platforms, first mid-run heart cadence.
 - **Level 5:** Faster patrol blends + cape opportunity.

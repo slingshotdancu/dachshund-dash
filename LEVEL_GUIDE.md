@@ -3,7 +3,7 @@
 | # | Level Name | Theme | Description | Audio Track |
 |---|-----------|-------|-------------|-------------|
 | 1 | Level 1 | Classic Run | Introductory level. Simple platforms, spikes, and two corgi enemies. 5 bones to collect. Henry's first run! | `assets/levelone.wav` (Intro mix) |
-| 2 | Level 2 | Classic Run (Cape) | Longer classic platformer with tighter jumps, more spikes, and 4 enemies. Includes a cape pickup for temporary flight. 7 bones. | `assets/Henry.wav` (Classic mix) |
+| 2 | Level 2 | Bath Time | A two-storey house: living room, kitchen, stairs, bathroom, laundry, hallway and bedroom. The bathtub is at the halfway point. Jumping in leaves Henry soaking wet and sluggish until he rolls in the towels in the laundry, which gives him 30 seconds of zoomies. He then runs in a blur, bowls over bad guys and smashes the box stacks that block the hallway. Stopping or holding down makes him rub his face on the carpet. Robot vacuums, mice and a rubber duck patrol, with toy bricks on the floor. 9 bones, and a bonus heart across the stairwell that only a zoomies leap can reach. | `assets/Henry.wav` (Classic mix) |
 | 3 | Level 3 | Water / Swim | Underwater level with currents. Tap jump to swim up, and press left or right again while swimming for a jetpack thrust. A rock ceiling and a seabed close the level in. Generated layout with increasing difficulty. | `assets/waterlevel.wav` (Swim mix) |
 | 4 | Level 4 | Moon / Space | Low-gravity moon level. Henry wears an astronaut helmet. Floaty jumps require early timing and soft landings. | `assets/moonlevel.wav` (Moon mix) |
 | 5 | Level 5 | Volcano / Lava | Volcanic terrain with lava pools between platforms. Dodge lava lanes while platforming. | `assets/lavalevel.wav` (Volcano mix) |
