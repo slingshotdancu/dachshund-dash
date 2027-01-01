@@ -1,6 +1,12 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-01
+### Stronger layer over the casino background
+- The pale layer over the Level 14 background goes from 6% to 38% opaque, with a cooler tint, so Henry, the platforms, enemies and bones stand clear of it. They are drawn on top at full strength.
+- Changed `game.js`.
+- Verified with `node --check game.js`, `node tmp/verify-casino.js` and a screenshot comparison of several strengths.
+
+![Henry and the platforms in front of the washed-out casino](changelog/2027-01-01-casino-haze-strong.png)
 
 ### Silence behind the faint sound
 - Background music now stays off on the You Fainted and Game Over screens, so the faint sound plays on its own. Before, any key press or tap there started the music again.
