@@ -4,7 +4,7 @@
 ### On-screen controls start hidden
 - The controls panel under the game is now hidden by default. A gamepad icon button at the bottom right shows it, and the same button, now an arrow, hides it again. It starts hidden on every visit.
 - The button replaces "Hide panel", which left no way to bring the panel back.
-- Play Fullscreen is still in the panel, so it is hidden until the panel is opened.
+- Play Fullscreen moved out of the panel. It is now an icon next to the gamepad, so it stays visible during play.
 - Changed `index.html`, `game.js` and `styles.css`.
 - Verified with `node --check game.js` and `node tmp/verify-controls-toggle.js`.
 

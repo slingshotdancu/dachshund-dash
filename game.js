@@ -15104,6 +15104,18 @@ if (pauseDesktopBtn) {
   });
 }
 
+// For the icon buttons under the game, which share the keyboard with it.
+function keepGameKeysFrom(button) {
+  // After a mouse click or tap, give the keyboard back to the game so Space still jumps.
+  button.addEventListener("click", (e) => {
+    if (e.detail > 0) button.blur();
+  });
+  // Tabbed to the button, Enter and Space press it instead of reaching the game.
+  button.addEventListener("keydown", (e) => {
+    if (e.code === "Enter" || e.code === "Space") e.stopPropagation();
+  });
+}
+
 // The panel starts hidden on every visit (is-collapsed in index.html).
 function setTouchControlsVisible(visible) {
   if (!mobileControlsPanelEl || !touchControlsBtn) return;
@@ -15227,11 +15239,6 @@ if (fullscreenBtn) {
 const fullscreenMobileBtn = document.getElementById("btn-fullscreen-mobile");
 if (fullscreenMobileBtn) {
   const targetEl = document.querySelector("main.game-shell") || canvas;
-  const updateMobileLabel = () => {
-    const active = document.fullscreenElement === targetEl;
-    fullscreenMobileBtn.textContent = active ? "Exit Fullscreen" : "Play Fullscreen";
-  };
-  updateMobileLabel();
   fullscreenMobileBtn.addEventListener("click", async () => {
     try {
       if (document.fullscreenElement !== targetEl) {
@@ -15240,21 +15247,15 @@ if (fullscreenMobileBtn) {
         await document.exitFullscreen();
       }
     } catch (_) {}
-    updateMobileLabel();
   });
-  document.addEventListener("fullscreenchange", updateMobileLabel);
+  keepGameKeysFrom(fullscreenMobileBtn);
 }
 
 if (touchControlsBtn) {
-  touchControlsBtn.addEventListener("click", (e) => {
+  touchControlsBtn.addEventListener("click", () => {
     setTouchControlsVisible(mobileControlsPanelEl?.classList.contains("is-collapsed"));
-    // After a mouse click or tap, give the keyboard back to the game so Space still jumps.
-    if (e.detail > 0) touchControlsBtn.blur();
   });
-  // Tabbed to the button, Enter and Space press it instead of reaching the game.
-  touchControlsBtn.addEventListener("keydown", (e) => {
-    if (e.code === "Enter" || e.code === "Space") e.stopPropagation();
-  });
+  keepGameKeysFrom(touchControlsBtn);
 }
 
 if (mobileMotionBtn) {

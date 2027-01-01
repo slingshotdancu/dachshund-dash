@@ -49,7 +49,19 @@ const base = process.argv[2] || "http://127.0.0.1:8080";
   assert(!(await panel.isVisible()), "Space hides it");
   assert.equal(await page.evaluate(() => state.lastJumpTapAt), tap);
 
+  // Fullscreen is there with the panel hidden, and Space then jumps instead of leaving it.
+  const full = page.locator("#btn-fullscreen-mobile");
+  assert(await full.isVisible(), "fullscreen shows while the panel is hidden");
+  await full.click();
+  await page.waitForFunction(() => document.fullscreenElement);
+  await page.keyboard.press("Space");
+  assert((await page.evaluate(() => state.lastJumpTapAt)) > tap, "Space jumps in fullscreen");
+  assert(await page.evaluate(() => Boolean(document.fullscreenElement)), "still fullscreen");
+  await page.evaluate(() => document.exitFullscreen());
+  await full.waitFor();
+
   await toggle.click();
+  assert(await full.isVisible(), "fullscreen shows while the panel is open");
   await play();
   assert(!(await panel.isVisible()), "hidden again after a reload");
   assert.deepEqual(errors, []);
