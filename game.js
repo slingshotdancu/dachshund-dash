@@ -677,13 +677,14 @@ if (LEVELS[14]) {
   L.worldWidth = 10200;
   L.platforms = [{ x: 0, y: 500, w: 10200, h: 40 }];
   L.spikes = [];
+  // The last seal before each gate patrols close to it, so the gate is on screen while balancing.
   L.enemies = [
-    { x: 1700, y: 456, w: 50, h: 44, dir: 1, minX: 1500, maxX: 2100, speed: 1.2, kind: "seal", sealGate: 0 },
+    { x: 2140, y: 456, w: 50, h: 44, dir: 1, minX: 1980, maxX: 2320, speed: 1.2, kind: "seal", sealGate: 0 },
     { x: 5000, y: 456, w: 50, h: 44, dir: -1, minX: 4800, maxX: 5400, speed: 1.2, kind: "seal", sealGate: 1 },
-    { x: 5300, y: 456, w: 50, h: 44, dir: 1, minX: 5100, maxX: 5700, speed: 1.3, kind: "seal", sealGate: 1 },
+    { x: 5540, y: 456, w: 50, h: 44, dir: 1, minX: 5380, maxX: 5720, speed: 1.3, kind: "seal", sealGate: 1 },
     { x: 8400, y: 456, w: 50, h: 44, dir: -1, minX: 8200, maxX: 8700, speed: 1.1, kind: "seal", sealGate: 2 },
     { x: 8700, y: 456, w: 50, h: 44, dir: 1, minX: 8500, maxX: 9000, speed: 1.3, kind: "seal", sealGate: 2 },
-    { x: 9000, y: 456, w: 50, h: 44, dir: -1, minX: 8800, maxX: 9300, speed: 1.2, kind: "seal", sealGate: 2 },
+    { x: 9140, y: 456, w: 50, h: 44, dir: -1, minX: 8980, maxX: 9320, speed: 1.2, kind: "seal", sealGate: 2 },
   ];
   L.lavaPools = [];
   L.hearts = [{ x: 3300, y: 460, w: 24, h: 24 }, { x: 6600, y: 460, w: 24, h: 24 }];
@@ -3888,6 +3889,8 @@ const CIRCUS_BALANCE = [
 ];
 const CIRCUS_CENTER_ZONE = 0.14;
 const CIRCUS_SHUFFLE_FACTOR = 0.4;
+// Henry only balances this close to the gate, which keeps the gate on screen.
+const CIRCUS_GATE_VIEW = 540;
 const CIRCUS_BALL_COLORS = ["#ffd34d", "#5ee8ff", "#ff6ebf"];
 const CIRCUS_BALL_STROKES = ["#d63b4f", "#1a8fa8", "#c43d8a"];
 
@@ -4217,7 +4220,7 @@ function circusStartSealBalance(level, sg, now) {
   sg.slipDir = Math.random() < 0.5 ? -1 : 1;
   sg.steadyUntil = now + 500;
   state.jumpBufferedUntil = 0;
-  statusEl.textContent = `${level.name}: Move the way the ball${sg.sealCount > 1 ? "s slip" : " slips"} to stay balanced for ${sg.balanceMs / 1000}s`;
+  statusEl.textContent = `${level.name}: Move the way the ball${sg.sealCount > 1 ? "s slip" : " slips"} for ${sg.balanceMs / 1000}s to open the gate`;
 }
 
 function circusDropStack(level, sg, now) {
@@ -4254,8 +4257,9 @@ function updateCircusLooseBall(level, sg, ball, frames) {
   if (!ball.vx) return;
   const fromX = ball.x;
   ball.x += ball.vx * frames;
-  // Bounce back before the locked gate or a fire ring, so the ball can always be reached.
-  const walls = [sg.gate.x, ...(level.flameHoops || []).map((h) => h.x)];
+  // Bounce back before the locked gate or a fire ring, so the ball can always be reached,
+  // and before rolling too far from the gate to balance again.
+  const walls = [sg.gate.x, sg.gate.x - CIRCUS_GATE_VIEW, ...(level.flameHoops || []).map((h) => h.x)];
   for (const wall of walls) {
     if (Math.abs(ball.x - wall) < 45 && Math.abs(ball.x - wall) < Math.abs(fromX - wall)) {
       ball.x = fromX;
@@ -4306,12 +4310,14 @@ function updateCircusSealGates(level, now) {
       if (sg.stack.length < sg.sealCount) {
         const next = sg.droppedBalls.length < sg.sealCount ? "Defeat more seals!" : "Pick up the rest!";
         statusEl.textContent = `${level.name}: Ball ${sg.stack.length}/${sg.sealCount}. ${next}`;
+      } else if (dog.x < sg.gate.x - CIRCUS_GATE_VIEW) {
+        statusEl.textContent = `${level.name}: Carry the ball${sg.sealCount > 1 ? "s" : ""} toward the gate to balance`;
       }
     }
   }
 
   if (!sg.balancing) {
-    if (sg.stack.length >= sg.sealCount && dog.onGround) circusStartSealBalance(level, sg, now);
+    if (sg.stack.length >= sg.sealCount && dog.onGround && dog.x >= sg.gate.x - CIRCUS_GATE_VIEW) circusStartSealBalance(level, sg, now);
     return;
   }
 
@@ -4600,6 +4606,9 @@ function updateCircusHazards(level, now) {
       return;
     }
   }
+
+  const balancingGate = circusActiveSealGate(level);
+  if (balancingGate?.balancing) dog.x = Math.max(dog.x, balancingGate.gate.x - CIRCUS_GATE_VIEW);
 
   const gates = level.circusSealGates
     ? level.circusSealGates.map((s) => s.gate)
