@@ -725,13 +725,13 @@ if (LEVELS[14]) {
 
 applyTunnelEnemySwap(LEVELS);
 
-// ---- Level 16: underground dig stage (surface ledge, dig down, sleeping moles, giant paw) ----
-// Cell legend: # dirt (diggable), = bedrock, . air, M mole pocket, P giant paw, F finish flag.
+// ---- Level 16: underground dig stage (surface ledge, dig down and up, roaming moles, giant paw) ----
+// Cell legend: # dirt (diggable), = bedrock, . air, M mole, P giant paw, F finish flag.
 // Row r sits at world y = (r - 1) * 80; row 0 is an invisible ceiling so Henry can't jump out.
 const UG_CELL = 80;
 const UG_RLE = [
   "40=",
-  "3.1=36.",
+  "3.1=2.1P33.",
   "3#1=36#",
   "40#",
   "6#1M2.1M4.26#",
@@ -739,10 +739,11 @@ const UG_RLE = [
   "18#9.13#",
   "18#3.1M5.13#",
   "18#9.3#4.1M1.4#",
-  "30#1P4.1F4#",
-  "40#",
+  "31#4.1F4#",
+  "40=",
 ];
 const UG_BONE_CELLS = [[7, 4], [11, 5], [20, 6], [19, 7], [24, 7], [31, 8], [33, 9]];
+const UG_HEART_CELLS = [[16, 5], [22, 5], [28, 8]]; // dirt cells with a heart stuck inside
 
 function ugExpandRow(rle) {
   let out = "";
@@ -781,30 +782,28 @@ function buildUndergroundLevel() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (map[r][c] !== "M") continue;
-      let left = c;
-      while (left - 1 >= 0 && !isSolid(r, left - 1)) left--;
-      let right = c;
-      while (right + 1 < cols && !isSolid(r, right + 1)) right++;
-      // Moles stay asleep until one of the dirt cells touching their pocket is dug out.
-      const watch = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]
-        .filter(([rr, cc]) => map[rr]?.[cc] === "#")
-        .map(([rr, cc]) => index.get(rr + "," + cc));
+      let floor = r;
+      while (!isSolid(floor + 1, c)) floor++;
       enemies.push({
         x: c * UG_CELL + 19,
-        y: cellY(r) + UG_CELL - 28,
+        y: cellY(floor) + UG_CELL - 28,
         w: 42,
         h: 28,
         dir: enemies.length % 2 ? -1 : 1,
-        minX: left * UG_CELL + 4,
-        maxX: (right + 1) * UG_CELL - 4,
+        minX: 0,
+        maxX: cols * UG_CELL,
         speed: 1.4,
         kind: "mole",
-        dormant: true,
-        watch,
+        walksTerrain: true, // patrols between real walls and ledges, so digging changes where it can go
       });
     }
   }
   const bones = UG_BONE_CELLS.map(([c, r]) => ({ x: c * UG_CELL + 40, y: cellY(r) + 40, r: 11 }));
+
+  const hearts = UG_HEART_CELLS.map(([c, r]) => {
+    if (map[r][c] !== "#") throw new Error("hearts must be stuck inside dirt");
+    return { x: c * UG_CELL + 28, y: cellY(r) + 32, w: 24, h: 24, block: index.get(r + "," + c) };
+  });
 
   // Solvability checks: the start ledge is sealed off, and the flag is reachable only by digging.
   const start = [1, 1];
@@ -831,7 +830,7 @@ function buildUndergroundLevel() {
   }
   if (!reached) throw new Error("finish flag unreachable by digging");
   if (!paw || !flag) throw new Error("paw and flag must exist on the map");
-  return { platforms, enemies, bones, paw, flag };
+  return { platforms, enemies, bones, hearts, paw, flag };
 }
 
 const UG_BUILT = buildUndergroundLevel();
@@ -846,7 +845,7 @@ Object.assign(LEVELS[15], {
   lavaPools: [],
   enemies: UG_BUILT.enemies,
   bones: UG_BUILT.bones,
-  hearts: [],
+  hearts: UG_BUILT.hearts,
   capes: [],
   sirens: [],
   toys: [],
@@ -935,7 +934,36 @@ function createMailFight() {
   };
 }
 
-// Underground dig targets: holding Left/Right while Down digs that side; otherwise Down digs the cell under Henry.
+const UG_CLIMB_REACH = 150; // how far above his head Henry can hop up to a dirt ceiling
+
+// The dirt cell Henry can dig upward into, if one is within reach above his head.
+function getUndergroundCeiling(level, reach) {
+  const dog = state.dog;
+  const cx = dog.x + dog.w / 2;
+  let best = null;
+  for (const p of level.platforms) {
+    if (!isPlatformSolid(p) || dog.x + dog.w <= p.x + 8 || dog.x >= p.x + p.w - 8) continue;
+    const gap = dog.y - (p.y + p.h);
+    if (gap < -2 || gap > reach) continue;
+    const dist = Math.abs(p.x + p.w / 2 - cx);
+    if (!best || gap < best.gap || (gap === best.gap && dist < best.dist)) best = { p, gap, dist };
+  }
+  return best?.p.diggable ? best.p : null;
+}
+
+// Henry hangs on to the dirt above and lines up with the hole he is making.
+function clingToCeiling(platform) {
+  const dog = state.dog;
+  const slotX = Math.max(platform.x + 1, Math.min(platform.x + platform.w - dog.w - 1, dog.x));
+  dog.x += Math.max(-6, Math.min(6, slotX - dog.x));
+  dog.vx = 0;
+  dog.y = platform.y + platform.h;
+  dog.vy = -GRAVITY; // cancels this frame's gravity
+  state.superJumpFloatUntil = 0;
+}
+
+// Underground dig targets: in the air, Down digs the cell touching Henry's head. Otherwise holding Left/Right
+// while Down digs that side, and Down alone digs the cell under him.
 function getUndergroundDigTarget(level) {
   const dog = state.dog;
   const cx = dog.x + dog.w / 2;
@@ -943,6 +971,10 @@ function getUndergroundDigTarget(level) {
   const overlapsY = (p) => dog.y + dog.h > p.y + 8 && dog.y < p.y + p.h - 8;
   const wallRight = (p) => dog.x + dog.w >= p.x - 10 && dog.x + dog.w <= p.x + 16 && overlapsY(p);
   const wallLeft = (p) => dog.x <= p.x + p.w + 10 && dog.x >= p.x + p.w - 16 && overlapsY(p);
+  if (!dog.onGround) {
+    const p = getUndergroundCeiling(level, 4);
+    if (p) return { platform: p, contact: "bottom" };
+  }
   const diggable = level.platforms.filter((p) => p.diggable && !p.dugOut);
   if (state.keys.right) {
     const p = diggable.find(wallRight);
@@ -952,7 +984,7 @@ function getUndergroundDigTarget(level) {
     const p = diggable.find(wallLeft);
     if (p) return { platform: p, contact: "left" };
   }
-  if (dog.onGround) {
+  if (dog.onGround && !state.keys.jump) {
     let best = null;
     let bestDist = Infinity;
     for (const p of diggable) {
@@ -966,6 +998,31 @@ function getUndergroundDigTarget(level) {
     if (best) return { platform: best, contact: "top" };
   }
   return null;
+}
+
+// A heart stuck in a dirt cell can't be picked up until that cell is dug out.
+function isHeartTrapped(level, heart) {
+  return heart.block != null && !level.platforms[heart.block].dugOut;
+}
+
+// Walks an enemy along the ground: it turns at walls and ledges, and drops if the dirt under it is dug away.
+function walkEnemyOnTerrain(level, e) {
+  const solidAt = (x, y) =>
+    level.platforms.find((p) => isPlatformSolid(p) && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
+  const feet = e.y + e.h;
+  const ground = solidAt(e.x + e.w / 2, feet + e.vy + 1);
+  if (!ground) {
+    e.vy = Math.min(12, e.vy + GRAVITY);
+    e.y += e.vy;
+    return;
+  }
+  e.y = ground.y - e.h;
+  e.vy = 0;
+  const nextX = e.x + e.speed * e.dir;
+  const lead = e.dir > 0 ? nextX + e.w : nextX;
+  const blocked = lead < e.minX || lead > e.maxX || solidAt(lead, e.y + e.h / 2) || !solidAt(lead, e.y + e.h + 1);
+  if (blocked) e.dir *= -1;
+  else e.x = nextX;
 }
 
 function pawPowerActive() {
@@ -1000,17 +1057,6 @@ function drawUndergroundBackdrop(cam) {
   cave.addColorStop(1, "#120a06");
   ctx.fillStyle = cave;
   ctx.fillRect(0, 0, w, h);
-  const skyAlpha = Math.max(0, Math.min(1, 1 - state.cameraY / 180));
-  if (skyAlpha > 0) {
-    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.5);
-    sky.addColorStop(0, "#7fd0ff");
-    sky.addColorStop(1, "#d8f4ff");
-    ctx.save();
-    ctx.globalAlpha = skyAlpha;
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h * 0.5);
-    ctx.restore();
-  }
   // Pebbles and flecks drift slowly for depth.
   for (let i = 0; i < 70; i++) {
     const px = (((i * 97 - cam * 0.25) % (w + 40)) + w + 40) % (w + 40) - 20;
@@ -1019,6 +1065,15 @@ function drawUndergroundBackdrop(cam) {
     ctx.beginPath();
     ctx.arc(px, py, 2 + (i % 4), 0, Math.PI * 2);
     ctx.fill();
+  }
+  // Open sky above the surface only, so caves and dug tunnels stay dark.
+  const skyBottom = UG_CELL + 8 - state.cameraY;
+  if (skyBottom > 0) {
+    const sky = ctx.createLinearGradient(0, skyBottom - UG_CELL, 0, skyBottom);
+    sky.addColorStop(0, "#7fd0ff");
+    sky.addColorStop(1, "#d8f4ff");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, skyBottom);
   }
 }
 
@@ -1158,6 +1213,7 @@ const state = {
   trampolineLateUntil: 0,
   tunnelBurstDone: false,
   tunnelDigTarget: null,
+  diggingUp: false,
   tunnelDigLastAt: 0,
   tunnelDigBoostUntil: 0,
   dog: {
@@ -1389,6 +1445,8 @@ function spawnDigDirtBurst(platform, contact = "side", options = {}) {
   const originY =
     contact === "top"
       ? platform.y + 4
+      : contact === "bottom"
+        ? platform.y + platform.h + 4
       : platform.y + platform.h * (0.28 + Math.random() * 0.44);
 
   for (let i = 0; i < count; i++) {
@@ -1447,12 +1505,20 @@ function updateTunnelDigging(level, now) {
   if (!level?.tunnel) return;
 
   if (!state.keys.down) {
+    state.diggingUp = false;
     state.tunnelDigTarget = null;
     state.tunnelDigLastAt = 0;
     return;
   }
 
+  // Holding Down and Jump keeps hopping up to the next bit of dirt ceiling.
+  if (level.underground && state.keys.jump && state.dog.onGround && getUndergroundCeiling(level, UG_CLIMB_REACH)) {
+    state.dog.vy = JUMP_VELOCITY;
+    state.dog.onGround = false;
+  }
+
   const digTarget = getTunnelDigTarget(level);
+  state.diggingUp = digTarget?.contact === "bottom";
   if (!digTarget) {
     state.tunnelDigTarget = null;
     state.tunnelDigLastAt = 0;
@@ -1460,6 +1526,7 @@ function updateTunnelDigging(level, now) {
   }
 
   const { platform, contact } = digTarget;
+  if (contact === "bottom") clingToCeiling(platform);
   const boosted = now < state.tunnelDigBoostUntil;
   const elapsed = state.tunnelDigTarget === platform ? Math.max(0, now - (state.tunnelDigLastAt || now)) : 0;
   const digMs = pawPowerActive() ? PAW_DIG_MS : boosted ? TUNNEL_DIG_FAST_MS : TUNNEL_DIG_SLOW_MS;
@@ -1482,6 +1549,13 @@ function updateTunnelDigging(level, now) {
     state.tunnelDigBoostUntil = 0;
     state.tunnelDigTarget = null;
     state.tunnelDigLastAt = 0;
+    if (contact === "bottom") {
+      // Spring up through the new hole, high enough to climb out on top.
+      state.dog.x = Math.max(platform.x + 1, Math.min(platform.x + platform.w - state.dog.w - 1, state.dog.x));
+      state.dog.vy = JUMP_VELOCITY;
+      state.superJumpUsed = true;
+      state.airJumpsUsed = 0;
+    }
     statusEl.textContent = `${level.name}: Tunnel opened!`;
   }
 }
@@ -1804,6 +1878,7 @@ function levelSelectHazardText(level) {
 
 function levelSelectTipText(level) {
   if (!level) return "Tip: finish the warmup and touch the flag";
+  if (level.underground) return "Tip: Hold ↓ to dig down, and jump while holding ↓ to dig up. The golden paw is close to the start.";
   if (level.tunnel) return "Tip: Hold ↓ to dig, then add BARK to chew through dirt faster.";
   if (level.water) return "Tip: Paddle up with jump taps, and press ← or → again while swimming for a jetpack thrust.";
   if (level.trampolines?.length) return "Tip: Double jump through paired rings, and press jump as you hit a trampoline to reach the high ones.";
@@ -1820,6 +1895,7 @@ function levelSelectTipText(level) {
 
 function levelSelectFocusPill(level) {
   if (!level) return { icon: "🦴", text: "Path bones", label: "Focus: scoop the bones on your main path" };
+  if (level.underground) return { icon: "↕", text: "Dig up + down", label: "Focus: hold down to dig, and jump while holding down to dig up" };
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
   if (level.water) return { icon: "→", text: "Tap twice", label: "Focus: tap jump to swim up, and press left or right again for a jetpack thrust" };
   if (level.trampolines?.length) return { icon: "⤒", text: "Time bounces", label: "Focus: press jump as you hit a trampoline to bounce super high" };
@@ -2095,7 +2171,7 @@ function mobileSpecialActionMeta(level) {
   if (level?.tunnel) {
     return {
       text: "DIG",
-      caption: "Hold to dig",
+      caption: level.underground ? "Hold, + ▲ digs up" : "Hold to dig",
       ariaLabel: "Hold to dig through dirt. Add BARK for faster digging.",
       theme: "tunnel",
     };
@@ -2120,8 +2196,10 @@ function desktopSpecialActionMeta(level) {
   if (level?.tunnel) {
     return {
       label: "Dig",
-      text: "Hold ↓ · BARK boost",
-      ariaLabel: "Dig controls: hold down to dig through dirt, then add bark to chew faster.",
+      text: level.underground ? "Hold ↓ · ↓ + jump digs up" : "Hold ↓ · BARK boost",
+      ariaLabel: level.underground
+        ? "Dig controls: hold down to dig through dirt, jump while holding down to dig up, and add bark to chew faster."
+        : "Dig controls: hold down to dig through dirt, then add bark to chew faster.",
       theme: "tunnel",
     };
   }
@@ -3278,6 +3356,7 @@ function resetPlayerPosition() {
   state.trampolineLateUntil = 0;
   state.tunnelBurstDone = false;
   state.tunnelDigTarget = null;
+  state.diggingUp = false;
   state.tunnelDigLastAt = 0;
   state.tunnelDigBoostUntil = 0;
 }
@@ -3323,7 +3402,7 @@ function levelPreviewRows(level) {
   ];
 
   if (level.tunnel) {
-    rows.push({ label: "Dig", value: "hold ↓ to dig • add BARK to chew faster" });
+    rows.push({ label: "Dig", value: level.underground ? "hold ↓ to dig • ↓ + jump digs up • add BARK to chew faster" : "hold ↓ to dig • add BARK to chew faster" });
   }
 
   return rows;
@@ -5288,7 +5367,7 @@ function update() {
   }
 
   for (const h of level.hearts || []) {
-    if (!h.taken && intersects(dog, h)) {
+    if (!h.taken && !isHeartTrapped(level, h) && intersects(dog, h)) {
       h.taken = true;
       playHeartSound();
       if (state.lives < MAX_LIVES) {
@@ -5368,22 +5447,20 @@ function update() {
   for (const e of level.enemies) {
     if (e.dead) continue;
 
-    if (e.dormant) {
-      if (!(e.watch || []).some((i) => level.platforms[i]?.dugOut)) continue;
-      e.dormant = false;
-      statusEl.textContent = `${level.name}: A mole woke up!`;
-    }
-
     if (e.dying) {
       e.vy += ENEMY_DEATH_GRAVITY;
       e.y += e.vy;
       e.x += e.vx;
-      if (e.y > canvas.height + 100) e.dead = true;
+      if (e.y > (level.underground ? level.worldHeight : canvas.height) + 100) e.dead = true;
       continue;
     }
 
-    e.x += e.speed * e.dir;
-    if (e.x < e.minX || e.x + e.w > e.maxX) e.dir *= -1;
+    if (e.walksTerrain) {
+      walkEnemyOnTerrain(level, e);
+    } else {
+      e.x += e.speed * e.dir;
+      if (e.x < e.minX || e.x + e.w > e.maxX) e.dir *= -1;
+    }
 
     if (intersects(dog, e)) {
       const previousDogBottom = dog.y + dog.h - dog.vy;
@@ -8838,6 +8915,12 @@ function roundedRect(x, y, w, h, r) {
 }
 
 function drawPlatform(p) {
+  if (levelRuntime.underground && p.dugOut) {
+    // A dug cell is an open tunnel.
+    ctx.fillStyle = "#4a3120";
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    return;
+  }
   const radius = Math.min(12, Math.min(p.w, p.h) / 2);
   const level = levelRuntime;
   const now = Date.now();
@@ -8849,6 +8932,13 @@ function drawPlatform(p) {
     top = "#8e6336";
     bottom = "#4f331b";
     highlight = "rgba(255, 228, 173, 0.12)";
+  }
+
+  if (level.underground && !p.diggable) {
+    // Bedrock reads as stone, so it is clear Henry can't dig it.
+    top = "#767a85";
+    bottom = "#454853";
+    highlight = "rgba(255, 255, 255, 0.14)";
   }
 
   if (p.diggable && !p.dugOut) {
@@ -9128,6 +9218,19 @@ function drawBone(b) {
 function drawHeartPickup(h) {
   if (h.taken) return;
   const now = Date.now();
+  if (isHeartTrapped(levelRuntime, h)) {
+    // Packed in dirt: a still, dusty heart in a dark hollow.
+    ctx.save();
+    ctx.translate(h.x + 12, h.y + 13);
+    ctx.fillStyle = "rgba(45, 24, 10, 0.6)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 21, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.75;
+    drawHeartShape("#d9506c");
+    ctx.restore();
+    return;
+  }
   const beat = 1 + Math.max(0, Math.sin(now * 0.008)) * 0.08;
   const bob = Math.sin(now * 0.004 + h.x * 0.03) * 2;
   ctx.save();
@@ -10791,6 +10894,13 @@ function drawDachshund(dog) {
     ctx.translate(-cx, -cy);
   } else if (dancing) {
     renderY -= Math.sin(now * 0.012) * 4;
+  } else if (state.diggingUp) {
+    // Nose up, scrabbling at the dirt above.
+    const cx = x + dog.w / 2;
+    const cy = renderY + dog.h / 2;
+    ctx.translate(cx, cy + 14);
+    ctx.rotate(dog.facing * (-0.55 + Math.sin(now * 0.04) * 0.08));
+    ctx.translate(-cx, -cy);
   } else if (digging) {
     renderY += 4;
   }

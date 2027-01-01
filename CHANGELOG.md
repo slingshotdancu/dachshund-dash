@@ -17,6 +17,22 @@
 
 ![Henry in front of the softened casino](changelog/2027-01-01-casino-haze.png)
 
+### Digging level: early golden paw, digging up, solid floor
+- On Level 16 the golden paw now sits on the surface, just past the wall Henry starts behind. He digs under the wall and back up to reach it, with most of the level left to use it on.
+- Henry can dig upward. Hold Down and jump: he hangs on to the dirt above, digs through it and springs up through the hole.
+- The bottom row is solid rock, so he can't fall out of the level. Rock is now grey, and dug dirt leaves an open tunnel.
+- Moles are awake from the start. They walk on the ground, turn at walls and ledges, drop if their floor is dug away, and always hurt Henry on contact.
+- Three hearts are stuck inside dirt blocks and can be picked up once the block is dug out.
+- Level tips and control hints for Level 16 mention digging up. Level 9 plays as before.
+- Changed `game.js` and `LEVEL_GUIDE.md`.
+- Verified with `node --check game.js` and `node tmp/verify-dig-level.js`.
+
+![The golden paw past the first wall](changelog/2027-01-01-dig-start.png)
+
+![Henry digging up to the surface](changelog/2027-01-01-dig-up.png)
+
+![A heart stuck in a dirt block](changelog/2027-01-01-dig-heart.png)
+
 ## 2026-12-31
 ### A busier, more realistic casino
 - The Level 14 slot machines are now full cabinets with spinning reels, levers, jackpot meters and names: Royal Reels, Jackpot Party, Lucky Ducks, Diamond Dig, Bone Bonanza and Triple Sevens.
