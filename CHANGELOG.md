@@ -2,6 +2,14 @@
 
 ## 2027-01-01
 
+### Level 11 gets its own music
+- Level 11 (Night) now loops `assets/nightlevel.wav` instead of the classic track.
+- The sound button calls it "Night mix".
+- Changed `game.js` and `LEVEL_GUIDE.md`, and added the audio file.
+- Verified with `node --check game.js` and `node tmp/verify-night-music.js`.
+
+![Level 11 being played with the night track running](changelog/2027-01-01-level-11-music.png)
+
 ### Level 2 is now a house with a bathtub
 - Level 2 runs through a two-storey house: living room, kitchen, up the stairs to the bathroom, then the laundry, a long hallway and the bedroom.
 - The bathtub sits exactly halfway. Jumping in leaves Henry soaking wet: he drips, leaves puddles, and moves and jumps sluggishly until he finds the towels in the laundry.

@@ -12,7 +12,7 @@
 | 8 | Level 8 | Cloud / Sky | Cloud platforms high in the sky. Some clouds vanish after being stepped on. 15 platforms total, 4 enemies, 8 bones. | `assets/newlevel.wav` (Cloud mix) |
 | 9 | Level 9 | Tunnel / Underground | Tunnel level with diggable dirt walls. Mole and mouse enemies patrol the corridors. 3 diggable barriers block progress. 8 bones. | `assets/tunnellevel.wav` (Tunnel mix) |
 | 10 | Level 10 | Boss - Corgi Captain | First boss fight! Battle the Corgi Captain (8 HP, speed 1.7). Dark, with corgi hair in the air, watching eyes in the hills and heavy steps that get louder on the way to the boss. Siren obstacle at midpoint. Defeat the boss to advance. | `assets/BossLevels.wav` (Boss mix) |
-| 11 | Level 11 | Night | Nighttime run with darker visuals. Standard platforming under the stars. | `assets/Henry.wav` (Classic mix) |
+| 11 | Level 11 | Night | Nighttime run with darker visuals. Standard platforming under the stars. | `assets/nightlevel.wav` (Night mix) |
 | 12 | Level 12 | Wind Gusts | Periodic wind gusts push Henry sideways. 16-second wind cycle with 3-second gusts. Fight the wind to stay on platforms. | `assets/Henry.wav` (Classic mix) |
 | 13 | Level 13 | Storm | Storm conditions with escalating intensity over 45 seconds. Combines weather effects with platforming challenges. | `assets/Henry.wav` (Classic mix) |
 | 14 | Level 14 | Casino | Casino floor with ashtrays scattered across the ground (6 ashtrays). Named slot machines with spinning reels, players and winners, with roulette, blackjack and poker tables closer to the front. Neon-lit atmosphere. | `assets/Henry.wav` (Classic mix) |
@@ -28,7 +28,7 @@
 | Track File | Label | Used By |
 |-----------|-------|---------|
 | `assets/levelone.wav` | Intro mix | Level 1 only |
-| `assets/Henry.wav` | Classic mix | Levels 2, 11-14, 16-19 (default for non-themed levels) |
+| `assets/Henry.wav` | Classic mix | Levels 2, 12-14, 16-19 (default for non-themed levels) |
 | `assets/carnivallevel.wav` | Circus mix | Level 15 (Circus) |
 | `assets/waterlevel.wav` | Swim mix | Level 3 (Water) |
 | `assets/moonlevel.wav` | Moon mix | Level 4 (Moon) |
@@ -37,4 +37,5 @@
 | `assets/lightslevel.wav` | Lights mix | Level 7 (Dark) |
 | `assets/newlevel.wav` | Cloud mix | Level 8 (Cloud) |
 | `assets/tunnellevel.wav` | Tunnel mix | Level 9 (Tunnel) |
+| `assets/nightlevel.wav` | Night mix | Level 11 (Night) |
 | `assets/BossLevels.wav` | Boss mix | Levels 10, 20 (Boss fights) |
