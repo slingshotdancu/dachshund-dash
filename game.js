@@ -17,7 +17,6 @@ const henryBonesEl = document.getElementById("henry-bones");
 const henryHeartsEl = document.getElementById("henry-hearts");
 const fullscreenBtn = document.getElementById("btn-fullscreen");
 const touchControlsBtn = document.getElementById("btn-touch-controls");
-const hideTouchControlsBtn = document.getElementById("btn-hide-touch-controls");
 const audioBtn = document.getElementById("btn-audio");
 const mobileControlsPanelEl = document.getElementById("mobile-controls-panel");
 const mobileControlsSubtitleEl = document.getElementById("mobile-controls-subtitle");
@@ -276,7 +275,6 @@ const BOSS_DASH_TELEGRAPH_MS = 700;
 const BOSS_DASH_SPEED = 8.2;
 const BOSS_DASH_DURATION_MS = 430;
 
-const TOUCH_CONTROLS_STORAGE_KEY = "dachshund-dash-touch-controls-visible";
 const MOBILE_SWIPE_JUMP_MIN = 34;
 const MOBILE_TAP_JUMP_MAX_MS = 220;
 const MOBILE_DOUBLE_TAP_MS = 280;
@@ -14835,7 +14833,7 @@ function syncMobileExperience() {
   }
 
   if (mobileControlState.enabled && mobileControlState.immersive && mobileControlsPanelEl) {
-    setTouchControlsVisible(false, false);
+    setTouchControlsVisible(false);
   }
 }
 
@@ -15106,42 +15104,15 @@ if (pauseDesktopBtn) {
   });
 }
 
-function prefersTouchControlsOpenByDefault() {
-  return Boolean(
-    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-      navigator.maxTouchPoints > 0
-  );
-}
-
-function setTouchControlsVisible(visible, persist = true) {
+// The panel starts hidden on every visit (is-collapsed in index.html).
+function setTouchControlsVisible(visible) {
   if (!mobileControlsPanelEl || !touchControlsBtn) return;
 
+  const label = visible ? "Hide controls" : "Show controls";
   mobileControlsPanelEl.classList.toggle("is-collapsed", !visible);
-  mobileControlsPanelEl.setAttribute("aria-hidden", visible ? "false" : "true");
-  touchControlsBtn.textContent = visible ? "📱 Hide touch controls" : "📱 Show touch controls";
-  touchControlsBtn.classList.toggle("active", visible);
-  touchControlsBtn.setAttribute("aria-label", visible ? "Hide touch controls" : "Show touch controls");
+  touchControlsBtn.title = label;
+  touchControlsBtn.setAttribute("aria-label", label);
   touchControlsBtn.setAttribute("aria-expanded", visible ? "true" : "false");
-  const hintEl = touchControlsBtn.parentElement?.querySelector(".utility-btn-hint");
-  if (hintEl) {
-    hintEl.textContent = visible
-      ? "Hide the on-screen controls again once you are done with mouse/touch play."
-      : "Reveal the on-screen controls when you want mouse/touch play.";
-  }
-
-  if (persist) {
-    try {
-      window.localStorage.setItem(TOUCH_CONTROLS_STORAGE_KEY, visible ? "shown" : "hidden");
-    } catch (_) {}
-  }
-}
-
-function initTouchControlsVisibility() {
-  if (!mobileControlsPanelEl) return;
-  if (mobileControlsPanelEl.classList.contains("is-collapsed")) {
-    mobileControlsPanelEl.classList.remove("is-collapsed");
-  }
-  mobileControlsPanelEl.setAttribute("aria-hidden", "false");
 }
 
 function noteJumpTap() {
@@ -15275,17 +15246,14 @@ if (fullscreenMobileBtn) {
 }
 
 if (touchControlsBtn) {
-  touchControlsBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    const visible = mobileControlsPanelEl?.classList.contains("is-collapsed");
-    setTouchControlsVisible(visible);
+  touchControlsBtn.addEventListener("click", (e) => {
+    setTouchControlsVisible(mobileControlsPanelEl?.classList.contains("is-collapsed"));
+    // After a mouse click or tap, give the keyboard back to the game so Space still jumps.
+    if (e.detail > 0) touchControlsBtn.blur();
   });
-}
-
-if (hideTouchControlsBtn) {
-  hideTouchControlsBtn.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    setTouchControlsVisible(false);
+  // Tabbed to the button, Enter and Space press it instead of reaching the game.
+  touchControlsBtn.addEventListener("keydown", (e) => {
+    if (e.code === "Enter" || e.code === "Space") e.stopPropagation();
   });
 }
 
@@ -15437,5 +15405,4 @@ if (audioBtn) {
 }
 
 syncMobileExperience();
-initTouchControlsVisibility();
 startAfterFonts();

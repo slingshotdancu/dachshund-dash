@@ -1,6 +1,17 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-01
+### On-screen controls start hidden
+- The controls panel under the game is now hidden by default. A gamepad icon button at the bottom right shows it, and the same button, now an arrow, hides it again. It starts hidden on every visit.
+- The button replaces "Hide panel", which left no way to bring the panel back.
+- Play Fullscreen is still in the panel, so it is hidden until the panel is opened.
+- Changed `index.html`, `game.js` and `styles.css`.
+- Verified with `node --check game.js` and `node tmp/verify-controls-toggle.js`.
+
+![Controls hidden, with the gamepad button](changelog/2027-01-01-controls-hidden.png)
+
+![Controls shown](changelog/2027-01-01-controls-shown.png)
+
 ### Stronger layer over the casino background
 - The pale layer over the Level 14 background goes from 6% to 38% opaque, with a cooler tint, so Henry, the platforms, enemies and bones stand clear of it. They are drawn on top at full strength.
 - Changed `game.js`.

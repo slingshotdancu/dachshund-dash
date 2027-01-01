@@ -68,10 +68,6 @@
               <span class="utility-btn-hint">Stretch the playfield for distraction-free play, then press <kbd>Esc</kbd> to exit.</span>
             </div>
             <div class="utility-action-group">
-              <button id="btn-touch-controls" class="utility-btn utility-btn-touch" aria-label="Show touch controls" aria-controls="mobile-controls-panel" aria-expanded="false">📱 Show touch controls</button>
-              <span class="utility-btn-hint">Reveal the on-screen controls when you want mouse/touch play.</span>
-            </div>
-            <div class="utility-action-group">
               <button id="btn-audio" class="utility-btn utility-btn-audio" aria-label="Mute classic run soundtrack and sound effects" data-shortcut="M">🔊 Classic mix</button>
               <span class="utility-btn-hint">Mute music and sound effects with one click or press M</span>
             </div>
@@ -106,12 +102,18 @@
         </div>
       </section>
 
-      <section id="mobile-controls-panel" class="mobile-controls-panel" aria-label="On-screen controls panel">
+      <div class="controls-toggle-row">
+        <button id="btn-touch-controls" class="controls-toggle" type="button" title="Show controls" aria-label="Show controls" aria-controls="mobile-controls-panel" aria-expanded="false">
+          <svg class="controls-toggle-show" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M7.5 6h9A5.5 5.5 0 0 1 22 11.5v3.6a2.9 2.9 0 0 1-5.2 1.8L15.4 15H8.6l-1.4 1.9A2.9 2.9 0 0 1 2 15.1v-3.6A5.5 5.5 0 0 1 7.5 6ZM7 8.5V10H5.5v1.5H7V13h1.5v-1.5H10V10H8.5V8.5H7Zm8.2 2.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm2.6-2.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/></svg>
+          <svg class="controls-toggle-hide" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m6 15 6-6 6 6"/></svg>
+        </button>
+      </div>
+
+      <section id="mobile-controls-panel" class="mobile-controls-panel is-collapsed" aria-label="On-screen controls panel">
         <div class="mobile-controls-heading">
           <strong class="mobile-controls-title">On-screen controls</strong>
           <span id="mobile-controls-subtitle" class="mobile-controls-subtitle">▲ start · BARK attack · HENRY portal</span>
           <button id="btn-fullscreen-mobile" class="utility-btn" type="button" aria-label="Toggle fullscreen">Play Fullscreen</button>
-          <button id="btn-hide-touch-controls" class="utility-btn utility-btn-touch utility-btn-panel-hide" type="button" aria-label="Hide touch controls panel">Hide panel</button>
         </div>
 
         <div class="mobile-controls" aria-label="On-screen controls">
