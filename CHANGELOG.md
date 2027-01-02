@@ -1,6 +1,17 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-02
+### Enemies stand on the platforms again
+- Enemies in Levels 3 to 7, 10 to 14, 18 and 19 walked back and forth in thin air or through platforms, because their positions along the level were spaced differently from the platforms. Each one now stands on the nearest platform and turns around at its edges.
+- Enemies in Level 9 hovered 2 to 6 pixels above the ledges. Their feet now touch.
+- The number of enemies and their speeds are unchanged.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-enemy-seating.js`, which runs the enemies in every level.
+
+![Level 3](changelog/2027-01-02-enemies-seated-water.png)
+
+![Level 6](changelog/2027-01-02-enemies-seated-giants.png)
+
 ### Level 17 is now the backyard at noon
 - Level 17 takes place in the backyard, from the back door past the picnic table, doghouse, shed, treehouse, grill, garden, greenhouse and swing set. Henry can stand on all of them.
 - The sun stays straight overhead at the top center of the screen, and shadows fall directly underneath.

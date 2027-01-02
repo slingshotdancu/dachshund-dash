@@ -234,6 +234,7 @@ const STOMP_DESCENT_MIN = 2.2;
 const STOMP_TOP_MARGIN = 10;
 const STOMP_BOUNCE_VELOCITY = -9.2;
 const ENEMY_DEATH_GRAVITY = 0.55;
+const GIANT_ENEMY_SCALE = 1.85;
 
 const MAX_LIVES = 3; // health hearts per run
 const MAX_HUD_HEARTS = 8; // extra hearts beyond this show as a count
@@ -335,6 +336,55 @@ function applyTunnelEnemySwap(levels) {
     if (!Array.isArray(level?.enemies)) return;
     level.enemies = level.enemies.map((enemy, index) => remapPatrolToTunnelEnemy(enemy, index));
   });
+}
+
+// The widest stretch of a platform's top that an enemy of this size can walk without bumping another platform.
+function platformWalkway(platforms, platform, w, h) {
+  const blockers = platforms
+    .filter((p) => p !== platform && p.y < platform.y && p.y + p.h > platform.y - h)
+    .sort((a, b) => a.x - b.x);
+  let best = { minX: platform.x, maxX: platform.x };
+  let left = platform.x;
+  const end = platform.x + platform.w;
+  for (const gapEnd of [...blockers, { x: end, w: 0 }]) {
+    const right = Math.min(end, gapEnd.x);
+    if (right - left > best.maxX - best.minX) best = { minX: left, maxX: right };
+    left = Math.max(left, gapEnd.x + gapEnd.w);
+  }
+  return best;
+}
+
+// Stands every enemy on a platform and keeps its patrol on it. Enemies already on one only get their feet lined up;
+// the rest move to the nearest free platform.
+function seatEnemiesOnPlatforms(level) {
+  const scale = level.giantEnemies ? GIANT_ENEMY_SCALE : 1;
+  const taken = new Set();
+  for (const e of level.enemies) {
+    const feet = e.y + e.h;
+    const under = level.platforms.find(
+      (p) => Math.abs(p.y - feet) <= 8 && e.minX >= p.x && e.maxX <= p.x + p.w
+    );
+    if (under) {
+      e.y = under.y - e.h;
+      taken.add(under);
+      continue;
+    }
+    const w = e.w * scale;
+    let best = null;
+    for (const p of level.platforms.slice(1)) {
+      if (taken.has(p)) continue;
+      const walk = platformWalkway(level.platforms, p, w, e.h * scale);
+      if (walk.maxX - walk.minX < w + 30) continue;
+      const distance = Math.abs((walk.minX + walk.maxX) / 2 - (e.x + w / 2));
+      if (!best || distance < best.distance) best = { p, walk, distance };
+    }
+    if (!best) continue;
+    taken.add(best.p);
+    e.minX = best.walk.minX;
+    e.maxX = best.walk.maxX;
+    e.x = Math.max(e.minX, Math.min(e.maxX - w, e.x));
+    e.y = best.p.y - e.h;
+  }
 }
 
 function makeLevelTemplate(levelNum) {
@@ -778,6 +828,7 @@ if (LEVELS[14]) {
 }
 
 applyTunnelEnemySwap(LEVELS);
+LEVELS.forEach(seatEnemiesOnPlatforms);
 
 // ---- Level 16: underground dig stage (surface ledge, dig down and up, roaming moles, giant paw) ----
 // Cell legend: # dirt (diggable), = bedrock, . air, M mole, P giant paw, F finish flag.
@@ -3424,7 +3475,7 @@ function triggerSuperBark() {
 }
 
 function hydrateLevelRuntime(level) {
-  const enemyScale = level.giantEnemies ? 1.85 : 1;
+  const enemyScale = level.giantEnemies ? GIANT_ENEMY_SCALE : 1;
   const boss = level.boss
     ? {
         ...level.boss,
