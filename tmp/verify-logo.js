@@ -4,7 +4,7 @@ const assert = require("assert");
 const path = require("path");
 
 const base = process.argv[2] || "http://127.0.0.1:8080";
-const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-27-logo-${name}.png`);
+const shot = (name) => path.join(__dirname, "..", "changelog", `2027-01-02-opening-${name}.png`);
 
 (async () => {
   const browser = await chromium.launch();
@@ -12,7 +12,7 @@ const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-27-logo-
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base);
-  await page.waitForFunction(() => state.mode === "start");
+  await page.waitForFunction(() => state.introGateOpen);
 
   const missing = await page.evaluate(() => {
     const titles = ["PAUSED", "YOU FAINTED", "GAME OVER", "ALL LEVELS CLEAR!", "YOU LOST", "NOON SIREN!"];
@@ -21,14 +21,31 @@ const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-27-logo-
   });
   assert.deepStrictEqual(missing, [], "titles use characters the lettering lacks");
 
-  // Opening: Henry digs the word in, then keeps digging at the end of the tunnel.
+  // "Press any key" shows the full logo, then the view pans down to the start screen.
+  const calls = (names, run) => page.evaluate(([list, body]) => {
+    const seen = {};
+    const originals = list.map((n) => window[n]);
+    list.forEach((n, i) => { window[n] = (...a) => { seen[n] = (seen[n] || 0) + 1; return originals[i](...a); }; });
+    eval(body);
+    list.forEach((n, i) => { window[n] = originals[i]; });
+    return seen;
+  }, [names, run]);
+  assert((await calls(["drawWordmark"], "drawOverlay()")).drawWordmark, "no logo on the press any key screen");
+  await page.locator("#game").screenshot({ path: shot("press-any-key") });
+  await page.keyboard.press("k");
+  await page.waitForFunction(() => !state.introGateOpen);
+  await page.waitForFunction(() => Date.now() - state.gatePanAt > GATE_VIEW.panMs + 50);
+  const title = await calls(["drawWordmark", "drawFleeingMole", "drawHenryFigure"], "drawOverlay()");
+  assert.deepStrictEqual(title, { drawFleeingMole: 1, drawHenryFigure: 1 }, "the start screen should show one Henry and one mole");
+
+  // Coming back to the start screen later replays the digging without the pan.
   const pixels = () => page.evaluate(() => [...ctx.getImageData(300, 220, 640, 180).data].reduce((sum, v, i) => (sum * 31 + v * (i % 7)) % 1e9, 0));
   const atStart = await page.evaluate(() => {
     goToStartScreen();
     return Date.now() - state.startScreenAt;
   });
   assert(atStart < 100, "the opening does not restart with the start screen");
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(2000);
   await page.locator("#game").screenshot({ path: shot("digging-in") });
   await page.waitForFunction(() => Date.now() - state.startScreenAt > BURROW.introMs + 300);
   await page.locator("#game").screenshot({ path: shot("start") });
@@ -46,7 +63,7 @@ const shot = (name) => path.join(__dirname, "..", "changelog", `2026-12-27-logo-
       state.mode = { siren: "playing", last: "title" }[m] || m;
     }, mode);
     await page.waitForTimeout(100);
-    await page.locator("#game").screenshot({ path: mode === "title" ? shot("level") : `/tmp/logo-${mode}.png` });
+    await page.locator("#game").screenshot({ path:  `/tmp/logo-${mode}.png` });
   }
 
   // Every glyph on one sheet, for a visual check.

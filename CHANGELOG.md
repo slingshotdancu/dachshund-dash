@@ -1,6 +1,19 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-02
+### Logo on the first screen, and a mole for Henry to chase
+- "Press any key" now shows the full Dachshund Dash logo, with a long Henry running through "DASH". Pressing a key pans the view down to the start screen.
+- On the start screen Henry chases a frightened mole through the soil, leaving the word "DASH" behind them, and keeps digging after it at the end of the tunnel.
+- Much more dirt flies: over Henry's back, across the word, and up out of the lawn above him.
+- Changed `game.js`.
+- Verified with `node --check game.js`, `node tmp/verify-logo.js` and `node tmp/verify-intro-music.js`.
+
+![The logo on the press any key screen](changelog/2027-01-02-opening-press-any-key.png)
+
+![Henry chasing the mole while the word appears](changelog/2027-01-02-opening-digging-in.png)
+
+![Start screen after the opening](changelog/2027-01-02-opening-start.png)
+
 ### Level 17 is now the backyard at noon
 - Level 17 takes place in the backyard, from the back door past the picnic table, doghouse, shed, treehouse, grill, garden, greenhouse and swing set. Henry can stand on all of them.
 - The sun stays straight overhead at the top center of the screen, and shadows fall directly underneath.

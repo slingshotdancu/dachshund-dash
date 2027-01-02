@@ -1328,6 +1328,7 @@ const state = {
   danceUntil: 0,
   danceNextAt: Date.now() + 6000,
   startScreenAt: 0,
+  gatePanAt: 0, // when the view began panning down from the "press any key" screen
   digUntil: 0,
   digNextAt: Date.now() + 7000,
   pauseMenu: "main",
@@ -11869,6 +11870,9 @@ const SAUSAGE_GLYPHS = {
   "-": [30, "M0 52H30"],
   "'": [0, "M0 0V16"],
 };
+// Logo letters whose crossbar is replaced by something drawn separately.
+const SAUSAGE_OPEN_A = [68, "M0 100L34 0L68 100"];
+const SAUSAGE_OPEN_H = [60, "M0 0V100M60 0V100"];
 const SAUSAGE_STROKE = 27;
 const SAUSAGE_GAP = 12;
 const SAUSAGE_COLORS = {
@@ -11944,8 +11948,137 @@ function drawSausageText(text, cx, baseline, height, colors = SAUSAGE_COLORS.mus
   ctx.restore();
 }
 
+// Henry with an extra-long middle. x/y is the figure origin; `stretch` is in figure units.
+function drawStretchedHenry(x, y, scale, stretch, now) {
+  const runPhase = now * 0.014;
+  const wag = Math.sin(now * 0.02) * 0.7;
+  const rearCut = 26;
+  const frontCut = 42;
+  const mid = stretch + frontCut - rearCut;
+  // The lower clip is wider so a swinging paw is never cut off.
+  const half = (clipX, offset) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clipX, -60, 100, 92.6);
+    ctx.rect(clipX - 9, 32.6, 118, 60);
+    ctx.clip();
+    ctx.translate(offset, 0);
+    drawHenryFigure({ runPhase, moving: true, wag, now });
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // Middle section, matching the back line and belly fringe of drawHenryFigure.
+  // It runs slightly under both ends so no seam shows.
+  ctx.save();
+  const scallops = Math.max(1, Math.round(mid / 8));
+  const step = mid / scallops;
+  ctx.translate(rearCut, Math.abs(Math.sin(runPhase)) * -1.2);
+  const belly = () => {
+    for (let i = scallops; i > 0; i--) {
+      ctx.quadraticCurveTo((i - 0.5) * step, 32.5, (i - 1) * step, 29);
+    }
+  };
+  ctx.fillStyle = HENRY_FUR;
+  ctx.beginPath();
+  ctx.moveTo(-1.5, 8.4);
+  ctx.lineTo(mid + 1.5, 8.2);
+  ctx.lineTo(mid + 1.5, 29);
+  ctx.lineTo(mid, 29);
+  belly();
+  ctx.lineTo(-1.5, 29);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-1.5, 8.4);
+  ctx.lineTo(mid + 1.5, 8.2);
+  ctx.moveTo(mid, 29);
+  belly();
+  ctx.stroke();
+  ctx.strokeStyle = HENRY_FUR_HI;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0, 10.7);
+  ctx.lineTo(mid, 10.6);
+  ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let sx = 6; sx < mid - 4; sx += 11) {
+    ctx.moveTo(sx, 16);
+    ctx.quadraticCurveTo(sx + 4, 18, sx + 2, 23);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  half(rearCut - 100, 0);
+  half(rearCut + mid, stretch);
+  ctx.restore();
+}
+
+// The game's wordmark: "DACHSHUND" over a "DASH" whose A and H crossbars are Henry himself.
+function drawWordmark(cx, top, now) {
+  // Top word, arched, with a bone for the A's crossbar.
+  const word = [..."DACHSHUND"].map((ch) => (ch === "A" ? SAUSAGE_OPEN_A : SAUSAGE_GLYPHS[ch]));
+  const upper = layoutSausageText(word);
+  const upperScale = 0.68;
+  const eachUpper = (draw) => {
+    upper.placed.forEach(({ glyph, x }, i) => {
+      const mid = x + glyph[0] / 2 - upper.width / 2;
+      const t = mid / (upper.width / 2);
+      ctx.save();
+      ctx.translate(cx + mid * upperScale, top + 10 + t * t * 26 + Math.sin(now * 0.003 + i * 0.6) * 2);
+      ctx.rotate(t * 0.12);
+      ctx.scale(upperScale, upperScale);
+      ctx.translate(-glyph[0] / 2, 0);
+      draw(glyph);
+      ctx.restore();
+    });
+  };
+  eachUpper((glyph) => paintSausageGlyph(glyph, "outline"));
+  eachUpper((glyph) => {
+    paintSausageGlyph(glyph, "fill", SAUSAGE_COLORS.ketchup);
+    if (glyph === SAUSAGE_OPEN_A) {
+      ctx.translate(34, 68);
+      ctx.rotate(-0.08);
+      ctx.scale(2.7, 2.7);
+      drawBoneShape();
+    }
+  });
+
+  // Big word, leaning into the run. Henry goes behind D and S, in front of A and H.
+  const lower = layoutSausageText([SAUSAGE_GLYPHS.D, SAUSAGE_OPEN_A, SAUSAGE_GLYPHS.S, SAUSAGE_OPEN_H]);
+  const scale = 1.3;
+  const left = cx - (lower.width * scale) / 2 - 14;
+  const lowerTop = top + 142;
+  const eachLower = (which, layer) => {
+    for (const i of which) {
+      const { glyph, x } = lower.placed[i];
+      ctx.save();
+      ctx.translate(left + x * scale, lowerTop);
+      ctx.transform(1, 0, -0.1, 1, 6, 0);
+      ctx.scale(scale, scale);
+      paintSausageGlyph(glyph, layer, SAUSAGE_COLORS.mustard);
+      ctx.restore();
+    }
+  };
+  const henryScale = 2.3;
+  const henryX = left - 72;
+  const headX = left + lower.width * scale + 4;
+  eachLower([1, 3], "outline");
+  eachLower([1, 3], "fill");
+  drawStretchedHenry(henryX, lowerTop + 24, henryScale, (headX - henryX) / henryScale - 46, now);
+  eachLower([0, 2], "outline");
+  eachLower([0, 2], "fill");
+}
+
 // ---- Start screen: "DASH" is a burrow Henry digs under the lawn ----
-const BURROW = { grassY: 178, top: 246, left: 92, scale: 1.42, width: 31, introMs: 3000, henryScale: 2.35 };
+const BURROW = { grassY: 178, top: 246, left: 92, scale: 1.42, width: 31, introMs: 3400, henryScale: 1.85 };
+// The "press any key" view looks this far above the lawn, then pans down to the start screen.
+const GATE_VIEW = { rise: 210, panMs: 750, digDelayMs: 450 };
 
 // Static scenery, painted once: sky, hills, soil, pebbles, stones and the grass outline.
 function burrowScenery() {
@@ -12045,32 +12178,79 @@ function drawDirtClod(x, y, r) {
   ctx.fill();
 }
 
-// Dirt flung up and back over Henry from his paws. Each clod's path depends only on the clock.
-function drawDugDirt(pawX, pawY, floorY, now, from, to) {
+// Where Henry is, `at` a given time: he tunnels across the screen, then stays at the end.
+function burrowDigX(at, startedAt) {
+  const progress = Math.max(0, Math.min(1, (at - startedAt) / BURROW.introMs));
+  const from = -340;
+  return from + (burrowScenery().endX + 60 - from) * progress;
+}
+
+// Clods thrown from a point that may be moving. Each one's path depends only on the clock.
+// spread: { x: [min, max], up: [min, max], gravity, life, size }, speeds in pixels per second.
+function drawFlyingDirt(now, from, to, spread, origin) {
   for (let i = from; i < to; i++) {
-    const life = 820 + (i % 5) * 40;
+    const life = spread.life + (i % 5) * 45;
     const clock = now + i * 83;
-    const t = (clock % life) / 1000;
+    const age = clock % life;
+    const t = age / 1000;
     const throwNo = Math.floor(clock / life);
     const vary = (n) => (Math.abs(Math.sin((throwNo * 7 + i) * n)) * 1000) % 1;
-    const x = pawX - (70 + vary(12.9) * 230) * t;
-    const y = pawY - (480 + vary(4.7) * 170) * t + 1250 * t * t;
-    if (y < floorY) drawDirtClod(x, y, 3.5 + vary(8.3) * 6);
+    const between = ([min, max], n) => min + (max - min) * vary(n);
+    const start = origin(now - age, vary(6.1));
+    if (!start) continue;
+    const y = start.y - between(spread.up, 4.7) * t + spread.gravity * t * t;
+    if (y < start.floor) drawDirtClod(start.x + between(spread.x, 12.9) * t, y, between(spread.size, 8.3));
   }
 }
 
-function drawBurrowTitle(now, startedAt) {
+// The mole Henry is after: wide-eyed, glancing back and sweating. x/y is its figure origin.
+function drawFleeingMole(x, y, scale, now) {
+  ctx.save();
+  ctx.translate(x, y - Math.abs(Math.sin(now * 0.02)) * 6);
+  ctx.scale(scale, scale);
+  ctx.translate(22, 29);
+  ctx.rotate(Math.sin(now * 0.04) * 0.07 - 0.05);
+  ctx.translate(-22, -29);
+  drawMoleFigure(now * 0.05, false);
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.3;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.ellipse(31, 10.5, 4.6, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#120c09";
+  ctx.beginPath();
+  ctx.arc(28.8, 10.8, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#7a2230";
+  ctx.beginPath();
+  ctx.ellipse(37.5, 21.5, 2.6, 2, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#8fe0ff";
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < 3; i++) {
+    const t = ((now + i * 150) % 450) / 450;
+    ctx.beginPath();
+    ctx.ellipse(24 - t * 18 - i * 3, 4 - Math.sin(t * Math.PI) * 9 + i * 2, 2.4, 1.6, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBurrowTitle(now, startedAt, lettersUp = 1) {
   const { grassY, width, introMs, henryScale } = BURROW;
   const { image, grass, word, endX, midY } = burrowScenery();
   const digPhase = now * 0.022;
   const digBeat = Math.sin(digPhase);
-  // Opening: Henry digs across the screen and the word appears behind him.
-  const progress = Math.max(0, Math.min(1, (now - startedAt) / introMs));
-  const homeX = endX + 72;
-  const henryX = -260 + (homeX + 260) * progress;
-  const henryY = midY - 40;
-  const pawX = henryX + 68 * henryScale;
-  const pawY = henryY + 41 * henryScale;
+  // Opening: Henry chases the mole across the screen and the word is left behind them.
+  const arrived = now - startedAt >= introMs;
+  const henryX = burrowDigX(now, startedAt);
+  const floorY = midY + 56;
+  const pawDx = 62 * henryScale;
+  const chamberX = henryX + 126;
 
   ctx.save();
   ctx.lineCap = "round";
@@ -12087,96 +12267,160 @@ function drawBurrowTitle(now, startedAt) {
 
   // The lawn and its letters tremble while he digs below.
   ctx.save();
-  ctx.translate(0, digBeat * 0.9);
+  ctx.beginPath();
+  ctx.rect(0, -canvas.height, canvas.width, canvas.height + grassY + 10);
+  ctx.clip();
+  ctx.translate(0, digBeat * 0.9 + (1 - lettersUp) * 150);
   drawSausageText("DACHSHUND", canvas.width / 2, 160, 109, SAUSAGE_COLORS.ketchup);
   ctx.restore();
+  // Dirt bursting out of the lawn above him.
+  drawFlyingDirt(now, 0, 22, { x: [-170, 130], up: [260, 560], gravity: 620, life: 800, size: [3, 8] }, (at, v) => {
+    const x = burrowDigX(at, startedAt) + 40 + v * 150;
+    return x > 0 ? { x, y: grassY, floor: grassY + 8 } : null;
+  });
   ctx.fillStyle = "#6fc25a";
   ctx.strokeStyle = HENRY_OUTLINE;
   ctx.lineWidth = 4;
   ctx.fill(grass);
   ctx.stroke(grass);
 
-  // Burrow: one shape painted in layers so letters, tunnel and chamber join up.
+  // Burrow: painted in layers so letters, tunnel and the chamber around the chase join up.
   const chamber = (grow) => {
     ctx.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      // The wall he is digging at stays ragged and keeps crumbling.
-      const face = Math.max(0, Math.cos(a)) ** 2;
-      const bite = face * (Math.sin(a * 9 + now * 0.006) * 5 + Math.sin(a * 5 - now * 0.009) * 4);
-      ctx.lineTo(endX + 178 + Math.cos(a) * (124 + grow + bite), midY + Math.sin(a) * (76 + grow));
+    for (let i = 0; i <= 60; i++) {
+      const a = (i / 60) * Math.PI * 2;
+      const cos = Math.cos(a);
+      // The far wall stays ragged and keeps crumbling.
+      const bite = Math.max(0, cos) ** 2 * (Math.sin(a * 9 + now * 0.006) * 4 + Math.sin(a * 5 - now * 0.009) * 3);
+      const wide = Math.sign(cos) * Math.abs(cos) ** 0.75;
+      ctx.lineTo(chamberX + wide * (126 + grow + bite), midY + Math.sin(a) * (80 + grow));
     }
     ctx.closePath();
   };
-  ctx.save();
-  if (progress < 1) {
-    const edge = henryX + 76 * henryScale;
-    ctx.beginPath();
-    ctx.moveTo(0, grassY);
-    for (let y = grassY; y <= canvas.height; y += 14) {
-      ctx.lineTo(edge - ((y - midY) / 90) ** 2 * 34 + Math.sin(y * 0.9 + now * 0.01) * 7, y);
+  const paintWord = () => {
+    ctx.save();
+    if (!arrived) {
+      ctx.beginPath();
+      ctx.rect(0, grassY, Math.max(0, chamberX), canvas.height);
+      ctx.clip();
     }
-    ctx.lineTo(0, canvas.height);
-    ctx.closePath();
-    ctx.clip();
-  }
+    ctx.stroke(word);
+    ctx.restore();
+  };
   for (const [layer, color] of [[25, "#3a1d0e"], [17, HENRY_OUTLINE], [7, "#c98a45"]]) {
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = width + layer;
-    ctx.stroke(word);
+    paintWord();
     chamber(layer / 2);
     ctx.fill();
   }
+  ctx.save();
   ctx.translate(0, 3);
   const glow = ctx.createLinearGradient(0, 230, 0, 400);
   glow.addColorStop(0, "#ffe9b0");
   glow.addColorStop(1, "#ffc463");
   ctx.strokeStyle = ctx.fillStyle = glow;
   ctx.lineWidth = width;
-  ctx.stroke(word);
+  paintWord();
   chamber(0);
   ctx.fill();
+  // Streaks rushing past keep the chase moving once the pair stay in one place.
+  ctx.clip();
+  ctx.strokeStyle = "rgba(190, 112, 40, 0.5)";
+  ctx.lineWidth = 5;
+  for (let i = 0; i < 7; i++) {
+    const x = chamberX + 190 - ((now * 0.55 + i * 131) % 420);
+    const y = midY - 62 + ((i * 47) % 118);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 34 + (i % 3) * 14, y);
+    ctx.stroke();
+  }
   ctx.restore();
 
-  // Behind him the kicked-back dirt piles up; in front is the heap he is working through.
   const heap = (x, y, clods) => clods.forEach(([dx, dy, r]) => drawDirtClod(x + dx, y + dy, r));
-  if (progress === 1) {
-    heap(endX + 100, midY + 44, [[-14, -10, 7], [4, -16, 8], [22, -4, 9], [-2, 0, 10], [14, 12, 9], [34, 10, 8]]);
-  } else {
-    // Crumbling soil along the edge of the freshly dug letters.
-    for (let i = 0; i < 9; i++) {
-      const y = midY - 84 + i * 21 + Math.sin(i * 7) * 7;
-      drawDirtClod(henryX + 74 * henryScale - ((y - midY) / 90) ** 2 * 34 + Math.sin(i * 5 + now * 0.02) * 12, y, 4 + ((i * 5) % 4) * 2.6);
+  if (!arrived) {
+    // Loose soil where the letters are being opened up above and below the chamber.
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 1 : -1;
+      drawDirtClod(chamberX + Math.sin(i * 5 + now * 0.02) * 16, midY + side * (80 + (i >> 1) * 6), 5 + ((i * 5) % 4) * 2);
     }
   }
-  drawDugDirt(pawX, pawY - 10, midY + 72, now, 0, 16);
+  heap(henryX + 16, floorY + 4, [[-14, -8, 7], [4, -14, 8], [20, -3, 9], [-2, 2, 10], [34, 6, 8]]);
+
+  const fromPaws = (at) => ({ x: burrowDigX(at, startedAt) + pawDx, y: floorY - 8, floor: midY + 78 });
+  const spray = { x: [-330, -60], up: [330, 620], gravity: 1180, life: 760, size: [3, 9] };
+  drawFlyingDirt(now, 0, 30, spray, fromPaws);
+  drawFleeingMole(henryX + 176 + Math.sin(now * 0.005) * 5, floorY - 38, 1.35, now);
   ctx.save();
-  // Nose down, rump up, rocking with every stroke of the paws.
-  ctx.translate(henryX + digBeat * 2.5, henryY);
+  // Nose down, rump up, rocking with every stroke of the paws and lunging at the mole.
+  ctx.translate(henryX + digBeat * 2.5 + Math.sin(now * 0.0037) * 5, floorY - 36 * henryScale);
   ctx.scale(henryScale, henryScale);
   ctx.translate(14, 34);
-  ctx.rotate(0.24 + Math.sin(digPhase * 2) * 0.04);
+  ctx.rotate(0.14 + Math.sin(digPhase * 2) * 0.04);
   ctx.translate(-14, -34);
   drawHenryFigure({ dig: true, runPhase: digPhase, wag: Math.sin(now * 0.016) * 0.8, now });
   ctx.restore();
-  heap(pawX + 12 + digBeat * 2, pawY - 6, [[22, -12, 8], [30, 1, 9], [13, 3, 10], [24, 10, 8]]);
-  drawDugDirt(pawX, pawY - 10, midY + 72, now, 16, 21);
+  heap(henryX + pawDx + 16 + digBeat * 2, floorY, [[-4, 2, 7], [8, -3, 8], [16, 5, 7]]);
+  drawFlyingDirt(now, 30, 40, spray, fromPaws);
+  // A few clods fly right out across the word.
+  drawFlyingDirt(now, 40, 50, { x: [-720, -300], up: [380, 640], gravity: 900, life: 900, size: [4, 9] }, fromPaws);
   ctx.restore();
 }
 
-// The untouched lawn, before Henry starts digging.
+// The sky above the start screen's lawn, holding the full logo.
+function drawGateSky(now) {
+  const { rise } = GATE_VIEW;
+  const sky = ctx.createLinearGradient(0, -rise, 0, 0);
+  sky.addColorStop(0, "#2f86cf");
+  sky.addColorStop(1, "#4fa9e2");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, -rise, canvas.width, rise + 1);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  for (const [start, y, size, speed] of [[60, -120, 1, 0.008], [820, -165, 0.8, 0.006], [420, -40, 0.7, 0.01], [980, -20, 1, 0.007]]) {
+    const x = ((start + now * speed) % (canvas.width + 240)) - 120;
+    ctx.beginPath();
+    for (const [dx, dy, r] of [[-44, 6, 20], [-16, -8, 28], [20, -4, 24], [48, 8, 17]]) {
+      ctx.moveTo(x + (dx + r) * size, y + dy * size);
+      ctx.arc(x + dx * size, y + dy * size, r * size, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+}
+
+// "Press any key": the logo in the sky over the untouched lawn.
 function drawIntroGate(now) {
   const { image, grass } = burrowScenery();
+  const { rise } = GATE_VIEW;
   ctx.save();
   ctx.lineJoin = "round";
+  ctx.translate(0, rise);
   ctx.drawImage(image, 0, 0);
+  drawGateSky(now);
   ctx.fillStyle = "#6fc25a";
   ctx.strokeStyle = HENRY_OUTLINE;
   ctx.lineWidth = 4;
   ctx.fill(grass);
   ctx.stroke(grass);
+  drawWordmark(canvas.width / 2, 26 - rise, now);
   const text = mobileControlState.enabled ? "TAP ANYWHERE" : "PRESS ANY KEY";
-  drawSausageText(text, canvas.width / 2, 390 + Math.sin(now / 420) * 5, 70);
+  drawSausageText(text, canvas.width / 2, 508 - rise + Math.sin(now / 420) * 4, 62);
+  ctx.restore();
+}
+
+// The start screen, panning down from the logo when it follows the "press any key" screen.
+function drawStartScene(now) {
+  const t = Math.min(1, (now - state.gatePanAt) / GATE_VIEW.panMs);
+  if (t >= 1) {
+    drawBurrowTitle(now, state.startScreenAt);
+    return;
+  }
+  const eased = t * t * (3 - 2 * t);
+  ctx.save();
+  ctx.translate(0, GATE_VIEW.rise * (1 - eased));
+  drawBurrowTitle(now, state.startScreenAt, eased);
+  drawGateSky(now);
+  drawWordmark(canvas.width / 2, 26 - GATE_VIEW.rise - 200 * eased, now);
   ctx.restore();
 }
 
@@ -12189,7 +12433,7 @@ function drawOverlay() {
   }
 
   if (state.mode === "start") {
-    drawBurrowTitle(Date.now(), state.startScreenAt);
+    drawStartScene(Date.now());
     drawStartPromptCard(canvas.height / 2 + 160, "▶ Start");
     ctx.textAlign = "start";
     return;
@@ -16325,7 +16569,8 @@ function openIntroGate() {
     if (!state.introGateOpen) return;
     state.introGateOpen = false;
     introGateEl.classList.add("hidden");
-    state.startScreenAt = Date.now();
+    state.gatePanAt = Date.now();
+    state.startScreenAt = state.gatePanAt + GATE_VIEW.digDelayMs;
     setBgTrack(TITLE_MUSIC_PROFILE.src);
     primeMobileExperience();
   };
