@@ -342,7 +342,6 @@ function makeLevelTemplate(levelNum) {
   const bossLevel = levelNum === 10 || levelNum === 20;
   const worldWidth = 3000 + t * 95 + (bossLevel ? 280 : 0);
   const totalBones = 6 + Math.min(6, Math.floor(t / 2)) + (bossLevel ? 2 : 0);
-  const sirenLevel = levelNum % 5 === 0;
   const difficulty = Math.min(1, t / 17);
 
   const platforms = [{ x: 0, y: 500, w: 420, h: 40 }];
@@ -402,31 +401,6 @@ function makeLevelTemplate(levelNum) {
   const arenaStart = worldWidth - 520;
   platforms.push({ x: arenaStart, y: 440, w: 440, h: 26 });
 
-  const sirens = sirenLevel
-    ? [
-        {
-          x: worldWidth * 0.5,
-          y: 360,
-          w: 38,
-          h: 140,
-          countdownStart: null,
-          soundingUntil: 0,
-          disabled: false,
-        },
-      ]
-    : [];
-  const toys = sirenLevel
-    ? [
-        {
-          x: worldWidth * 0.5 - 140,
-          y: 380,
-          w: 26,
-          h: 18,
-          taken: false,
-        },
-      ]
-    : [];
-
   return {
     id: levelNum,
     name: `Level ${levelNum}`,
@@ -438,8 +412,8 @@ function makeLevelTemplate(levelNum) {
     bones,
     hearts,
     capes,
-    sirens,
-    toys,
+    sirens: [],
+    toys: [],
     lavaPools: [],
     finishFlag: { x: worldWidth - 60, y: 360, w: 16, h: 140 },
     boss: bossLevel
@@ -935,6 +909,96 @@ Object.assign(LEVELS[15], {
   boss: null,
 });
 
+// ---- Level 17: the backyard at noon ----
+// Moles pop out of the lawn and only a jump on the head gets rid of them. The only noon siren in the game is here.
+// The previous Level 17 is kept in saved-levels/level-17-classic.js.
+const YARD_WIDTH = 6600;
+const YARD_GROUND = 500;
+const YARD_MOLE_RISE = 48; // how far a mole sticks out of its hole
+const YARD_MOLE_TICKS = { down: 70, rumble: 42, up: 105, sink: 12 };
+const YARD_FAINT_TICKS = 240; // how long an opossum plays dead
+const YARD_SKUNK_AIM_TICKS = 42;
+const YARD_SKUNK_RELOAD_TICKS = 190;
+const YARD_STINK_TICKS = 110;
+const YARD_SIREN_X = 3330;
+// Things Henry can stand on: [look, x, width, height of the top above the lawn].
+const YARD_FURNITURE = [
+  ["picnic", 600, 200, 70],
+  ["doghouse", 1020, 160, 110],
+  ["woodpile", 1490, 170, 72],
+  ["trash", 1792, 96, 78],
+  ["shed", 1910, 270, 184],
+  ["planter", 2504, 92, 96],
+  ["treehouse", 2620, 320, 220],
+  ["grill", 3700, 100, 78],
+  ["patio", 3930, 210, 74],
+  ["garden", 4370, 220, 52],
+  ["greenhouse", 4690, 250, 150],
+  ["barrel", 5060, 84, 92],
+  ["swing", 5200, 320, 196],
+  ["trash", 5890, 96, 78],
+];
+
+function buildYardLevel() {
+  const ground = YARD_GROUND;
+  const mole = (x) => ({ kind: "popMole", x: x - 22, y: ground, w: 44, h: 0, dir: 1, minX: x - 22, maxX: x + 22, speed: 0 });
+  const critter = (kind, w, h) => (x, floor, minX, maxX, speed, dir = -1) => ({ kind, x, y: floor - h, w, h, dir, minX, maxX, speed });
+  const squirrel = critter("squirrel", 42, 38);
+  const opossum = critter("opossum", 64, 36);
+  const raccoon = critter("raccoon", 58, 42);
+  const skunk = critter("skunk", 54, 42);
+  const roses = (x, w) => ({ x, y: ground - 26, w, h: 26 });
+  const shedRoof = ground - 184;
+  return {
+    id: 17,
+    name: "Level 17",
+    backyard: true,
+    worldWidth: YARD_WIDTH,
+    totalBones: 10,
+    platforms: [
+      { x: 0, y: ground, w: YARD_WIDTH, h: 40 },
+      ...YARD_FURNITURE.map(([look, x, w, h]) => ({ look, x, y: ground - h, w, h: 14, oneWay: true })),
+    ],
+    spikes: [roses(1410, 58), roses(1718, 52), roses(2416, 60), roses(3200, 58), roses(4612, 58), roses(5780, 72)],
+    enemies: [
+      ...[470, 900, 1330, 2330, 3080, 4250, 5650, 6150].map(mole),
+      squirrel(760, ground, 640, 860, 2.2),
+      opossum(1180, ground, 1030, 1290, 1.1),
+      squirrel(2000, shedRoof, 1920, 2170, 1.8, 1),
+      raccoon(2150, ground, 1960, 2290, 1.5),
+      skunk(2860, ground, 2640, 3000, 1.1),
+      raccoon(3560, ground, 3440, 3690, 1.6),
+      squirrel(4060, ground, 3880, 4180, 2.6),
+      opossum(4860, ground, 4700, 4960, 1.3),
+      skunk(5360, ground, 5160, 5500, 1.2),
+    ],
+    bones: [
+      { x: 700, y: ground - 120, r: 11 },
+      { x: 1100, y: ground - 165, r: 11 },
+      { x: 1575, y: ground - 122, r: 11 },
+      { x: 2045, y: shedRoof - 52, r: 11 },
+      { x: 2870, y: ground - 262, r: 11 },
+      { x: 3490, y: ground - 110, r: 11 },
+      { x: 4035, y: ground - 116, r: 11 },
+      { x: 4815, y: ground - 206, r: 11 },
+      { x: 5360, y: ground - 242, r: 11 },
+      { x: 5938, y: ground - 130, r: 11 },
+    ],
+    hearts: [
+      { x: 2133, y: shedRoof - 40, w: 24, h: 24 },
+      { x: 4468, y: ground - 190, w: 24, h: 24 },
+    ],
+    capes: [],
+    sirens: [{ x: YARD_SIREN_X, y: 190, w: 38, h: ground - 190, countdownStart: null, soundingUntil: 0, disabled: false }],
+    toys: [{ x: 2700, y: ground - 242, w: 22, h: 22, taken: false }],
+    lavaPools: [],
+    finishFlag: { x: 6500, y: ground - 110, w: 16, h: 110 },
+    boss: null,
+  };
+}
+
+LEVELS[16] = buildYardLevel();
+
 // ---- Level 20: the mailman (one-screen boss fight in front of a bay window) ----
 // Jump and bark to knock him down so his mail spills, throw letters at him until the window breaks, then rip his shorts.
 // The previous Level 20 (Corgi Overlord) is kept in saved-levels/level-20-corgi-overlord.js.
@@ -1313,6 +1377,7 @@ function getLevel() {
 }
 
 function defeatEnemy(enemy, horizontalPush = 0) {
+  if (dodgesDefeat(enemy)) return;
   enemy.dying = true;
   enemy.vy = -2.2;
   enemy.vx = horizontalPush;
@@ -1904,6 +1969,7 @@ function levelSelectGoalText(level) {
     const switchCount = Array.isArray(level.lightSwitches) ? level.lightSwitches.length : 1;
     steps.push(`${switchCount} light switch${switchCount === 1 ? "" : "es"}`);
   }
+  if (moleCount(level)) steps.push(`${moleCount(level)} moles`);
   if (level.sirens?.length || level.toys?.length) steps.push("toy toss");
   if (level.boss?.name) steps.push(level.boss.name);
   steps.push("flag");
@@ -1926,6 +1992,7 @@ function levelSelectGoalPreview(level) {
     const switchCount = Array.isArray(level.lightSwitches) ? level.lightSwitches.length : 1;
     steps.push({ icon: "💡", text: "Switch", label: `${switchCount} light switch${switchCount === 1 ? "" : "es"}` });
   }
+  if (moleCount(level)) steps.push({ icon: "🔨", text: `${moleCount(level)} moles`, label: `jump on ${moleCount(level)} moles` });
   if (level.sirens?.length || level.toys?.length) {
     steps.push({ icon: "🧸", text: "Toy", label: "toy toss" });
   }
@@ -1941,7 +2008,7 @@ function levelSelectGoalPreview(level) {
 }
 
 function spikeNoun(level) {
-  return level.house ? "toy brick pile" : "spike";
+  return level.house ? "toy brick pile" : level.backyard ? "thorny rose bed" : "spike";
 }
 
 function levelSelectHazardText(level) {
@@ -1952,7 +2019,7 @@ function levelSelectHazardText(level) {
     hazards.push(`${level.spikes.length} ${spikeNoun(level)}${level.spikes.length === 1 ? "" : "s"}`);
   }
   if (Array.isArray(level.enemies) && level.enemies.length) {
-    hazards.push(`${level.enemies.length} ${level.giantEnemies ? "big patrol" : "patrol"}${level.enemies.length === 1 ? "" : "s"}`);
+    hazards.push(`${level.enemies.length - moleCount(level)} ${level.giantEnemies ? "big patrol" : "patrol"}${level.enemies.length === 1 ? "" : "s"}`);
   }
   if (Array.isArray(level.lavaPools) && level.lavaPools.length) {
     hazards.push(`${level.lavaPools.length} lava lane${level.lavaPools.length === 1 ? "" : "s"}`);
@@ -1976,6 +2043,7 @@ function levelSelectTipText(level) {
   if (level.underground) return "Tip: Hold ↓ to dig down, and jump while holding ↓ to dig up. The golden paw is close to the start.";
   if (level.tunnel) return "Tip: Hold ↓ to dig, then add BARK to chew through dirt faster.";
   if (level.house) return "Tip: Jump in the bathtub, then find the towels. Dry off in them to get the zoomies and smash through the boxes.";
+  if (level.backyard) return "Tip: Only a jump on the head stops a mole, so watch for shaking dirt. Grab the ball in the treehouse and throw it at the noon siren.";
   if (level.water) return "Tip: Paddle up with jump taps, and press ← or → again while swimming for a jetpack thrust.";
   if (level.trampolines?.length) return "Tip: Double jump through paired rings, and press jump as you hit a trampoline to reach the high ones.";
   if (level.moon) return "Tip: Let floaty jumps breathe—tap early and land gently on the next platform.";
@@ -1994,6 +2062,7 @@ function levelSelectFocusPill(level) {
   if (level.underground) return { icon: "↕", text: "Dig up + down", label: "Focus: hold down to dig, and jump while holding down to dig up" };
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
   if (level.house) return { icon: "🛁", text: "Tub, then towels", label: "Focus: jump in the bathtub, then dry off in the towels to get the zoomies" };
+  if (level.backyard) return { icon: "☀", text: "Bop the moles", label: "Focus: jump on every mole, and throw the ball at the noon siren" };
   if (level.water) return { icon: "→", text: "Tap twice", label: "Focus: tap jump to swim up, and press left or right again for a jetpack thrust" };
   if (level.trampolines?.length) return { icon: "⤒", text: "Time bounces", label: "Focus: press jump as you hit a trampoline to bounce super high" };
   if (level.moon) return { icon: "◔", text: "Float jumps", label: "Focus: start moon jumps early and land gently" };
@@ -2015,7 +2084,7 @@ function levelSelectHazardPills(level) {
     pills.push({ icon: "▲", text: String(level.spikes.length), label: `${level.spikes.length} ${spikeNoun(level)}${level.spikes.length === 1 ? "" : "s"}` });
   }
   if (Array.isArray(level.enemies) && level.enemies.length) {
-    pills.push({ icon: level.giantEnemies ? "!" : "🐾", text: String(level.enemies.length), label: `${level.enemies.length} ${level.giantEnemies ? "big patrol" : "patrol"}${level.enemies.length === 1 ? "" : "s"}` });
+    pills.push({ icon: level.giantEnemies ? "!" : "🐾", text: String(level.enemies.length - moleCount(level)), label: `${level.enemies.length - moleCount(level)} ${level.giantEnemies ? "big patrol" : "patrol"}${level.enemies.length === 1 ? "" : "s"}` });
   }
   if (Array.isArray(level.lavaPools) && level.lavaPools.length) {
     pills.push({ icon: "🔥", text: String(level.lavaPools.length), label: `${level.lavaPools.length} lava lane${level.lavaPools.length === 1 ? "" : "s"}` });
@@ -2110,6 +2179,7 @@ function levelSelectStageText(level) {
 
 function levelSelectStageIcon(level) {
   if (level?.house) return "🛁";
+  if (level?.backyard) return "☀";
   const theme = levelSelectThemeKey(level);
   const icons = {
     classic: "★",
@@ -2157,6 +2227,7 @@ function runSummaryTheme(level = levelRuntime) {
   if (level?.storm) labels.push("Storm");
   if (level?.casino) labels.push("Casino");
   if (level?.house) labels.push("Bath Time");
+  if (level?.backyard) labels.push("Backyard");
   if (level?.circus) labels.push("Circus");
   if (level?.underground) labels.push("Underground");
 
@@ -3309,7 +3380,7 @@ function triggerSuperBark() {
   if (circusTossBall()) return;
   if (throwMailLetter()) return;
   if (triggerTunnelDigBoost()) return;
-  if (state.mode !== "playing" || !barkReady()) return;
+  if (state.mode !== "playing" || (!barkReady() && !state.toyHeld)) return;
 
   // If holding a toy, throw it instead of the normal super bark clear.
   if (state.toyHeld) {
@@ -3436,6 +3507,7 @@ function hydrateLevelRuntime(level) {
     ballStation: level.ballStation ? { ...level.ballStation } : null,
     mail: level.mailman ? createMailFight() : null,
     bath: level.house ? createBath() : null,
+    yard: level.backyard ? { ticks: 0, stink: [] } : null,
     lockedGate: level.lockedGate ? { ...level.lockedGate, open: false, openedAt: 0 } : null,
   };
 }
@@ -3500,6 +3572,7 @@ function bossStatusText(level) {
 function levelObjectiveBadges(level) {
   if (!level) return [];
   const badges = [`${level.totalBones} bones`];
+  if (moleCount(level)) badges.push(`${moleCount(level)} moles`);
   if (level.hearts?.length) badges.push("heart pickup");
   if (level.capes?.length) badges.push("super cape");
   if (level.sirens?.length) badges.push("toy vs siren");
@@ -3515,7 +3588,7 @@ function levelPreviewRows(level) {
   if (level.sirens?.length) pickups.push("toy toss");
   if (level.house) pickups.push("zoomies from the bathtub and towels");
 
-  const threats = level.house ? ["toy bricks", "robot vacuums", "mice"] : ["spikes", "giant corgi patrols"];
+  const threats = level.house ? ["toy bricks", "robot vacuums", "mice"] : level.backyard ? ["moles", "squirrels", "opossums", "raccoons", "skunks"] : ["spikes", "giant corgi patrols"];
   if (level.tunnel) threats.push("dirt walls");
   if (level.sirens?.length) threats.push("siren slowdown");
   if (level.boss) threats.push(level.boss.name);
@@ -3524,7 +3597,7 @@ function levelPreviewRows(level) {
     ? "knock down the mailman • return the letters • rip his shorts"
     : level.boss
     ? `${level.totalBones} bones • defeat ${level.boss.name} • finish flag`
-    : `${level.totalBones} bones + finish flag`;
+    : `${level.totalBones} bones${moleCount(level) ? ` • jump on ${moleCount(level)} moles` : ""} + finish flag`;
 
   const rows = [
     { label: "Goal", value: goal },
@@ -4077,6 +4150,9 @@ function updateToyProjectile(level) {
 
   if (p.x < state.cameraX - 200 || p.x > level.worldWidth + 200) {
     state.toyProjectile = null;
+    // A miss puts the toy back where he found it.
+    for (const t of level.toys || []) t.taken = false;
+    statusEl.textContent = `${level.name}: Missed! The toy is back where you found it.`;
   }
 }
 
@@ -5585,8 +5661,10 @@ function update() {
     return Date.now() - wave.bornAt < BARK_WAVE_LIFETIME_MS;
   });
 
+  if (level.yard) updateYard(level, dog);
+
   for (const e of level.enemies) {
-    if (e.dead) continue;
+    if (e.dead || e.kind === "popMole") continue;
 
     if (e.dying) {
       e.vy += ENEMY_DEATH_GRAVITY;
@@ -5598,6 +5676,8 @@ function update() {
 
     if (e.walksTerrain) {
       walkEnemyOnTerrain(level, e);
+    } else if (level.yard) {
+      moveYardCritter(level, e, dog);
     } else {
       e.x += e.speed * e.dir;
       if (e.x < e.minX || e.x + e.w > e.maxX) e.dir *= -1;
@@ -5623,7 +5703,7 @@ function update() {
         e.vy = -9;
         playKillSound();
         statusEl.textContent = `${level.name}: Bowled over!`;
-      } else if (level.bath?.phase !== "rolling") {
+      } else if (level.bath?.phase !== "rolling" && !e.faint) {
         takeHit("You bumped an enemy!");
       }
     }
@@ -5647,7 +5727,7 @@ function update() {
   for (const s of level.spikes) {
     if (!intersects(dog, s)) continue;
     if (hasZoomies(level)) scatterToyBricks(level, s, dog);
-    else takeHit(level.house ? "Ouch, toy bricks!" : "Ouch, spikes!");
+    else takeHit(level.house ? "Ouch, toy bricks!" : level.backyard ? "Ouch, rose thorns!" : "Ouch, spikes!");
   }
   for (const pool of level.lavaPools || []) {
     if (intersects(dog, pool)) takeHit("Too hot! Lava!");
@@ -5655,11 +5735,14 @@ function update() {
 
   const flagTouch = intersects(dog, level.finishFlag);
   const bossDone = !level.boss || level.boss.dead;
-  if (flagTouch && state.bonesCollected === state.totalBones && bossDone) {
+  const moles = molesLeft(level);
+  if (flagTouch && state.bonesCollected === state.totalBones && bossDone && !moles) {
     startLevelCelebration();
   } else if (flagTouch) {
     if (state.bonesCollected < state.totalBones) {
       statusEl.textContent = `${level.name}: Need all bones first (${state.bonesCollected}/${state.totalBones})`;
+    } else if (moles) {
+      statusEl.textContent = `${level.name}: ${moles} mole${moles === 1 ? "" : "s"} still digging up the yard! Jump on ${moles === 1 ? "it" : "them"}`;
     } else if (!bossDone) {
       statusEl.textContent = bossStatusText(level);
     }
@@ -8563,6 +8646,11 @@ function drawParallax() {
     return;
   }
 
+  if (level.yard) {
+    drawYardBackdrop(level, cam);
+    return;
+  }
+
   if (level.casino) {
     drawCasinoBackdrop(cam);
     return;
@@ -9072,6 +9160,10 @@ function drawPlatform(p) {
     if (p.boxes && p.active) drawHouseBoxes(p);
     return; // floors, stairs and furniture are part of the house
   }
+  if (levelRuntime.yard) {
+    if (p.look) drawYardArt(p.look, p.x, p.y); // the lawn is part of the backdrop
+    return;
+  }
   if (levelRuntime.underground && p.dugOut) {
     // A dug cell is an open tunnel.
     ctx.fillStyle = "#4a3120";
@@ -9461,18 +9553,31 @@ function drawCapePickup(c) {
 
 function drawToy(t) {
   if (t.taken) return;
-  ctx.fillStyle = "#f2c66d";
-  ctx.fillRect(t.x, t.y, t.w, t.h);
-  ctx.fillStyle = "#d38b32";
-  ctx.fillRect(t.x + 4, t.y + 3, t.w - 8, t.h - 6);
+  const bob = Math.sin(Date.now() * 0.004) * 2;
+  drawTennisBall(t.x + t.w / 2, t.y + t.h / 2 + bob, 11, 0.4, 10);
 }
 
 function drawToyProjectile(p) {
   if (!p) return;
-  ctx.fillStyle = "#f2c66d";
-  ctx.fillRect(p.x, p.y, p.w, p.h);
-  ctx.fillStyle = "#d38b32";
-  ctx.fillRect(p.x + 3, p.y + 2, p.w - 6, p.h - 4);
+  drawTennisBall(p.x + p.w / 2, p.y + p.h / 2, 9, p.x * 0.05);
+}
+
+function drawTennisBall(x, y, r, angle, glow = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.shadowColor = "rgba(255, 255, 200, 0.9)";
+  ctx.shadowBlur = glow;
+  housePath(ctx, "#d4ec3f", () => ctx.arc(0, 0, r, 0, Math.PI * 2), 1.8);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = r * 0.18;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(side * r * 1.15, 0, r * 0.75, side < 0 ? -0.85 : Math.PI - 0.85, side < 0 ? 0.85 : Math.PI + 0.85);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawLightSwitch(light) {
@@ -9562,46 +9667,6 @@ function drawDarknessOverlay(level) {
   }
 
   ctx.restore();
-}
-
-function drawSiren(s) {
-  ctx.fillStyle = s.disabled ? "#777" : "#6c7ba0";
-  ctx.fillRect(s.x, s.y, s.w, s.h);
-  ctx.fillStyle = "#c7d6ff";
-  ctx.fillRect(s.x + 6, s.y + 10, s.w - 12, 18);
-  ctx.fillStyle = "#9ab2ff";
-  ctx.fillRect(s.x + 10, s.y + 34, s.w - 20, 12);
-
-  // Countdown display
-  if (s.countdownStart && !s.disabled && s.soundingUntil <= Date.now()) {
-    const remaining = Math.max(0, Math.ceil((SIREN_COUNTDOWN_MS - (Date.now() - s.countdownStart)) / 1000));
-    ctx.fillStyle = "#fff";
-    ctx.font = "16px 'Roboto', system-ui";
-    ctx.textAlign = "center";
-    ctx.fillText(`${remaining}`, s.x + s.w / 2, s.y - 6);
-    ctx.textAlign = "start";
-  }
-
-  // Waves while sounding
-  if (s.soundingUntil > Date.now() && !s.disabled) {
-    drawSirenWave(s);
-  }
-}
-
-function drawSirenWave(s) {
-  const now = Date.now();
-  const t = (s.soundingUntil - now) / SIREN_SOUND_MS;
-  const alpha = Math.max(0.15, t);
-  ctx.strokeStyle = `rgba(180, 220, 255, ${alpha})`;
-  ctx.lineWidth = 3;
-  const cx = s.x + s.w / 2;
-  const cy = s.y + s.h / 2;
-  for (let i = 0; i < 3; i++) {
-    const r = 30 + i * 18 + (1 - t) * 40;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, -0.6, 0.6);
-    ctx.stroke();
-  }
 }
 
 // ---- Villains: smooth cartoon style matching Henry ----
@@ -10133,6 +10198,13 @@ function drawEnemy(e) {
 
   if (e.kind === "seal") {
     villainFrame(e, 58, 40, e.dir, () => drawSealFigure(phase, isDying));
+    return;
+  }
+
+  if (YARD_FIGURES[e.kind]) {
+    const figure = YARD_FIGURES[e.kind];
+    // An opossum playing dead lies on its back, just like a beaten one.
+    villainFrame(e.faint ? { ...e, dying: true } : e, figure.w, figure.h, e.dir, () => figure.draw(phase, isDying, e));
     return;
   }
 
@@ -11162,7 +11234,7 @@ function drawDachshund(dog) {
 function drawFlag(flag) {
   const level = levelRuntime;
   const bossDone = !level.boss || level.boss.dead;
-  const canExit = state.bonesCollected === state.totalBones && bossDone;
+  const canExit = state.bonesCollected === state.totalBones && bossDone && !molesLeft(level);
   const now = Date.now();
 
   ctx.save();
@@ -12131,6 +12203,7 @@ function drawOverlay() {
     drawSausageText(levelRuntime.name, canvas.width / 2, canvas.height / 2 + 8, 82);
     const tags = [];
     if (levelRuntime.house) tags.push("Bath Time");
+    if (levelRuntime.backyard) tags.push("Backyard", "12:00 noon");
     if (levelRuntime.water) tags.push("Swim");
     if (levelRuntime.moon) tags.push("Moon");
     if (levelRuntime.cloud) tags.push("Clouds");
@@ -12679,6 +12752,7 @@ function render() {
   const lair = isCorgiLair(level);
   if (lair) for (const p of level.platforms) drawLairFurOnPlatform(level, p);
   drawCircusProps(level, now);
+  if (level.yard) drawYardGround(level);
   for (const tray of level.ashtrays || []) drawCasinoAshtray(tray, now);
   for (const burst of state.dirtBursts) {
     ctx.fillStyle = burst.color;
@@ -12689,6 +12763,7 @@ function render() {
   if (state.swimBubbles.length) drawSwimBubbles(now);
   for (const s of level.spikes) {
     if (level.house) drawToyBricks(s);
+    else if (level.yard) drawRoseBush(s);
     else drawSpike(s);
   }
   for (const b of level.bones) drawBone(b);
@@ -12716,6 +12791,7 @@ function render() {
   } else if (lair) drawWithLairRim(state.dog, () => drawCircusAwareDog(level));
   else if (!isLevelDark(level, now)) drawCircusAwareDog(level);
   if (level.bath) drawBathFront(level, now);
+  if (level.yard) drawStinkClouds(level.yard);
   drawHeadBump(now);
   drawCircusHoopFronts(level, now);
   drawCircusBallAndTimer(level, now);
@@ -12791,6 +12867,7 @@ function render() {
   drawMobileTouchGuide();
 
   if (level.bath) drawBathHUD(level.bath);
+  if (level.yard) drawMolesHUD(level);
 
   if (level.mail) {
     drawMailHUD(level);
@@ -14335,6 +14412,1087 @@ function drawDuckFigure(phase, dying) {
   villainShape(() => ctx.ellipse(27, 12, 10.5, 10.5, 0, 0, Math.PI * 2), yellow);
   villainShape(() => { ctx.moveTo(35, 11); ctx.quadraticCurveTo(43, 11, 42, 15); ctx.quadraticCurveTo(38, 19, 34, 17); ctx.closePath(); }, "#ff7a3d");
   villainEye(30, 9, 3, dying, 0.6);
+}
+
+// ---- Level 17: moles and critters ----
+function moleCount(level) {
+  return level?.backyard ? level.enemies.filter((e) => e.kind === "popMole").length : 0;
+}
+
+function molesLeft(level) {
+  return level.yard ? level.enemies.filter((e) => e.kind === "popMole" && !e.dead).length : 0;
+}
+
+// Moles duck when barked at, and an opossum's first defeat is an act. True when the enemy gets away with it.
+function dodgesDefeat(e) {
+  if (e.kind === "popMole") {
+    if (e.phase === "up" || e.phase === "rumble") setMolePhase(e, "sink");
+    return true;
+  }
+  if (e.kind !== "opossum") return false;
+  if (e.fainted) return e.faint > YARD_FAINT_TICKS - 20; // the blow that floored it doesn't count twice
+  e.fainted = true;
+  e.faint = YARD_FAINT_TICKS;
+  return true;
+}
+
+function setMolePhase(mole, phase) {
+  mole.phase = phase;
+  mole.clock = YARD_MOLE_TICKS[phase];
+}
+
+function spawnYardDirt(x, count, power) {
+  for (let i = 0; i < count; i++) {
+    state.dirtBursts.push({
+      x: x + (Math.random() - 0.5) * 40,
+      y: YARD_GROUND - 6,
+      vx: (Math.random() - 0.5) * power,
+      vy: -Math.random() * power,
+      r: 1.8 + Math.random() * 2.6,
+      bornAt: Date.now(),
+      life: 420,
+      color: i % 2 ? "#7b4f2c" : "#9a6a3c",
+    });
+  }
+}
+
+function updateYard(level, dog) {
+  level.yard.ticks += 1;
+  level.enemies.forEach((e, i) => {
+    if (e.kind === "popMole" && !e.dead) updateYardMole(level, e, dog, i);
+  });
+  level.yard.stink = level.yard.stink.filter((cloud) => {
+    cloud.age += 1;
+    cloud.x += cloud.vx;
+    cloud.vx *= 0.965;
+    cloud.y -= 0.2;
+    const r = stinkRadius(cloud) * 0.7;
+    if (cloud.age < YARD_STINK_TICKS - 30 && intersects(dog, { x: cloud.x - r, y: cloud.y - r, w: r * 2, h: r * 2 })) takeHit("Pee-yew! Skunked!");
+    return cloud.age < YARD_STINK_TICKS;
+  });
+}
+
+function updateYardMole(level, e, dog, index) {
+  const center = e.x + e.w / 2;
+  if (!e.phase) {
+    setMolePhase(e, "down");
+    e.clock = 20 + ((index * 23) % 50);
+  }
+  if (Math.abs(dog.x + dog.w / 2 - center) < 700) e.clock -= 1;
+  if (e.phase === "rumble" && e.clock % 6 === 0) spawnYardDirt(center, 2, 4);
+  if (e.clock <= 0) {
+    setMolePhase(e, { down: "rumble", rumble: "up", up: "sink", sink: "down" }[e.phase]);
+    if (e.phase === "up") spawnYardDirt(center, 9, 7);
+  }
+  const rise = e.rise || 0;
+  e.rise = e.phase === "up" ? Math.min(1, rise + 0.14) : Math.max(0, rise - 0.12);
+  e.h = YARD_MOLE_RISE * e.rise;
+  e.y = YARD_GROUND - e.h;
+  if (e.rise < 0.35 || !intersects(dog, e)) return;
+
+  const fell = dog.vy > 0 && dog.y + dog.h - dog.vy <= e.y + 18;
+  if (fell || state.rainbowInvincible) {
+    e.dead = true;
+    e.boppedAt = level.yard.ticks;
+    if (fell) {
+      dog.y = e.y - dog.h;
+      dog.vy = STOMP_BOUNCE_VELOCITY;
+      dog.onGround = false;
+    }
+    spawnYardDirt(center, 12, 8);
+    playKillSound();
+    const left = molesLeft(level);
+    statusEl.textContent = left ? `${level.name}: Bop! ${left} mole${left === 1 ? "" : "s"} to go` : `${level.name}: That was the last mole!`;
+  } else if (e.rise > 0.6) {
+    takeHit("A mole got you! Jump on its head.");
+  }
+}
+
+function moveYardCritter(level, e, dog) {
+  e.age = (e.age || 0) + 1;
+  e.baseY ??= e.y;
+  const dx = dog.x + dog.w / 2 - (e.x + e.w / 2);
+  const near = Math.abs(dog.y + dog.h - e.baseY - e.h) < 100;
+  let speed = e.speed;
+  if (e.faint) {
+    e.faint -= 1;
+    if (!e.faint) e.speed *= 1.6; // up again, and cross about it
+    return;
+  }
+  if (e.kind === "raccoon") {
+    e.charging = near && Math.abs(dx) < 240 && dog.x + dog.w > e.minX - 20 && dog.x < e.maxX + 20;
+    if (e.charging) {
+      speed *= 2;
+      if (Math.abs(dx) > 24) e.dir = Math.sign(dx);
+    }
+  }
+  if (e.kind === "skunk") {
+    e.reload = Math.max(0, (e.reload ?? 40) - 1);
+    if (e.aim) {
+      e.aim -= 1;
+      if (!e.aim) sprayStink(level, e);
+      return;
+    }
+    if (!e.reload && near && Math.abs(dx) < 280) {
+      e.dir = dx > 0 ? -1 : 1; // the back end does the aiming
+      e.aim = YARD_SKUNK_AIM_TICKS;
+      e.reload = YARD_SKUNK_RELOAD_TICKS;
+      return;
+    }
+  }
+  e.x += speed * e.dir;
+  if (e.x < e.minX) {
+    e.x = e.minX;
+    e.dir = 1;
+  } else if (e.x + e.w > e.maxX) {
+    e.x = e.maxX - e.w;
+    e.dir = -1;
+  }
+  if (e.kind === "squirrel") e.y = e.baseY - Math.abs(Math.sin(e.age * 0.13)) * 28;
+}
+
+function sprayStink(level, e) {
+  level.yard.stink.push({ x: e.dir > 0 ? e.x + 4 : e.x + e.w - 4, y: e.y + 20, vx: -e.dir * 4.4, age: 0 });
+  const volume = sfxVolume(0.06);
+  if (volume > 0) tone(320, 260, "sawtooth", volume, 90);
+}
+
+function stinkRadius(cloud) {
+  return 14 + Math.min(1, cloud.age / 40) * 20;
+}
+
+// A squirrel, 46 x 42, facing right like the rest.
+function drawSquirrelFigure(phase, dying) {
+  const fur = dying ? "#8a5a3a" : "#b8703a";
+  const pale = "#f4dcb8";
+  const sway = dying ? 0 : Math.sin(phase * 0.6) * 2;
+  villainShape(() => {
+    ctx.moveTo(14, 38);
+    ctx.bezierCurveTo(-4, 36, -2 + sway, 22, 4 + sway, 16);
+    ctx.bezierCurveTo(-4 + sway, 2, 16 + sway, -3, 18 + sway, 8);
+    ctx.bezierCurveTo(19 + sway, 14, 12, 15, 13, 21);
+    ctx.bezierCurveTo(14, 27, 20, 28, 20, 36);
+    ctx.closePath();
+  }, dying ? "#9a6a48" : "#cf8748");
+  ctx.save();
+  ctx.strokeStyle = "rgba(255, 226, 180, 0.7)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(8, 33);
+  ctx.bezierCurveTo(2, 24, 10, 18, 8 + sway, 9);
+  ctx.stroke();
+  ctx.restore();
+  villainShape(() => ctx.ellipse(23, 40, 7, 2.4, 0, 0, Math.PI * 2), fur);
+  villainShape(() => {
+    ctx.moveTo(15, 38);
+    ctx.bezierCurveTo(12, 24, 20, 18, 28, 20);
+    ctx.bezierCurveTo(36, 24, 34, 36, 30, 40);
+    ctx.lineTo(18, 40);
+    ctx.closePath();
+  }, fur);
+  ctx.fillStyle = pale;
+  ctx.beginPath();
+  ctx.ellipse(29, 31, 4, 7, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  villainShape(() => { ctx.moveTo(25, 9); ctx.lineTo(25, 0); ctx.lineTo(31, 6); ctx.closePath(); }, fur);
+  villainShape(() => {
+    ctx.moveTo(22, 15);
+    ctx.bezierCurveTo(22, 5, 34, 4, 38, 10);
+    ctx.quadraticCurveTo(45, 13, 44, 17);
+    ctx.quadraticCurveTo(40, 23, 31, 22);
+    ctx.quadraticCurveTo(22, 21, 22, 15);
+    ctx.closePath();
+  }, fur);
+  ctx.fillStyle = pale;
+  ctx.beginPath();
+  ctx.ellipse(38, 18, 4.5, 2.8, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  villainShape(() => ctx.arc(44, 14, 1.7, 0, Math.PI * 2), "#3a1e14");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(39, 20, 3, 3.4);
+  // Acorn, held like a weapon
+  villainShape(() => ctx.ellipse(39, 30, 4, 5, 0, 0, Math.PI * 2), "#d79a4a");
+  villainShape(() => ctx.ellipse(39, 26.5, 5, 2.4, 0, 0, Math.PI * 2), "#7a4a26");
+  villainShape(() => ctx.ellipse(34, 30, 4.5, 2.2, -0.2, 0, Math.PI * 2), fur);
+  villainEye(33, 12, 2.9, dying, 0.6);
+}
+
+// Four stubby legs, shared by the animals that walk low to the ground.
+function yardLegs(xs, y, h, phase, still, color) {
+  xs.forEach((x, i) => {
+    const step = still ? 0 : Math.sin(phase + i * 1.9) * 2.4;
+    villainShape(() => ctx.roundRect(x + step, y, 6.5, h, 3), color);
+  });
+}
+
+// An opossum, 66 x 38.
+function drawOpossumFigure(phase, dying, e) {
+  const still = dying || Boolean(e.faint);
+  const fur = dying ? "#8f8d92" : "#bab8bf";
+  ctx.save();
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(9, 24);
+  ctx.bezierCurveTo(-3, 22, -2, 8, 5, 9);
+  ctx.bezierCurveTo(10, 10, 7, 16, 4, 14);
+  ctx.stroke();
+  ctx.strokeStyle = "#f0a9a8";
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.restore();
+  yardLegs([12, 22, 36, 44], 27, 11, phase, still, "#4a434a");
+  villainShape(() => {
+    ctx.moveTo(7, 26);
+    ctx.bezierCurveTo(5, 10, 22, 6, 34, 9);
+    ctx.bezierCurveTo(46, 11, 52, 18, 50, 27);
+    ctx.quadraticCurveTo(46, 33, 30, 33);
+    ctx.quadraticCurveTo(10, 34, 7, 26);
+    ctx.closePath();
+  }, fur);
+  ctx.save();
+  ctx.strokeStyle = "rgba(70, 66, 78, 0.55)";
+  ctx.lineWidth = 1.4;
+  for (const [x, y] of [[14, 16], [20, 12], [27, 15], [34, 12], [18, 22], [26, 23], [36, 21]]) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 4, y + 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+  villainShape(() => ctx.ellipse(43, 8, 4.6, 5, -0.3, 0, Math.PI * 2), "#3a3138");
+  ctx.fillStyle = "#f0a9a8";
+  ctx.beginPath();
+  ctx.ellipse(43.5, 9, 2.2, 2.6, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  villainShape(() => {
+    ctx.moveTo(39, 18);
+    ctx.bezierCurveTo(39, 8, 50, 8, 54, 13);
+    ctx.lineTo(64, 19);
+    ctx.quadraticCurveTo(65, 23, 60, 23);
+    ctx.lineTo(49, 27);
+    ctx.quadraticCurveTo(39, 26, 39, 18);
+    ctx.closePath();
+  }, "#fbf6f1");
+  villainShape(() => ctx.arc(64, 20, 2.3, 0, Math.PI * 2), "#f0a9a8");
+  if (still) {
+    villainShape(() => ctx.ellipse(58, 26, 2.6, 4.5, 0.3, 0, Math.PI * 2), "#f0627f");
+  } else {
+    ctx.fillStyle = "#fff";
+    for (const x of [53, 56, 59]) {
+      mailPoly(ctx, [[x, 23.6], [x + 2.6, 22.8], [x + 1.4, 26.4]]);
+      ctx.fill();
+      ctx.save();
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  villainEye(50, 15, 2.7, still, 0.5);
+}
+
+// A raccoon, 60 x 44.
+function drawRaccoonFigure(phase, dying, e) {
+  const fur = dying ? "#6a6a72" : "#8d8f9a";
+  const dark = "#34323a";
+  const wag = dying ? 0 : Math.sin(phase * 0.5) * 3;
+  const tail = () => {
+    ctx.moveTo(14, 30);
+    ctx.bezierCurveTo(2, 30, -3, 18 + wag, 2, 8 + wag);
+    ctx.bezierCurveTo(6, 2 + wag, 13, 6 + wag, 12, 13);
+    ctx.bezierCurveTo(11, 20, 16, 22, 20, 22);
+    ctx.closePath();
+  };
+  villainShape(tail, fur);
+  ctx.save();
+  ctx.beginPath();
+  tail();
+  ctx.clip();
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 3.6;
+  for (const y of [7, 15, 23]) {
+    ctx.beginPath();
+    ctx.moveTo(-4, y + wag * 0.7 + 1);
+    ctx.lineTo(16, y + wag * 0.7 + 3);
+    ctx.stroke();
+  }
+  ctx.restore();
+  yardLegs([16, 24, 35, 42], 33, 11, phase * (e.charging ? 1.6 : 1), dying, dark);
+  villainShape(() => {
+    ctx.moveTo(12, 30);
+    ctx.bezierCurveTo(11, 16, 24, 13, 35, 16);
+    ctx.bezierCurveTo(46, 19, 49, 28, 46, 35);
+    ctx.quadraticCurveTo(30, 41, 15, 37);
+    ctx.quadraticCurveTo(12, 35, 12, 30);
+    ctx.closePath();
+  }, fur);
+  for (const x of [37, 49]) {
+    villainShape(() => ctx.ellipse(x, 6, 4.2, 4.6, 0, 0, Math.PI * 2), fur);
+    ctx.fillStyle = "#f2dcd4";
+    ctx.beginPath();
+    ctx.ellipse(x, 7, 2, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const head = () => {
+    ctx.moveTo(31, 16);
+    ctx.bezierCurveTo(31, 4, 52, 3, 54, 14);
+    ctx.quadraticCurveTo(60, 18, 59, 21);
+    ctx.quadraticCurveTo(55, 28, 43, 28);
+    ctx.quadraticCurveTo(31, 26, 31, 16);
+    ctx.closePath();
+  };
+  villainShape(head, "#e9e6ea");
+  ctx.save();
+  ctx.beginPath();
+  head();
+  ctx.clip();
+  ctx.fillStyle = fur;
+  ctx.fillRect(30, 2, 30, 8);
+  ctx.fillStyle = dark; // the bandit mask
+  ctx.beginPath();
+  ctx.ellipse(45, 15, 13, 4.8, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  head();
+  ctx.stroke();
+  villainShape(() => ctx.arc(58.5, 19, 2.3, 0, Math.PI * 2), "#1a1216");
+  ctx.beginPath();
+  ctx.moveTo(56, 23);
+  ctx.quadraticCurveTo(51, 26, 47, 23);
+  ctx.stroke();
+  villainEye(41, 14.5, 2.7, dying, 0);
+  villainEye(50, 15, 2.7, dying, 0);
+  if (e.charging && !dying) {
+    ctx.fillStyle = "#fff";
+    mailPoly(ctx, [[50, 24.4], [53.4, 24], [52, 28]]);
+    ctx.fill();
+  }
+}
+
+// A skunk, 56 x 44. The tail goes up before it sprays.
+function drawSkunkFigure(phase, dying, e) {
+  const coat = dying ? "#4a464e" : "#2b2830";
+  const aiming = Boolean(e.aim);
+  const shake = aiming ? Math.sin(phase * 3) * 1.5 : 0;
+  ctx.save();
+  ctx.translate(13, 28);
+  ctx.rotate(aiming ? 0.34 + shake * 0.05 : Math.sin(phase * 0.4) * 0.08);
+  villainShape(() => {
+    ctx.moveTo(2, 4);
+    ctx.bezierCurveTo(-16, 0, -17, -24, -3, -27);
+    ctx.bezierCurveTo(8, -29, 10, -16, 3, -12);
+    ctx.bezierCurveTo(-1, -9, 3, -4, 7, -2);
+    ctx.closePath();
+  }, coat);
+  ctx.strokeStyle = "#fbf8f4";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(0, -1);
+  ctx.bezierCurveTo(-9, -6, -9, -19, 0, -22);
+  ctx.stroke();
+  ctx.restore();
+  yardLegs([14, 22, 32, 39], 34, 10, phase, dying || aiming, coat);
+  villainShape(() => {
+    ctx.moveTo(9, 31);
+    ctx.bezierCurveTo(8, 18, 22, 15, 32, 18);
+    ctx.bezierCurveTo(43, 21, 46, 30, 42, 36);
+    ctx.quadraticCurveTo(28, 41, 13, 37);
+    ctx.quadraticCurveTo(9, 35, 9, 31);
+    ctx.closePath();
+  }, coat);
+  ctx.save();
+  ctx.strokeStyle = "#fbf8f4";
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(12, 25);
+  ctx.quadraticCurveTo(22, 17, 36, 22);
+  ctx.stroke();
+  ctx.restore();
+  villainShape(() => ctx.ellipse(37, 13, 3.4, 3.8, 0, 0, Math.PI * 2), coat);
+  villainShape(() => {
+    ctx.moveTo(33, 21);
+    ctx.bezierCurveTo(33, 10, 46, 11, 49, 18);
+    ctx.quadraticCurveTo(55, 21, 54, 25);
+    ctx.quadraticCurveTo(50, 31, 41, 30);
+    ctx.quadraticCurveTo(33, 29, 33, 21);
+    ctx.closePath();
+  }, coat);
+  ctx.save();
+  ctx.strokeStyle = "#fbf8f4";
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(38, 14.5);
+  ctx.quadraticCurveTo(46, 14, 51, 21);
+  ctx.stroke();
+  ctx.restore();
+  villainShape(() => ctx.arc(54, 23.5, 2.1, 0, Math.PI * 2), "#f0a9a8");
+  villainEye(43, 21, 3, dying, 0.4);
+}
+
+const YARD_FIGURES = {
+  popMole: { w: 48, h: 52, draw: () => {} }, // drawn with its hole, in drawYardGround
+  squirrel: { w: 46, h: 42, draw: drawSquirrelFigure },
+  opossum: { w: 66, h: 38, draw: drawOpossumFigure },
+  raccoon: { w: 60, h: 44, draw: drawRaccoonFigure },
+  skunk: { w: 56, h: 44, draw: drawSkunkFigure },
+};
+
+// The front of a mole, standing up in its hole: 48 wide, origin at the top middle of its head.
+function drawPopMole(now, bopped = false) {
+  const velvet = "#5a443a";
+  const pink = "#f2a0a6";
+  villainShape(() => {
+    ctx.moveTo(-20, 62);
+    ctx.lineTo(-20, 20);
+    ctx.bezierCurveTo(-20, -6, 20, -6, 20, 20);
+    ctx.lineTo(20, 62);
+    ctx.closePath();
+  }, velvet);
+  ctx.fillStyle = "rgba(255, 230, 210, 0.16)";
+  ctx.beginPath();
+  ctx.ellipse(-7, 7, 8, 4, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#8a6a58";
+  ctx.beginPath();
+  ctx.ellipse(0, 50, 13, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  villainShape(() => ctx.ellipse(0, 25, 12, 8, 0, 0, Math.PI * 2), "#a98672");
+  for (const x of [-4.2, 0.2]) villainShape(() => ctx.roundRect(x, 29, 4, 6.5, 1), "#fffdf5");
+  villainShape(() => ctx.ellipse(0, 20, 5.5, 4, 0, 0, Math.PI * 2), pink);
+  villainEye(-8.5, 12.5, 3.6, bopped, 0.5);
+  ctx.save();
+  ctx.scale(-1, 1);
+  villainEye(-8.5, 12.5, 3.6, bopped, 0.5);
+  ctx.restore();
+  const wave = bopped ? 0 : Math.sin(now * 0.012) * 2;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 19, 36 + wave * side);
+    ctx.scale(side, 1);
+    villainShape(() => ctx.ellipse(0, 0, 6.5, 5, -0.3, 0, Math.PI * 2), pink);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#fff4f0";
+    for (const a of [-0.9, -0.3, 0.3]) {
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 4);
+      ctx.lineTo(Math.cos(a) * 10, Math.sin(a) * 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// The noon sun is straight up, so every shadow falls directly underneath.
+function drawNoonShadow(level, ent) {
+  const cx = ent.x + ent.w / 2;
+  const feet = ent.y + ent.h;
+  let floor = Infinity;
+  for (const p of level.platforms) if (cx >= p.x && cx <= p.x + p.w && p.y >= feet - 12) floor = Math.min(floor, p.y);
+  if (floor === Infinity) return;
+  const size = Math.max(0.45, 1 - (floor - feet) / 420);
+  casinoDot(ctx, cx, floor + 2, ent.w * 0.5 * size, 4.5 * size, "rgba(24, 58, 24, 0.34)");
+}
+
+// Everything that sits on the lawn: shadows, molehills and the moles in them.
+function drawYardGround(level) {
+  const now = Date.now();
+  const onScreen = (ent) => ent.x + ent.w > state.cameraX - 60 && ent.x < state.cameraX + canvas.width + 60;
+  for (const e of level.enemies) if (e.kind !== "popMole" && !e.dead && !e.dying && onScreen(e)) drawNoonShadow(level, e);
+  drawNoonShadow(level, state.dog);
+
+  for (const e of level.enemies) {
+    if (e.kind !== "popMole" || !onScreen(e)) continue;
+    const x = e.x + e.w / 2;
+    const ground = YARD_GROUND;
+    const shake = e.phase === "rumble" && !e.dead ? Math.sin(now * 0.06) * 2 : 0;
+    const sinceBop = e.dead ? level.yard.ticks - e.boppedAt : 0;
+    ctx.save();
+    ctx.translate(x + shake, ground);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    housePath(ctx, "#8a5a32", () => ctx.ellipse(0, 0, 42, 11, 0, 0, Math.PI * 2));
+    casinoDot(ctx, 0, -2, 28, 6.5, "#2e1a10");
+    const rise = e.dead ? Math.max(0, 1 - sinceBop / 18) : e.rise || 0;
+    if (rise > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-60, -140, 120, 140);
+      ctx.ellipse(0, -2, 27, 6.5, 0, 0, Math.PI);
+      ctx.clip();
+      ctx.translate(0, -rise * (YARD_MOLE_RISE + 2));
+      if (e.dead) ctx.scale(1.2, 0.72);
+      ctx.strokeStyle = VILLAIN_OUTLINE;
+      ctx.lineWidth = 1.8;
+      drawPopMole(now, e.dead);
+      ctx.restore();
+    }
+    // Loose dirt along the near edge
+    const lump = e.phase === "rumble" && !e.dead ? 4 : 0;
+    housePath(ctx, "#a06c3e", () => {
+      ctx.moveTo(-42, 1);
+      ctx.quadraticCurveTo(-34, -6 - lump, -26, 2);
+      ctx.quadraticCurveTo(-14, 1 - lump, 0, 5);
+      ctx.quadraticCurveTo(14, 1 - lump, 26, 2);
+      ctx.quadraticCurveTo(34, -6 - lump, 42, 1);
+      ctx.quadraticCurveTo(30, 14, 0, 14);
+      ctx.quadraticCurveTo(-30, 14, -42, 1);
+      ctx.closePath();
+    }, 1.8);
+    for (const [dx, dy, r] of [[-28, 6, 2.6], [-12, 9, 2], [8, 8.5, 2.6], [24, 6, 2]]) casinoDot(ctx, dx, dy, r, r * 0.7, "#6f4526");
+    if (e.dead && sinceBop < 50) {
+      for (let i = 0; i < 4; i++) {
+        const a = now * 0.008 + (i * Math.PI) / 2;
+        ctx.fillStyle = "#ffe14d";
+        drawMailStar(Math.cos(a) * 26, -26 + Math.sin(a) * 6, 6);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+function drawStinkClouds(yard) {
+  for (const cloud of yard.stink) {
+    const r = stinkRadius(cloud);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (YARD_STINK_TICKS - cloud.age) / 40) * 0.85;
+    ctx.translate(cloud.x, cloud.y);
+    const puffs = [0, 1, 2, 3, 4, 5].map((i) => {
+      const a = i * 1.05 + cloud.age * 0.02;
+      return [Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.42, r * (0.42 + (i % 3) * 0.06)];
+    });
+    for (const [grow, color] of [[2, "#4f6a1e"], [0, "#a9cf3f"]]) for (const [x, y, pr] of [...puffs, [0, 0, r * 0.6]]) casinoDot(ctx, x, y, pr + grow, pr + grow, color);
+    for (const [x, y, pr] of puffs) casinoDot(ctx, x - pr * 0.2, y - pr * 0.3, pr * 0.5, pr * 0.35, "#d3ec7c");
+    ctx.restore();
+  }
+}
+
+function drawRoseBush(s) {
+  const base = s.y + s.h;
+  const n = Math.max(2, Math.round(s.w / 20));
+  const step = s.w / n;
+  for (let i = 0; i < n; i++) housePath(ctx, i % 2 ? "#2f7a3e" : "#3a8c49", () => ctx.ellipse(s.x + step * (i + 0.5), base - 9, step * 0.72, 12, 0, 0, Math.PI * 2), 2);
+  // Long thorny canes poking out
+  for (let i = 0; i <= n * 2; i++) {
+    const x = s.x + (s.w * i) / (n * 2);
+    const top = base - 20 - (i % 2) * 9;
+    housePath(ctx, "#f6efd6", () => {
+      ctx.moveTo(x - 3.5, base - 14);
+      ctx.lineTo(x, top);
+      ctx.lineTo(x + 3.5, base - 14);
+      ctx.closePath();
+    }, 1.4);
+  }
+  for (let i = 0; i < n; i++) {
+    const x = s.x + step * (i + 0.5);
+    const y = base - 11 + (i % 2) * 3;
+    housePath(ctx, "#e5304a", () => ctx.arc(x, y, 6, 0, Math.PI * 2), 1.6);
+    ctx.strokeStyle = "#8f1230";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0.4, 4.6);
+    ctx.stroke();
+  }
+}
+
+// A town siren on a pole, with a clock stuck at the last seconds before noon.
+function drawSiren(s) {
+  const now = Date.now();
+  const x = s.x + s.w / 2;
+  const base = s.y + s.h;
+  const sounding = s.soundingUntil > now && !s.disabled;
+  const jolt = sounding ? Math.sin(now * 0.09) * 2 : 0;
+  houseBox(ctx, x - 6, s.y + 40, 12, base - s.y - 40, 2, "#8d979e");
+  houseBox(ctx, x - 20, base - 12, 40, 14, 3, "#6d767c");
+  ctx.save();
+  ctx.translate(x + jolt, s.y + 26);
+  if (sounding) drawSirenWave(now);
+  const red = s.disabled ? "#9a8f8a" : "#e2453c";
+  for (const side of [-1, 1]) {
+    housePath(ctx, red, () => {
+      ctx.moveTo(side * 8, -9);
+      ctx.lineTo(side * 40, -24);
+      ctx.quadraticCurveTo(side * 47, 0, side * 40, 24);
+      ctx.lineTo(side * 8, 9);
+      ctx.closePath();
+    });
+    housePath(ctx, "#5d1c18", () => ctx.ellipse(side * 40, 0, 6, 24, 0, 0, Math.PI * 2));
+  }
+  if (s.disabled) drawTennisBall(-40, 0, 13, 0.5); // wedged in the horn
+  houseBox(ctx, -14, -17, 28, 34, 6, "#f6c95c");
+  houseBox(ctx, -9, -25, 18, 9, 4, "#6d767c");
+  ctx.restore();
+
+  const cy = s.y + 84;
+  housePath(ctx, "#6d767c", () => ctx.arc(x, cy, 27, 0, Math.PI * 2));
+  housePath(ctx, "#fffdf5", () => ctx.arc(x, cy, 21, 0, Math.PI * 2), 1.6);
+  ctx.save();
+  ctx.translate(x, cy);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = MAIL_ART_OUTLINE;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    ctx.beginPath();
+    ctx.moveTo(Math.sin(a) * 16, -Math.cos(a) * 16);
+    ctx.lineTo(Math.sin(a) * 18, -Math.cos(a) * 18);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, -14);
+  ctx.stroke();
+  const waiting = s.countdownStart && !s.disabled && !sounding;
+  const left = waiting ? Math.max(0, SIREN_COUNTDOWN_MS - (now - s.countdownStart)) : 0;
+  const a = (-left / SIREN_COUNTDOWN_MS) * Math.PI * 2;
+  ctx.strokeStyle = "#e2453c";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(Math.sin(a) * 16, -Math.cos(a) * 16);
+  ctx.stroke();
+  ctx.restore();
+  if (waiting) {
+    houseBox(ctx, x - 17, cy + 34, 34, 28, 8, "#fffdf5");
+    ctx.save();
+    ctx.fillStyle = "#c2261f";
+    ctx.font = "bold 20px 'Roboto', system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${Math.ceil(left / 1000)}`, x, cy + 49);
+    ctx.restore();
+  }
+}
+
+// Sound rolling out of both horns.
+function drawSirenWave(now) {
+  ctx.save();
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 4; i++) {
+    const t = (now * 0.0012 + i / 4) % 1;
+    ctx.strokeStyle = `rgba(226, 69, 60, ${0.75 * (1 - t)})`;
+    for (const mid of [0, Math.PI]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 54 + t * 150, mid - 0.42, mid + 0.42);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// One mole face per molehill, under the bones. They light up as he gets them.
+function drawMolesHUD(level) {
+  const moles = level.enemies.filter((e) => e.kind === "popMole");
+  const bopped = moles.filter((e) => e.dead).length;
+  moles.forEach((_, i) => {
+    ctx.save();
+    ctx.translate(canvas.width - 28 - (moles.length - 1 - i) * 36, 56);
+    if (i >= bopped) ctx.globalAlpha = 0.4;
+    for (const side of [-1, 1]) housePath(ctx, "#f2a0a6", () => ctx.ellipse(side * 11, 5, 4, 3.2, 0, 0, Math.PI * 2), 1.4);
+    housePath(ctx, i < bopped ? "#6b5145" : "#2a2422", () => ctx.arc(0, 0, 11, 0, Math.PI * 2), 1.8);
+    housePath(ctx, "#f2a0a6", () => ctx.ellipse(0, 3, 4, 3, 0, 0, Math.PI * 2), 1.2);
+    for (const side of [-1, 1]) casinoDot(ctx, side * 4.5, -3, 1.8, 1.8, "#fff");
+    ctx.restore();
+  });
+}
+
+// ---- Level 17: the yard itself ----
+function paintYardNeighbors(c) {
+  const green = ["#6db06c", "#97d286", "#4e8f56"];
+  const lime = ["#8cc065", "#b9df86", "#64984c"];
+  c.translate(0, 30);
+  for (const [x, s, tones] of [[72, 1.1, lime], [300, 1.25, green], [470, 1.05, lime], [700, 1.25, green], [905, 1.1, lime], [1170, 1.25, green]]) paintMailTree(c, x, 300, s, tones);
+  paintMailHouse(c, 90, 150, 84, { wall: "#f3cf9c", roof: "#b8543f", door: "#3f7f86", shutter: "#3f7f86" });
+  paintMailHouse(c, 520, 146, 82, { wall: "#cfe0ea", roof: "#54708f", door: "#c4503f", shutter: "#3d5877" });
+  paintMailHouse(c, 960, 150, 84, { wall: "#ecbfae", roof: "#76506a", door: "#6a4a33", shutter: "#76506a" });
+  c.fillStyle = "rgba(214, 240, 255, 0.34)"; // noon haze keeps the neighbours in the distance
+  c.globalCompositeOperation = "source-atop";
+  c.fillRect(0, -30, 1280, 400);
+}
+
+// Cedar fence and lawn, one 480-wide tile that repeats across the whole yard.
+function paintYardLawn(c) {
+  houseBox(c, -10, 322, 500, 12, 0, "#c08a55");
+  houseBox(c, -10, 418, 500, 12, 0, "#c08a55");
+  for (let i = 0; i < 20; i++) {
+    const x = i * 24;
+    housePath(c, ["#dcae78", "#d6a66e", "#e2b683", "#d2a069"][(i * 7) % 4], () => {
+      c.moveTo(x, 452);
+      c.lineTo(x, 308);
+      c.lineTo(x + 6, 300);
+      c.lineTo(x + 18, 300);
+      c.lineTo(x + 24, 308);
+      c.lineTo(x + 24, 452);
+      c.closePath();
+    }, 1.6);
+    c.strokeStyle = "rgba(110, 66, 30, 0.28)";
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(x + 9, 316);
+    c.quadraticCurveTo(x + 12, 360, x + 8, 440);
+    c.stroke();
+    for (const y of [328, 424]) casinoDot(c, x + 12, y, 1.6, 1.6, "rgba(70, 40, 20, 0.6)");
+    if (i % 6 === 2) housePath(c, "#c08a55", () => c.ellipse(x + 14, 378, 3, 5, 0, 0, Math.PI * 2), 1.1);
+  }
+  const lawn = casinoGradient(c, 0, 446, 0, 540, "#8fd474", "#6cbd5f", "#4f9f52");
+  housePath(c, lawn, () => {
+    c.moveTo(-10, 450);
+    for (let x = -10; x < 490; x += 10) {
+      c.lineTo(x + 4, 443);
+      c.lineTo(x + 10, 450);
+    }
+    c.lineTo(490, 545);
+    c.lineTo(-10, 545);
+    c.closePath();
+  }, 1.5);
+  // Mower stripes
+  c.fillStyle = "rgba(226, 255, 170, 0.2)";
+  for (const x of [0, 240]) {
+    mailPoly(c, [[x + 30, 452], [x + 150, 452], [x + 120, 540], [x, 540]]);
+    c.fill();
+  }
+  c.lineCap = "round";
+  for (let i = 0; i < 46; i++) {
+    const x = 6 + ((i * 89) % 466);
+    const y = 464 + ((i * 53) % 74);
+    c.strokeStyle = i % 3 ? "rgba(38, 104, 56, 0.5)" : "rgba(222, 250, 170, 0.8)";
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x - 3, y - 6);
+    c.moveTo(x + 2, y);
+    c.lineTo(x + 3, y - 8);
+    c.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = 24 + ((i * 173) % 440);
+    const y = 470 + ((i * 41) % 62);
+    for (let k = 0; k < 5; k++) casinoDot(c, x + Math.cos(k * 1.257) * 3, y + Math.sin(k * 1.257) * 2.4, 2, 1.8, i % 2 ? "#ffffff" : "#ffe25e");
+    casinoDot(c, x, y, 1.7, 1.5, "#e08a2c");
+  }
+}
+
+// Straight overhead: 12:00, top centre, wherever Henry is in the yard.
+function drawNoonSun(now) {
+  const x = canvas.width / 2;
+  const y = 62;
+  const glow = ctx.createRadialGradient(x, y, 20, x, y, 300);
+  glow.addColorStop(0, "rgba(255, 250, 200, 0.95)");
+  glow.addColorStop(0.25, "rgba(255, 244, 170, 0.45)");
+  glow.addColorStop(1, "rgba(255, 244, 170, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - 300, 0, 600, 362);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(now * 0.0001);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    const len = (i % 2 ? 62 : 72) + Math.sin(now * 0.003 + i * 2) * 3;
+    housePath(ctx, i % 2 ? "#ffb52e" : "#ffd23c", () => {
+      ctx.moveTo(-8, -44);
+      ctx.lineTo(0, -len);
+      ctx.lineTo(8, -44);
+      ctx.closePath();
+    }, 1.8);
+  }
+  ctx.restore();
+  housePath(ctx, "#ffe14d", () => ctx.arc(x, y, 38, 0, Math.PI * 2), 2.4);
+  casinoDot(ctx, x - 11, y - 13, 15, 10, "rgba(255, 255, 255, 0.5)");
+}
+
+function drawYardBackdrop(level, cam) {
+  const now = Date.now();
+  ctx.fillStyle = casinoGradient(ctx, 0, 0, 0, 340, "#4fb4f5", "#a5dcfb", "#e2f6ff");
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawNoonSun(now);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  for (let i = 0; i < 5; i++) {
+    const x = ((((i * 300 - cam * 0.08 + now * 0.004) % 1500) + 1500) % 1500) - 200;
+    const y = 172 + (i % 3) * 20;
+    for (const [dx, dy, rx, ry] of [[0, 0, 52, 15], [-20, -11, 22, 17], [14, -16, 27, 21]]) casinoDot(ctx, x + dx, y + dy, rx, ry, "rgba(255, 255, 255, 0.85)");
+  }
+  const far = casinoLayer("yard-far", 1280, 370, paintYardNeighbors);
+  for (let x = -((cam * 0.3) % 1280); x < canvas.width; x += 1280) ctx.drawImage(far, x, 0, 1280, 370);
+  const lawn = casinoLayer("yard-lawn", 480, 540, paintYardLawn);
+  for (let x = -(cam % 480); x < canvas.width; x += 480) ctx.drawImage(lawn, x, 0, 480, 540);
+
+  ctx.save();
+  ctx.translate(-cam, 0);
+  for (const [look, x, y] of YARD_SCENERY) drawYardArt(look, x, y);
+  ctx.restore();
+}
+
+// Scenery Henry walks past: [look, x, height of its base].
+const YARD_SCENERY = [
+  ["house", 0, 0],
+  ["flowers", 330, 462], ["gnome", 560, 470], ["flowers", 850, 462], ["birdbath", 960, 474], ["sunflowers", 1230, 462],
+  ["clothesline", 2200, 474], ["flowers", 2440, 462], ["sandbox", 3010, 478], ["flowers", 3180, 462], ["sunflowers", 3480, 462],
+  ["pool", 4170, 480], ["gnome", 4320, 470], ["sunflowers", 4980, 462], ["hose", 5580, 470], ["flowers", 5700, 462],
+  ["clothesline", 6030, 474], ["birdbath", 6330, 474], ["flowers", 6400, 462],
+];
+
+// Each look is [width, room above its origin, room below, painter]. Platforms put the origin on the
+// surface Henry stands on, scenery puts it on the grass.
+const YARD_PAD = 60;
+const YARD_ART = {
+  picnic: [200, 30, 80, (c) => {
+    for (const x of [34, 150]) {
+      housePath(c, "#8a4d28", () => { c.moveTo(x + 2, 8); c.lineTo(x + 14, 8); c.lineTo(x - 10, 72); c.lineTo(x - 22, 72); c.closePath(); });
+      housePath(c, "#8a4d28", () => { c.moveTo(x - 2, 8); c.lineTo(x + 10, 8); c.lineTo(x + 34, 72); c.lineTo(x + 22, 72); c.closePath(); });
+    }
+    houseBox(c, -12, 38, 224, 10, 3, "#b5703e");
+    houseBox(c, 0, 0, 200, 12, 3, "#c98a50");
+    // Gingham cloth
+    housePath(c, "#fffdf5", () => { c.moveTo(50, 0); c.lineTo(150, 0); c.lineTo(156, 28); for (let x = 156; x > 44; x -= 14) c.quadraticCurveTo(x - 7, 36, x - 14, 28); c.closePath(); }, 1.8);
+    c.fillStyle = "rgba(226, 69, 60, 0.6)";
+    for (let x = 52; x < 148; x += 16) c.fillRect(x, 1, 8, 27);
+    c.fillRect(48, 10, 105, 7);
+  }],
+  doghouse: [160, 30, 116, (c) => {
+    houseBox(c, 12, 40, 136, 72, 2, "#e2453c");
+    c.strokeStyle = "rgba(90, 20, 16, 0.4)";
+    c.lineWidth = 1.5;
+    for (const y of [58, 76, 94]) { c.beginPath(); c.moveTo(13, y); c.lineTo(147, y); c.stroke(); }
+    housePath(c, "#2a1712", () => { c.moveTo(52, 111); c.lineTo(52, 84); c.arc(80, 84, 28, Math.PI, 0); c.lineTo(108, 111); c.closePath(); });
+    housePath(c, "#6f7f8c", () => { c.moveTo(10, 0); c.lineTo(150, 0); c.lineTo(174, 46); c.lineTo(-14, 46); c.closePath(); });
+    c.strokeStyle = "rgba(30, 30, 40, 0.4)";
+    for (let row = 0; row < 3; row++) for (let x = -2 + row * 7; x < 160; x += 20) { c.beginPath(); c.arc(x + 4, 12 + row * 13, 9, 0.2, Math.PI - 0.2); c.stroke(); }
+    houseBox(c, 4, -2, 152, 9, 4, "#8a9aa8");
+    houseBox(c, 48, 52, 64, 17, 3, "#fff6dc", 1.8);
+    c.fillStyle = "#3a241a";
+    c.font = "bold 13px 'Roboto', system-ui";
+    c.textAlign = "center";
+    c.fillText("HENRY", 80, 65);
+  }],
+  woodpile: [170, 20, 80, (c) => {
+    for (let row = 0; row < 3; row++) {
+      const n = 7 - (row === 0 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const x = 12 + i * 24.4 + (row === 0 ? 12 : 0);
+        const y = 14 + row * 22.5;
+        housePath(c, ["#a5622f", "#8f5429", "#b5703e"][(i + row) % 3], () => c.arc(x, y, 12.4, 0, Math.PI * 2));
+        housePath(c, "#f0cf96", () => c.arc(x, y, 8.6, 0, Math.PI * 2), 1.2);
+        housePath(c, null, () => c.arc(x, y, 4.4, 0.4, 5.6), 1);
+      }
+    }
+    houseBox(c, 0, 0, 170, 7, 2, "#8d979e");
+  }],
+  trash: [96, 30, 84, (c) => {
+    for (const [x, color] of [[2, "#9aa6ad"], [50, "#7f9a86"]]) {
+      housePath(c, color, () => { c.moveTo(x + 1, 12); c.lineTo(x + 43, 12); c.lineTo(x + 39, 79); c.lineTo(x + 5, 79); c.closePath(); });
+      c.strokeStyle = "rgba(40, 50, 56, 0.45)";
+      c.lineWidth = 2;
+      for (const dx of [11, 19, 27, 35]) { c.beginPath(); c.moveTo(x + dx - 1, 18); c.lineTo(x + dx - 1 + (22 - dx) * 0.1, 74); c.stroke(); }
+      houseBox(c, x - 3, 2, 50, 11, 4, "#b9c4ca");
+      housePath(c, null, () => c.arc(x + 22, 2, 7, Math.PI, 0), 3);
+    }
+    housePath(c, "#f6d83c", () => { c.moveTo(28, 1); c.quadraticCurveTo(30, 16, 24, 22); c.quadraticCurveTo(36, 20, 35, 8); c.quadraticCurveTo(44, 12, 46, 20); c.quadraticCurveTo(48, 6, 36, 0); c.closePath(); }, 1.6);
+  }],
+  shed: [270, 30, 190, (c) => {
+    houseBox(c, 10, 50, 250, 136, 1, "#8fb7a2");
+    c.strokeStyle = "rgba(30, 70, 54, 0.35)";
+    c.lineWidth = 1.6;
+    for (let x = 28; x < 260; x += 18) { c.beginPath(); c.moveTo(x, 52); c.lineTo(x, 185); c.stroke(); }
+    houseBox(c, 30, 76, 96, 110, 2, "#fdf8ec");
+    for (const x of [37, 80]) {
+      houseBox(c, x, 83, 39, 103, 1, "#b5543c", 1.8);
+      housePath(c, null, () => { c.moveTo(x + 2, 86); c.lineTo(x + 37, 182); c.moveTo(x + 37, 86); c.lineTo(x + 2, 182); }, 1.4);
+    }
+    houseBox(c, 156, 82, 80, 52, 2, "#fdf8ec");
+    houseBox(c, 163, 89, 66, 38, 1, "#9fd6ec", 1.6);
+    housePath(c, null, () => { c.moveTo(196, 89); c.lineTo(196, 127); }, 2);
+    houseBox(c, 150, 134, 92, 13, 2, "#a5622f");
+    for (let i = 0; i < 7; i++) housePath(c, ["#f0627f", "#ffd45e", "#ffffff"][i % 3], () => c.arc(158 + i * 13, 131, 5.5, 0, Math.PI * 2), 1.3);
+    housePath(c, "#6a5a78", () => { c.moveTo(16, 0); c.lineTo(254, 0); c.lineTo(286, 58); c.lineTo(-16, 58); c.closePath(); });
+    c.strokeStyle = "rgba(30, 20, 40, 0.4)";
+    for (let row = 0; row < 3; row++) for (let x = 8 - row * 8; x < 268 + row * 6; x += 22) { c.beginPath(); c.arc(x, 14 + row * 16, 10, 0.2, Math.PI - 0.2); c.stroke(); }
+    houseBox(c, 6, -2, 258, 10, 4, "#85739a");
+  }],
+  planter: [92, 60, 102, (c) => {
+    for (const [x, y, r] of [[18, -10, 12], [46, -20, 15], [74, -10, 12]]) housePath(c, "#4f9a55", () => c.ellipse(x, y + 6, r * 0.7, r, 0, 0, Math.PI * 2), 1.8);
+    for (const [x, y] of [[18, -18], [46, -34], [74, -18]]) { housePath(c, "#f0627f", () => c.arc(x, y + 4, 8, 0, Math.PI * 2), 1.6); casinoDot(c, x, y + 4, 3, 3, "#ffd45e"); }
+    for (const y of [4, 52]) {
+      houseBox(c, 2, y, 88, 45, 2, "#c98a50");
+      houseBox(c, 2, y, 88, 9, 2, "#b5703e", 1.6);
+      houseBox(c, 2, y + 36, 88, 9, 2, "#b5703e", 1.6);
+      housePath(c, null, () => { c.moveTo(6, y + 11); c.lineTo(86, y + 35); }, 1.6);
+    }
+    houseBox(c, 0, 0, 92, 10, 2, "#dba566");
+  }],
+  treehouse: [320, 210, 226, (c) => {
+    housePath(c, "#8a5a36", () => {
+      c.moveTo(112, 224); c.quadraticCurveTo(136, 200, 134, 120); c.lineTo(126, 8); c.lineTo(206, 8);
+      c.lineTo(196, 120); c.quadraticCurveTo(196, 200, 222, 224); c.closePath();
+    });
+    c.strokeStyle = "rgba(50, 26, 12, 0.45)";
+    c.lineWidth = 2;
+    for (const x of [148, 166, 182]) { c.beginPath(); c.moveTo(x, 30); c.quadraticCurveTo(x + 6, 110, x - 2, 206); c.stroke(); }
+    housePath(c, "#3a2014", () => c.ellipse(166, 140, 11, 16, 0, 0, Math.PI * 2));
+    for (const y of [60, 96, 132, 168, 200]) houseBox(c, 232, y, 50, 7, 2, "#c98a50", 1.6);
+    for (const x of [236, 272]) houseBox(c, x, 10, 6, 214, 2, "#b5703e", 1.6);
+    paintMailPuff(c, [[14, -50, 40], [306, -50, 40], [56, -82, 44], [264, -82, 44], [108, -90, 42], [212, -90, 42]], "#5cab5d", "#8ed27c", "#3c8147");
+    // The hut, open at the front
+    houseBox(c, 86, -96, 148, 96, 2, "#dba566");
+    c.strokeStyle = "rgba(110, 60, 24, 0.5)";
+    c.lineWidth = 1.5;
+    for (const y of [-76, -56, -36, -16]) { c.beginPath(); c.moveTo(87, y); c.lineTo(233, y); c.stroke(); }
+    houseBox(c, 118, -72, 84, 72, [12, 12, 0, 0], "#5d3520");
+    housePath(c, "#b8543f", () => { c.moveTo(66, -88); c.lineTo(160, -140); c.lineTo(254, -88); c.lineTo(246, -78); c.lineTo(160, -124); c.lineTo(74, -78); c.closePath(); });
+    houseBox(c, 0, 0, 320, 14, 2, "#c98a50");
+    for (let x = 40; x < 320; x += 40) housePath(c, null, () => { c.moveTo(x, 1); c.lineTo(x, 13); }, 1.2);
+    housePath(c, "#b5703e", () => { c.moveTo(18, 14); c.lineTo(34, 14); c.lineTo(136, 92); c.lineTo(136, 110); c.closePath(); });
+    housePath(c, "#b5703e", () => { c.moveTo(302, 14); c.lineTo(286, 14); c.lineTo(198, 84); c.lineTo(198, 102); c.closePath(); });
+  }],
+  grill: [100, 50, 84, (c) => {
+    for (const [x0, x1] of [[28, 12], [72, 88]]) housePath(c, null, () => { c.moveTo(x0, 42); c.lineTo(x1, 76); }, 5);
+    housePath(c, "#2f3238", () => { c.moveTo(6, 14); c.lineTo(94, 14); c.quadraticCurveTo(88, 50, 50, 50); c.quadraticCurveTo(12, 50, 6, 14); c.closePath(); });
+    houseBox(c, 0, 4, 100, 10, 4, "#5b6068");
+    houseBox(c, 0, 0, 100, 5, 2, "#aeb8be", 1.6);
+    for (const x of [22, 46, 70]) houseBox(c, x - 10, -8, 20, 8, 4, "#b8543f", 1.5);
+    casinoDot(c, 30, 24, 10, 3, "rgba(255, 255, 255, 0.25)");
+  }],
+  patio: [210, 150, 80, (c) => {
+    houseBox(c, 101, -118, 8, 190, 2, "#e9e3d6");
+    for (const [i, x0, x1] of [[0, -10, 34], [1, 34, 78], [2, 78, 132], [3, 132, 176], [4, 176, 220]]) housePath(c, i % 2 ? "#fffdf5" : "#3f8fc4", () => { c.moveTo(105, -140); c.quadraticCurveTo((x0 + 105) / 2, -128, x0, -88); c.quadraticCurveTo((x0 + x1) / 2, -78, x1, -88); c.quadraticCurveTo((x1 + 105) / 2, -128, 105, -140); c.closePath(); }, 1.8);
+    for (const x of [26, 176]) houseBox(c, x, 10, 8, 64, 2, "#e9e3d6");
+    houseBox(c, 0, 0, 210, 12, 6, "#fffdf5");
+    houseBox(c, 88, 68, 34, 8, 3, "#8d979e");
+  }],
+  garden: [220, 74, 58, (c) => {
+    for (const x of [34, 82, 138, 186]) {
+      housePath(c, null, () => { c.moveTo(x, 4); c.lineTo(x, -54); }, 3);
+      for (const [dx, dy] of [[-9, -12], [9, -20], [-8, -32], [8, -42], [0, -54]]) housePath(c, "#4f9a55", () => c.ellipse(x + dx, dy, 10, 6.5, dx * 0.06, 0, Math.PI * 2), 1.5);
+      for (const [dx, dy] of [[-11, -22], [10, -32], [3, -8]]) housePath(c, "#e5392f", () => c.arc(x + dx, dy, 5.4, 0, Math.PI * 2), 1.5);
+    }
+    housePath(c, "#6f4526", () => { c.moveTo(4, 6); c.quadraticCurveTo(110, -10, 216, 6); c.closePath(); });
+    houseBox(c, 0, 4, 220, 50, 2, "#b5703e");
+    housePath(c, null, () => { c.moveTo(1, 28); c.lineTo(219, 28); }, 1.8);
+    for (const x of [0, 104, 208]) houseBox(c, x, 0, 12, 54, 2, "#c98a50");
+    houseBox(c, -4, 0, 228, 9, 2, "#dba566");
+  }],
+  greenhouse: [250, 30, 156, (c) => {
+    c.globalAlpha = 0.78;
+    houseBox(c, 6, 34, 238, 118, 2, "#c8eee6");
+    c.globalAlpha = 1;
+    for (const x of [30, 74, 176, 220]) {
+      housePath(c, "#d9743f", () => { c.moveTo(x - 13, 124); c.lineTo(x + 13, 124); c.lineTo(x + 9, 148); c.lineTo(x - 9, 148); c.closePath(); }, 1.8);
+      for (const a of [-0.7, 0, 0.7]) housePath(c, a ? "#5fae5c" : "#4f9a55", () => c.ellipse(x + a * 16, 106 - (a ? 0 : 8), 7, 20, a, 0, Math.PI * 2), 1.5);
+    }
+    houseBox(c, 98, 54, 54, 98, 2, "#e6f8f4");
+    casinoDot(c, 144, 104, 3, 3, "#3a241a");
+    for (const x of [6, 52, 98, 152, 198, 240]) houseBox(c, x - 2, 34, 6, 118, 1, "#fffdf5", 1.4);
+    housePath(c, "#d8f4ee", () => { c.moveTo(24, 0); c.lineTo(226, 0); c.lineTo(256, 38); c.lineTo(-6, 38); c.closePath(); });
+    for (const [x0, x1] of [[64, 46], [104, 98], [146, 152], [186, 204]]) housePath(c, null, () => { c.moveTo(x0, 1); c.lineTo(x1, 37); }, 2);
+    houseBox(c, 12, -2, 226, 9, 3, "#fffdf5");
+    houseBox(c, 0, 146, 250, 8, 2, "#8d979e");
+  }],
+  barrel: [84, 20, 98, (c) => {
+    housePath(c, "#3f7fb0", () => { c.moveTo(6, 8); c.lineTo(78, 8); c.quadraticCurveTo(88, 50, 78, 93); c.lineTo(6, 93); c.quadraticCurveTo(-4, 50, 6, 8); c.closePath(); });
+    for (const y of [26, 70]) housePath(c, null, () => { c.moveTo(2, y); c.quadraticCurveTo(42, y + 7, 82, y); }, 4);
+    casinoDot(c, 20, 48, 5, 15, "rgba(255, 255, 255, 0.3)");
+    houseBox(c, 0, 0, 84, 11, 4, "#5f9fd0");
+    houseBox(c, 62, 78, 24, 7, 3, "#f6c95c", 1.6);
+  }],
+  swing: [320, 20, 202, (c) => {
+    for (const [x0, x1] of [[24, -14], [24, 46], [296, 274], [296, 334]]) housePath(c, null, () => { c.moveTo(x0, 6); c.lineTo(x1, 196); }, 10);
+    for (const [x0, x1] of [[24, -14], [24, 46], [296, 274], [296, 334]]) { c.strokeStyle = "#e2453c"; c.lineWidth = 6; c.beginPath(); c.moveTo(x0, 6); c.lineTo(x1, 196); c.stroke(); }
+    for (const x of [88, 182]) {
+      c.strokeStyle = "#6d767c";
+      c.lineWidth = 2.4;
+      for (const dx of [0, 46]) { c.beginPath(); c.moveTo(x + dx, 10); c.lineTo(x + dx, 130); c.stroke(); }
+      houseBox(c, x - 6, 128, 58, 9, 3, "#3f8fc4");
+    }
+    houseBox(c, 0, 0, 320, 13, 6, "#f6c52f");
+  }],
+  // ---- Scenery ----
+  house: [250, 0, 480, (c) => {
+    houseBox(c, -70, -10, 300, 480, 0, "#f6e6c4");
+    c.strokeStyle = "rgba(120, 84, 44, 0.28)";
+    c.lineWidth = 1.5;
+    for (let y = 14; y < 470; y += 17) { c.beginPath(); c.moveTo(-60, y); c.lineTo(229, y); c.stroke(); }
+    houseBox(c, 222, -10, 13, 480, 0, "#fffdf5");
+    houseBox(c, -70, 448, 308, 24, 1, "#a8aeb2");
+    houseBox(c, 62, 250, 118, 204, 2, "#fffdf5");
+    houseBox(c, 72, 260, 98, 194, 1, "#4f9a90");
+    houseBox(c, 86, 274, 70, 66, 3, "#bfe7f5");
+    housePath(c, null, () => { c.moveTo(121, 274); c.lineTo(121, 340); c.moveTo(86, 307); c.lineTo(156, 307); }, 1.6);
+    houseBox(c, 92, 394, 58, 52, 5, "#3a241a", 1.8);
+    houseBox(c, 154, 362, 10, 10, 5, "#f6c95c", 1.5);
+    houseBox(c, 54, 454, 134, 16, 2, "#cfc6b6");
+    for (let i = 0; i < 6; i++) housePath(c, i % 2 ? "#fffdf5" : "#e2453c", () => { const x = 42 + i * 26; c.moveTo(x + 4, 200); c.lineTo(x + 24, 200); c.lineTo(x + 27, 236); c.quadraticCurveTo(x + 13, 246, x, 236); c.closePath(); }, 1.6);
+  }],
+  flowers: [110, 44, 8, (c) => {
+    for (const x of [14, 42, 70, 96]) housePath(c, "#4f9a55", () => c.ellipse(x, -4, 17, 10, 0, Math.PI, 0), 1.6);
+    [8, 24, 40, 56, 72, 88, 102].forEach((x, i) => {
+      const y = -20 - (i % 3) * 7;
+      housePath(c, null, () => { c.moveTo(x, -6); c.lineTo(x, y); }, 1.8);
+      for (let k = 0; k < 5; k++) casinoDot(c, x + Math.cos(k * 1.257) * 4.6, y + Math.sin(k * 1.257) * 4.6, 3.8, 3.8, ["#8f6ac0", "#f0627f", "#ffffff"][i % 3]);
+      casinoDot(c, x, y, 2.8, 2.8, "#ffc93c");
+    });
+  }],
+  sunflowers: [110, 120, 8, (c) => {
+    [[20, -84], [56, -106], [90, -76]].forEach(([x, y]) => {
+      housePath(c, null, () => { c.moveTo(x, 0); c.lineTo(x, y); }, 5);
+      c.strokeStyle = "#4f9a55"; c.lineWidth = 3; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, y); c.stroke();
+      for (const side of [-1, 1]) housePath(c, "#5fae5c", () => c.ellipse(x + side * 10, y * 0.45 + side * 5, 10, 5, -side * 0.5, 0, Math.PI * 2), 1.5);
+      for (let k = 0; k < 11; k++) { const a = (k * Math.PI * 2) / 11; housePath(c, "#ffc93c", () => c.ellipse(x + Math.cos(a) * 14, y + Math.sin(a) * 14, 7, 4, a, 0, Math.PI * 2), 1.2); }
+      housePath(c, "#7a4526", () => c.arc(x, y, 10, 0, Math.PI * 2), 1.5);
+    });
+  }],
+  gnome: [36, 60, 6, (c) => {
+    housePath(c, "#3b82d6", () => { c.moveTo(5, 0); c.quadraticCurveTo(4, -24, 18, -26); c.quadraticCurveTo(32, -24, 31, 0); c.closePath(); });
+    housePath(c, "#f2c39a", () => c.arc(18, -28, 8, 0, Math.PI * 2), 1.6);
+    housePath(c, "#ffffff", () => { c.moveTo(9, -28); c.quadraticCurveTo(18, -22, 27, -28); c.quadraticCurveTo(26, -10, 18, -7); c.quadraticCurveTo(10, -10, 9, -28); c.closePath(); }, 1.6);
+    housePath(c, "#e2453c", () => { c.moveTo(7, -32); c.quadraticCurveTo(18, -37, 29, -32); c.lineTo(19, -57); c.closePath(); });
+    casinoDot(c, 18, -27, 2.6, 2.2, "#e89878");
+  }],
+  birdbath: [70, 66, 6, (c) => {
+    housePath(c, "#cfc6b6", () => { c.moveTo(18, 0); c.quadraticCurveTo(32, -8, 29, -44); c.lineTo(41, -44); c.quadraticCurveTo(38, -8, 52, 0); c.closePath(); });
+    housePath(c, "#ddd5c6", () => { c.moveTo(0, -52); c.lineTo(70, -52); c.quadraticCurveTo(62, -36, 35, -36); c.quadraticCurveTo(8, -36, 0, -52); c.closePath(); });
+    housePath(c, "#7fcbe8", () => c.ellipse(35, -52, 34, 5.5, 0, 0, Math.PI * 2), 1.8);
+  }],
+  clothesline: [250, 150, 8, (c) => {
+    for (const x of [0, 240]) { houseBox(c, x, -136, 9, 138, 2, "#e9e3d6"); houseBox(c, x - 15, -136, 39, 7, 2, "#e9e3d6", 1.8); }
+    c.save();
+    c.translate(0, -140);
+    housePath(c, null, () => { c.moveTo(4, 8); c.quadraticCurveTo(122, 24, 244, 8); }, 1.8);
+    housePath(c, "#ffd45e", () => { c.moveTo(24, 11); c.lineTo(88, 15); c.lineTo(86, 78); c.lineTo(22, 74); c.closePath(); });
+    housePath(c, "#fffdf5", () => { c.moveTo(102, 16); c.lineTo(146, 16); c.lineTo(162, 34); c.lineTo(151, 42); c.lineTo(144, 36); c.lineTo(144, 74); c.lineTo(104, 74); c.lineTo(104, 36); c.lineTo(97, 42); c.lineTo(86, 34); c.closePath(); });
+    housePath(c, "#3b82d6", () => { c.moveTo(174, 15); c.lineTo(222, 11); c.lineTo(226, 78); c.lineTo(203, 79); c.lineTo(199, 40); c.lineTo(194, 80); c.lineTo(172, 80); c.closePath(); });
+    c.restore();
+  }],
+  sandbox: [150, 50, 10, (c) => {
+    housePath(c, "#f3dc9c", () => { c.moveTo(6, -12); c.quadraticCurveTo(38, -40, 70, -14); c.quadraticCurveTo(110, -24, 144, -12); c.closePath(); });
+    houseBox(c, 0, -14, 150, 15, 3, "#b5703e");
+    housePath(c, "#e2453c", () => { c.moveTo(96, -36); c.lineTo(122, -36); c.lineTo(118, -14); c.lineTo(100, -14); c.closePath(); });
+    housePath(c, null, () => c.arc(109, -36, 12, Math.PI, 0), 2);
+  }],
+  pool: [170, 40, 10, (c) => {
+    housePath(c, "#3f9fd8", () => { c.moveTo(0, -24); c.lineTo(170, -24); c.quadraticCurveTo(172, 2, 156, 4); c.lineTo(14, 4); c.quadraticCurveTo(-2, 2, 0, -24); c.closePath(); });
+    housePath(c, "#8fdcf5", () => c.ellipse(85, -24, 85, 9, 0, 0, Math.PI * 2));
+    for (const x of [26, 64, 104, 144]) housePath(c, "#ffd45e", () => c.arc(x, -7, 5, 0, Math.PI * 2), 1.5);
+    casinoDot(c, 60, -26, 20, 2.4, "rgba(255, 255, 255, 0.7)");
+  }],
+  hose: [90, 40, 10, (c) => {
+    for (const r of [30, 22, 14]) { housePath(c, null, () => c.ellipse(36, -5, r, r * 0.34, 0, 0, Math.PI * 2), 7); c.strokeStyle = "#3fa85a"; c.lineWidth = 4; c.stroke(); }
+    housePath(c, null, () => { c.moveTo(64, -3); c.quadraticCurveTo(82, 4, 92, -8); }, 7);
+    c.strokeStyle = "#3fa85a"; c.lineWidth = 4; c.stroke();
+    housePath(c, "#f6c95c", () => c.ellipse(94, -11, 6, 4, -0.8, 0, Math.PI * 2), 1.6);
+  }],
+};
+
+function drawYardArt(look, x, y) {
+  const [w, above, below, paint] = YARD_ART[look];
+  if (x - YARD_PAD > state.cameraX + canvas.width || x + w + YARD_PAD < state.cameraX) return;
+  const width = w + YARD_PAD * 2;
+  const layer = casinoLayer(`yard-${look}`, width, above + below, (c) => {
+    c.translate(YARD_PAD, above);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    paint(c);
+  });
+  ctx.drawImage(layer, x - YARD_PAD, y - above, width, above + below);
 }
 
 // Movement is tuned in pixels per update, so update() must run 60 times a second

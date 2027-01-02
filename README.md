@@ -81,7 +81,7 @@ If iPhone Safari warns about the certificate, install and trust `.cert/cert.pem`
 - **Level 14:** Multi-tier pathing under heavier spike coverage.
 - **Level 15:** Extended pressure with cape-enabled route options.
 - **Level 16:** Tight sequence execution, hazard mix-up patterns.
-- **Level 17:** High-density enemy traffic + traversal commitment.
+- **Level 17:** The backyard at noon: jump on the moles, dodge the critters, silence the noon siren.
 - **Level 18:** Late-game gauntlet style pacing.
 - **Level 19:** Final pre-boss stress test.
 - **Level 20 (Final Boss):** **The Mailman**, fought in front of a bay window.

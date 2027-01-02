@@ -1,6 +1,26 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-02
+### Level 17 is now the backyard at noon
+- Level 17 takes place in the backyard, from the back door past the picnic table, doghouse, shed, treehouse, grill, garden, greenhouse and swing set. Henry can stand on all of them.
+- The sun stays straight overhead at the top center of the screen, and shadows fall directly underneath.
+- 8 moles pop out of the ground. The dirt shakes first, barks only make them duck, and all 8 have to be jumped on before the flag counts. Mole faces under the bones keep score.
+- New bad guys: squirrels that hop, opossums that play dead and get up again, raccoons that charge, and skunks that turn around and spray.
+- The noon siren is now only in Level 17, on a pole with a clock. It is gone from Levels 5 and 10. The toy is a tennis ball in the treehouse. It can be thrown while the super bark recharges, and a miss puts it back in the treehouse.
+- The old Level 17 is saved in `saved-levels/level-17-classic.js`.
+- Changed `game.js`, `LEVEL_GUIDE.md` and `README.md`.
+- Verified with `node --check game.js` and `node tmp/verify-noon-backyard.js`.
+
+![The back door and the first mole](changelog/2027-01-02-backyard-start.png)
+
+![Bopping a mole](changelog/2027-01-02-backyard-bop.png)
+
+![A skunk sprays under the treehouse](changelog/2027-01-02-backyard-skunk.png)
+
+![The noon siren](changelog/2027-01-02-backyard-siren.png)
+
+![Garden and greenhouse](changelog/2027-01-02-backyard-far-end.png)
+
 ### Level 13 gets its own music
 - Level 13 (Storm) now loops `assets/stormlevel.wav` instead of the classic track.
 - The sound button calls it "Storm mix".
