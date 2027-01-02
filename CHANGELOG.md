@@ -1,6 +1,14 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-02
+### Casino background dimmed with black
+- The pale layer over the Level 14 background is now transparent black, 45% opaque, so the room is dimmed and the platforms, enemies, spikes and bones stand out.
+- Henry has a soft light behind him in this level, because his black coat would sink into the darker room.
+- Changed `game.js`.
+- Verified with `node --check game.js`, `node tmp/verify-casino.js` and a screenshot comparison of several strengths.
+
+![Henry in front of the dimmed casino](changelog/2027-01-02-casino-dim.png)
+
 ### Logo on the first screen, and a mole for Henry to chase
 - "Press any key" now shows the full Dachshund Dash logo, with a long Henry running through "DASH". Pressing a key pans the view down to the start screen.
 - On the start screen Henry chases a frightened mole through the soil, leaving the word "DASH" behind them, and keeps digging after it at the end of the tunnel.
