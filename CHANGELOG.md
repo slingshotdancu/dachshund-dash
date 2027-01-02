@@ -1,6 +1,14 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-02
+### Darker casino, and light behind the moles
+- The black layer over the Level 14 background goes from 45% to 55% opaque.
+- The moles in this level now have the same soft light behind them as Henry.
+- Changed `game.js`.
+- Verified with `node --check game.js`, `node tmp/verify-casino.js` and screenshots.
+
+![Henry and a mole lit in the darker casino](changelog/2027-01-02-casino-moles-lit.png)
+
 ### Casino background dimmed with black
 - The pale layer over the Level 14 background is now transparent black, 45% opaque, so the room is dimmed and the platforms, enemies, spikes and bones stand out.
 - Henry has a soft light behind him in this level, because his black coat would sink into the darker room.

@@ -7820,7 +7820,7 @@ const CASINO_FOLK = [
 const CASINO_SLOT_W = 116;
 const CASINO_SLOT_H = 238;
 const CASINO_BANK_PITCH = 490;
-const CASINO_DIM = "rgba(0, 0, 0, 0.45)";
+const CASINO_DIM = "rgba(0, 0, 0, 0.55)";
 const CASINO_SPIN_MS = 9_000;
 const CASINO_ROULETTE = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
 const CASINO_REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
@@ -9699,6 +9699,14 @@ function drawDarkDogGlow(dog) {
     g.fillRect(0, 0, size, size);
   }
   ctx.drawImage(darkDogGlowSprite, dog.x - 24, dog.y - 24, dog.w + 48, dog.h + 48);
+}
+
+// A soft light behind Henry and the moles, whose dark coats would sink into the dimmed casino.
+function drawCasinoGlow(figure) {
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  drawDarkDogGlow(figure);
+  ctx.restore();
 }
 
 function drawDarknessOverlay(level) {
@@ -13092,7 +13100,10 @@ function render() {
   for (const e of level.enemies) {
     if (e.dead) continue;
     if (lair) drawWithLairRim(e, () => drawEnemy(e));
-    else drawEnemy(e);
+    else {
+      if (level.casino && e.kind === "mole" && !e.dying) drawCasinoGlow(e);
+      drawEnemy(e);
+    }
   }
   if (!level.mail) drawBoss(level.boss);
   for (const wave of state.combat.barkWaves) drawBarkWave(wave);
@@ -13101,10 +13112,7 @@ function render() {
   drawFlag(level.finishFlag);
   drawPawAura(state.dog);
   if (level.casino) {
-    // A soft light behind Henry, since his black coat would sink into the dimmed room.
-    ctx.globalAlpha = 0.45;
-    drawDarkDogGlow(state.dog);
-    ctx.globalAlpha = 1;
+    drawCasinoGlow(state.dog);
   }
   // In the dark, Henry is drawn once, on top of the darkness overlay.
   if (level.mail) {
