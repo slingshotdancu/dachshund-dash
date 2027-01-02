@@ -1,5 +1,14 @@
 # Dachshund Dash Changelog
 
+## 2027-01-02
+### Level 13 gets its own music
+- Level 13 (Storm) now loops `assets/stormlevel.wav` instead of the classic track.
+- The sound button calls it "Storm mix".
+- Changed `game.js` and `LEVEL_GUIDE.md`, and added the audio file.
+- Verified with `node --check game.js` and `node tmp/verify-storm-music.js`.
+
+![Level 13 being played with the storm track running](changelog/2027-01-02-level-13-music.png)
+
 ## 2027-01-01
 ### On-screen controls start hidden
 - The controls panel under the game is now hidden by default. A gamepad icon button at the bottom right shows it, and the same button, now an arrow, hides it again. It starts hidden on every visit.
