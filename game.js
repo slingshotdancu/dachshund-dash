@@ -135,7 +135,7 @@ function levelMusicProfile(level) {
       description: "lights stage soundtrack",
     };
   }
-  if (level?.circus) {
+  if (level?.circus || level?.stateFair) {
     return {
       src: CIRCUS_LEVEL_MUSIC,
       label: "Circus mix",
@@ -1054,6 +1054,161 @@ function buildYardLevel() {
 }
 
 LEVELS[16] = buildYardLevel();
+
+// ---- Level 18: the State Fair ----
+// A lost piglet needs to get across the creek to its mama, but the footbridge is out. It tags along through the
+// Ferris wheel and the roller coaster until Henry eats three hot dogs at the World's Longest Dog exhibit and
+// stretches over the creek himself. The previous Level 18 is kept in saved-levels/level-18-classic.js.
+const FAIR_WIDTH = 7900;
+const FAIR_GROUND = 500;
+const FAIR_CREEK = { x: 6150, w: 620 }; // a running super jump plus a double jump covers about 550
+const FAIR_WHEEL = { x: 2330, y: 180, r: 250, hang: 46, carts: 8, cartW: 140, spin: (Math.PI * 2) / 1500 };
+const FAIR_WHEEL_RIDERS = { 1: "raccoon", 4: "goose", 6: "raccoon" }; // carts that come with an enemy
+const FAIR_STAGE = { x: 5120, w: 440, h: 68 };
+const FAIR_HOT_DOGS = [5210, 5340, 5470];
+const FAIR_LONG_TICKS = 16 * 60; // each hot dog starts the clock again
+const FAIR_LONG_STEP = 0.55; // how much of his normal length each hot dog adds: three make him 2.65 times as long
+const FAIR_PIG_X = 590;
+const FAIR_MAMA_X = 6910;
+// Rail heights the coaster passes through, all with a level tangent. The loop sits on the first dip.
+const FAIR_RAIL = [[2960, 424], [3060, 424], [3420, 40], [3700, 440], [4060, 240], [4240, 440], [4420, 320], [4580, 424], [4740, 424]];
+const FAIR_LOOP = { after: 3, r: 115, drift: 60 };
+const FAIR_RAIL_START = 40; // where the empty cart waits
+const FAIR_RAIL_END = 90; // how far before the end of the rail it stops
+const FAIR_TRACK = buildFairTrack();
+// Things Henry can stand on: [look, x, width, height of the top above the ground].
+const FAIR_FURNITURE = [
+  ["tickets", 700, 150, 124],
+  ["ringtoss", 990, 250, 150],
+  ["popcorn", 1380, 130, 104],
+  ["cotton", 1630, 170, 146],
+  ["hay", 1880, 110, 52],
+  ["station", 2890, 200, 70],
+  ["station", 4610, 180, 70],
+  ["lemonade", 4860, 150, 124],
+  ["stage", FAIR_STAGE.x, FAIR_STAGE.w, FAIR_STAGE.h],
+  ["hay", 7370, 110, 52],
+  ["haystack", 7480, 120, 104],
+];
+
+// The rail as a list of points with the distance travelled at each.
+function buildFairTrack() {
+  const points = [];
+  const add = (x, y) => {
+    const last = points[points.length - 1];
+    const s = last ? last.s + Math.hypot(x - last.x, y - last.y) : 0;
+    if (!last || s > last.s) points.push({ x, y, s });
+  };
+  let shift = 0;
+  FAIR_RAIL.forEach(([x, y], i) => {
+    const next = FAIR_RAIL[i + 1];
+    add(x + shift, y);
+    if (i === FAIR_LOOP.after) {
+      for (let k = 1; k <= 72; k++) {
+        const a = (k / 72) * Math.PI * 2;
+        add(x + Math.sin(a) * FAIR_LOOP.r + (FAIR_LOOP.drift * k) / 72, y - FAIR_LOOP.r * (1 - Math.cos(a)));
+      }
+      shift = FAIR_LOOP.drift;
+    }
+    if (!next) return;
+    for (let k = 1; k < 40; k++) {
+      const t = k / 40;
+      add(x + shift + (next[0] - x) * t, y + (next[1] - y) * (0.5 - Math.cos(t * Math.PI) / 2));
+    }
+  });
+  return { points, length: points[points.length - 1].s };
+}
+
+function fairTrackAt(s) {
+  const { points } = FAIR_TRACK;
+  let lo = 0;
+  let hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].s <= s) lo = mid;
+    else hi = mid;
+  }
+  const a = points[lo];
+  const b = points[hi];
+  const t = Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s)));
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, angle: Math.atan2(b.y - a.y, b.x - a.x) };
+}
+
+// Floor of a Ferris wheel cart, to an eighth of a pixel.
+function fairCartSpot(index, turn) {
+  const { x, y, r, hang, carts, cartW } = FAIR_WHEEL;
+  const a = turn + (index / carts) * Math.PI * 2;
+  const round = (v) => Math.round(v * 8) / 8;
+  return { x: round(x + Math.cos(a) * r - cartW / 2), y: round(y + Math.sin(a) * r + hang) };
+}
+
+function buildFairLevel() {
+  const ground = FAIR_GROUND;
+  const critter = (kind, w, h) => (x, floor, minX, maxX, speed, dir = -1) => ({ kind, x, y: floor - h, w, h, dir, minX, maxX, speed });
+  const goose = critter("goose", 48, 46);
+  const goat = critter("goat", 58, 46);
+  const raccoon = critter("raccoon", 58, 42);
+  const fork = (x, w) => ({ x, y: ground - 26, w, h: 26 });
+  const wheel = FAIR_WHEEL;
+  const creekEnd = FAIR_CREEK.x + FAIR_CREEK.w;
+  const carts = Array.from({ length: wheel.carts }, (_, cart) => ({ look: "cart", cart, ...fairCartSpot(cart, 0), w: wheel.cartW, h: 12, oneWay: true }));
+  return {
+    id: 18,
+    name: "Level 18",
+    stateFair: true,
+    worldWidth: FAIR_WIDTH,
+    totalBones: 12,
+    platforms: [
+      { x: 0, y: ground, w: FAIR_CREEK.x, h: 40 },
+      { x: creekEnd, y: ground, w: FAIR_WIDTH - creekEnd, h: 40 },
+      { look: "footbridge", x: FAIR_CREEK.x - 10, y: ground, w: FAIR_CREEK.w + 20, h: 14, oneWay: true, active: false },
+      ...FAIR_FURNITURE.map(([look, x, w, h]) => ({ look, x, y: ground - h, w, h: 14, oneWay: true })),
+      ...carts,
+    ],
+    spikes: [fork(1290, 56), fork(1545, 52), fork(3200, 56), fork(3930, 56), fork(4330, 56)],
+    enemies: [
+      goose(1150, ground, 900, 1260, 1.7),
+      raccoon(1160, ground - 150, 995, 1235, 1.5),
+      goat(1780, ground, 1630, 1860, 1.5),
+      goat(3700, ground, 3300, 3860, 1.7),
+      goose(4200, ground, 4020, 4300, 1.9),
+      goose(5820, ground, 5640, 5870, 1.6),
+      ...Object.entries(FAIR_WHEEL_RIDERS).map(([index, kind]) => {
+        const cart = carts[index];
+        const [w, h] = kind === "goose" ? [48, 46] : [58, 42];
+        return { kind, cart: cart.cart, seat: 20, x: cart.x + 20, y: cart.y - h, w, h, dir: 1, minX: cart.x, maxX: cart.x + cart.w, speed: 0.7 };
+      }),
+    ],
+    bones: [
+      { x: 775, y: ground - 170, r: 11 },
+      { x: 1115, y: ground - 205, r: 11 },
+      { x: 1715, y: ground - 196, r: 11 },
+      // Around the wheel, at the height of someone sitting in a cart
+      { x: wheel.x - wheel.r, y: wheel.y + wheel.hang - 22, r: 11 },
+      { x: wheel.x, y: wheel.y - wheel.r + wheel.hang - 22, r: 11 },
+      { x: wheel.x + wheel.r, y: wheel.y + wheel.hang - 22, r: 11 },
+      // Along the coaster, at the height of the front seat
+      { x: 3420, y: 8, r: 11 },
+      { x: 3730, y: 242, r: 11 },
+      { x: 4120, y: 208, r: 11 },
+      { x: 4935, y: ground - 172, r: 11 },
+      { x: 5990, y: ground - 24, r: 11 },
+      { x: 7540, y: ground - 156, r: 11 },
+    ],
+    hearts: [
+      { x: 1923, y: ground - 92, w: 24, h: 24 },
+      { x: 4683, y: ground - 150, w: 24, h: 24 },
+    ],
+    capes: [],
+    sirens: [],
+    toys: [],
+    lavaPools: [],
+    finishFlag: { x: 7760, y: ground - 110, w: 16, h: 110 },
+    boss: null,
+  };
+}
+
+LEVELS[17] = buildFairLevel();
 
 // ---- Level 20: the mailman (one-screen boss fight in front of a bay window) ----
 // Jump and bark to knock him down so his mail spills, throw letters at him until the window breaks, then rip his shorts.
@@ -2027,6 +2182,7 @@ function levelSelectGoalText(level) {
     steps.push(`${switchCount} light switch${switchCount === 1 ? "" : "es"}`);
   }
   if (moleCount(level)) steps.push(`${moleCount(level)} moles`);
+  if (level.stateFair) steps.push("piglet home");
   if (level.sirens?.length || level.toys?.length) steps.push("toy toss");
   if (level.boss?.name) steps.push(level.boss.name);
   steps.push("flag");
@@ -2050,6 +2206,7 @@ function levelSelectGoalPreview(level) {
     steps.push({ icon: "💡", text: "Switch", label: `${switchCount} light switch${switchCount === 1 ? "" : "es"}` });
   }
   if (moleCount(level)) steps.push({ icon: "🔨", text: `${moleCount(level)} moles`, label: `jump on ${moleCount(level)} moles` });
+  if (level.stateFair) steps.push({ icon: "🐷", text: "Piglet home", label: "take the piglet home" });
   if (level.sirens?.length || level.toys?.length) {
     steps.push({ icon: "🧸", text: "Toy", label: "toy toss" });
   }
@@ -2065,7 +2222,7 @@ function levelSelectGoalPreview(level) {
 }
 
 function spikeNoun(level) {
-  return level.house ? "toy brick pile" : level.backyard ? "thorny rose bed" : "spike";
+  return level.house ? "toy brick pile" : level.backyard ? "thorny rose bed" : level.stateFair ? "pitchfork" : "spike";
 }
 
 function levelSelectHazardText(level) {
@@ -2101,6 +2258,7 @@ function levelSelectTipText(level) {
   if (level.tunnel) return "Tip: Hold ↓ to dig, then add BARK to chew through dirt faster.";
   if (level.house) return "Tip: Jump in the bathtub, then find the towels. Dry off in them to get the zoomies and smash through the boxes.";
   if (level.backyard) return "Tip: Only a jump on the head stops a mole, so watch for shaking dirt. Grab the ball in the treehouse and throw it at the noon siren.";
+  if (level.stateFair) return "Tip: Ride the Ferris wheel and the coaster for bones. Eat all three hot dogs, then jump at the creek while Henry is long.";
   if (level.water) return "Tip: Paddle up with jump taps, and press ← or → again while swimming for a jetpack thrust.";
   if (level.trampolines?.length) return "Tip: Double jump through paired rings, and press jump as you hit a trampoline to reach the high ones.";
   if (level.moon) return "Tip: Let floaty jumps breathe—tap early and land gently on the next platform.";
@@ -2120,6 +2278,7 @@ function levelSelectFocusPill(level) {
   if (level.tunnel) return { icon: "↓", text: "Dig + Bark", label: "Focus: hold down to dig and add bark to chew through dirt faster" };
   if (level.house) return { icon: "🛁", text: "Tub, then towels", label: "Focus: jump in the bathtub, then dry off in the towels to get the zoomies" };
   if (level.backyard) return { icon: "☀", text: "Bop the moles", label: "Focus: jump on every mole, and throw the ball at the noon siren" };
+  if (level.stateFair) return { icon: "🌭", text: "Get long", label: "Focus: eat all three hot dogs, then jump at the creek to become a bridge" };
   if (level.water) return { icon: "→", text: "Tap twice", label: "Focus: tap jump to swim up, and press left or right again for a jetpack thrust" };
   if (level.trampolines?.length) return { icon: "⤒", text: "Time bounces", label: "Focus: press jump as you hit a trampoline to bounce super high" };
   if (level.moon) return { icon: "◔", text: "Float jumps", label: "Focus: start moon jumps early and land gently" };
@@ -2237,6 +2396,7 @@ function levelSelectStageText(level) {
 function levelSelectStageIcon(level) {
   if (level?.house) return "🛁";
   if (level?.backyard) return "☀";
+  if (level?.stateFair) return "🎡";
   const theme = levelSelectThemeKey(level);
   const icons = {
     classic: "★",
@@ -2285,6 +2445,7 @@ function runSummaryTheme(level = levelRuntime) {
   if (level?.casino) labels.push("Casino");
   if (level?.house) labels.push("Bath Time");
   if (level?.backyard) labels.push("Backyard");
+  if (level?.stateFair) labels.push("State Fair");
   if (level?.circus) labels.push("Circus");
   if (level?.underground) labels.push("Underground");
 
@@ -3350,7 +3511,7 @@ function applyHitKnockback() {
 
 function takeHit(reasonText) {
   const now = Date.now();
-  if (state.debugInvincible || now < state.invulnerableUntil || state.mode !== "playing") return;
+  if (state.debugInvincible || now < state.invulnerableUntil || state.mode !== "playing" || fairBusy(levelRuntime)) return;
 
   const lethal = state.lives <= 1;
   state.lives -= 1;
@@ -3579,6 +3740,7 @@ function hydrateLevelRuntime(level) {
     mail: level.mailman ? createMailFight() : null,
     bath: level.house ? createBath() : null,
     yard: level.backyard ? { ticks: 0, stink: [] } : null,
+    fair: level.stateFair ? createFair() : null,
     lockedGate: level.lockedGate ? { ...level.lockedGate, open: false, openedAt: 0 } : null,
   };
 }
@@ -3589,6 +3751,7 @@ function resetPlayerPosition() {
   resetCircusBall(levelRuntime);
   state.dog.x = levelRuntime?.startPos?.x ?? START_X;
   state.dog.y = levelRuntime?.startPos?.y ?? START_Y;
+  state.dog.w = FAIR_DOG_W;
   state.dog.vx = 0;
   state.dog.vy = 0;
   state.dog.onGround = false;
@@ -3644,6 +3807,7 @@ function levelObjectiveBadges(level) {
   if (!level) return [];
   const badges = [`${level.totalBones} bones`];
   if (moleCount(level)) badges.push(`${moleCount(level)} moles`);
+  if (level.stateFair) badges.push("lost piglet");
   if (level.hearts?.length) badges.push("heart pickup");
   if (level.capes?.length) badges.push("super cape");
   if (level.sirens?.length) badges.push("toy vs siren");
@@ -3658,8 +3822,9 @@ function levelPreviewRows(level) {
   if (level.capes?.length) pickups.push("super cape");
   if (level.sirens?.length) pickups.push("toy toss");
   if (level.house) pickups.push("zoomies from the bathtub and towels");
+  if (level.stateFair) pickups.push("3 hot dogs that make Henry long");
 
-  const threats = level.house ? ["toy bricks", "robot vacuums", "mice"] : level.backyard ? ["moles", "squirrels", "opossums", "raccoons", "skunks"] : ["spikes", "giant corgi patrols"];
+  const threats = level.house ? ["toy bricks", "robot vacuums", "mice"] : level.backyard ? ["moles", "squirrels", "opossums", "raccoons", "skunks"] : level.stateFair ? ["geese", "goats", "raccoons", "pitchforks"] : ["spikes", "giant corgi patrols"];
   if (level.tunnel) threats.push("dirt walls");
   if (level.sirens?.length) threats.push("siren slowdown");
   if (level.boss) threats.push(level.boss.name);
@@ -3668,7 +3833,7 @@ function levelPreviewRows(level) {
     ? "knock down the mailman • return the letters • rip his shorts"
     : level.boss
     ? `${level.totalBones} bones • defeat ${level.boss.name} • finish flag`
-    : `${level.totalBones} bones${moleCount(level) ? ` • jump on ${moleCount(level)} moles` : ""} + finish flag`;
+    : `${level.totalBones} bones${moleCount(level) ? ` • jump on ${moleCount(level)} moles` : ""}${level.stateFair ? " • take the piglet home" : ""} + finish flag`;
 
   const rows = [
     { label: "Goal", value: goal },
@@ -4009,7 +4174,7 @@ function landOnPlatforms(level, dog) {
   state.supportingPlatform = null;
   for (const p of level.platforms) {
     if (!isPlatformSolid(p)) continue;
-    const wasAbove = dog.y + dog.h - dog.vy <= p.y;
+    const wasAbove = dog.y + dog.h - dog.vy <= p.y + (p.lift || 0); // a rising cart comes up to meet him
     if (intersects(dog, p) && dog.vy >= 0 && wasAbove) {
       dog.y = p.y - dog.h;
       dog.vy = 0;
@@ -4033,6 +4198,10 @@ function standOnScreenBottom(level, dog, now) {
 }
 
 function followDogWithCamera(level, dog) {
+  if (level.fair) {
+    followFairDog(level, dog);
+    return;
+  }
   const targetCam = dog.x - canvas.width * 0.35;
   state.cameraX = Math.max(0, Math.min(level.worldWidth - canvas.width, targetCam));
   if (level.underground) {
@@ -4043,6 +4212,7 @@ function followDogWithCamera(level, dog) {
     state.cameraY = Math.min(0, dog.y - CIRCUS_CAMERA_TOP);
   } else if (level.bath) {
     followHouseDog(level, dog);
+
   } else {
     state.cameraY = 0;
   }
@@ -5497,7 +5667,7 @@ function update() {
     const circusBalancing = Boolean(circusActiveSealGate(level)?.balancing);
     if (circusBalancing) dog.vx *= CIRCUS_SHUFFLE_FACTOR;
 
-    const noMovementInput = !circusBalancing && (!level.bath || level.bath.phase === "dry") && !state.keys.left && !state.keys.right && !state.keys.jump && !state.keys.down && !windActive;
+    const noMovementInput = !circusBalancing && !fairBusy(level) && (!level.bath || level.bath.phase === "dry") && !state.keys.left && !state.keys.right && !state.keys.jump && !state.keys.down && !windActive;
     if (noMovementInput && dog.onGround) {
       if (Date.now() > state.idleNextWagAt) {
         state.idleWagUntil = Date.now() + 1400;
@@ -5545,6 +5715,7 @@ function update() {
   }
 
   updateTrampolineTiming(level, now);
+  if (level.fair) steerFair(level, dog);
 
   const hasBufferedJump = now <= state.jumpBufferedUntil;
   const canUseGroundJump = dog.onGround || (now - state.lastGroundedAt) <= COYOTE_TIME_MS;
@@ -5635,6 +5806,7 @@ function update() {
   standOnScreenBottom(level, dog, now);
   updateCircusHazards(level, now);
   if (level.bath) updateBath(level, dog);
+  if (level.fair) updateFair(level, dog);
 
   if (dog.onGround) state.airJumpsUsed = 0;
 
@@ -5751,6 +5923,8 @@ function update() {
       walkEnemyOnTerrain(level, e);
     } else if (level.yard) {
       moveYardCritter(level, e, dog);
+    } else if (level.fair) {
+      moveFairCritter(level, e, dog);
     } else {
       e.x += e.speed * e.dir;
       if (e.x < e.minX || e.x + e.w > e.maxX) e.dir *= -1;
@@ -5771,7 +5945,7 @@ function update() {
       } else if (state.rainbowInvincible) {
         defeatEnemy(e, dog.facing * 1.2);
         playKillSound();
-      } else if (hasZoomies(level)) {
+      } else if (hasZoomies(level) || fairBusy(level)) {
         defeatEnemy(e, (Math.sign(dog.vx) || dog.facing) * 9);
         e.vy = -9;
         playKillSound();
@@ -5800,7 +5974,7 @@ function update() {
   for (const s of level.spikes) {
     if (!intersects(dog, s)) continue;
     if (hasZoomies(level)) scatterToyBricks(level, s, dog);
-    else takeHit(level.house ? "Ouch, toy bricks!" : level.backyard ? "Ouch, rose thorns!" : "Ouch, spikes!");
+    else takeHit(level.house ? "Ouch, toy bricks!" : level.backyard ? "Ouch, rose thorns!" : level.fair ? "Ouch, pitchforks!" : "Ouch, spikes!");
   }
   for (const pool of level.lavaPools || []) {
     if (intersects(dog, pool)) takeHit("Too hot! Lava!");
@@ -5809,13 +5983,15 @@ function update() {
   const flagTouch = intersects(dog, level.finishFlag);
   const bossDone = !level.boss || level.boss.dead;
   const moles = molesLeft(level);
-  if (flagTouch && state.bonesCollected === state.totalBones && bossDone && !moles) {
+  if (flagTouch && state.bonesCollected === state.totalBones && bossDone && !moles && !pigletLost(level)) {
     startLevelCelebration();
   } else if (flagTouch) {
     if (state.bonesCollected < state.totalBones) {
       statusEl.textContent = `${level.name}: Need all bones first (${state.bonesCollected}/${state.totalBones})`;
     } else if (moles) {
       statusEl.textContent = `${level.name}: ${moles} mole${moles === 1 ? "" : "s"} still digging up the yard! Jump on ${moles === 1 ? "it" : "them"}`;
+    } else if (pigletLost(level)) {
+      statusEl.textContent = `${level.name}: Take the piglet home first!`;
     } else if (!bossDone) {
       statusEl.textContent = bossStatusText(level);
     }
@@ -8724,6 +8900,11 @@ function drawParallax() {
     return;
   }
 
+  if (level.fair) {
+    drawFairBackdrop(level, cam);
+    return;
+  }
+
   if (level.casino) {
     drawCasinoBackdrop(cam);
     return;
@@ -9235,6 +9416,11 @@ function drawPlatform(p) {
   }
   if (levelRuntime.yard) {
     if (p.look) drawYardArt(p.look, p.x, p.y); // the lawn is part of the backdrop
+    return;
+  }
+  if (levelRuntime.fair) {
+    if (p.cart !== undefined) drawFairCartBack(p);
+    else if (FAIR_ART[p.look]) drawFairArt(p.look, p.x, p.y); // ground and footbridge are part of the backdrop
     return;
   }
   if (levelRuntime.underground && p.dugOut) {
@@ -11246,6 +11432,7 @@ function drawDisguised(dog, paint) {
 function drawDachshund(dog) {
   if (drawDisguised(dog, () => drawDachshund(dog))) return;
   if (levelRuntime.bath && state.mode !== "celebrating" && drawBathDog(levelRuntime.bath, dog)) return;
+  if (levelRuntime.fair && drawFairDog(levelRuntime.fair, dog)) return;
   const x = dog.x;
   const now = Date.now();
   const celebrating = state.mode === "celebrating" && !state.finishLanding;
@@ -11315,7 +11502,7 @@ function drawDachshund(dog) {
 function drawFlag(flag) {
   const level = levelRuntime;
   const bossDone = !level.boss || level.boss.dead;
-  const canExit = state.bonesCollected === state.totalBones && bossDone && !molesLeft(level);
+  const canExit = state.bonesCollected === state.totalBones && bossDone && !molesLeft(level) && !pigletLost(level);
   const now = Date.now();
 
   ctx.save();
@@ -13088,6 +13275,7 @@ function render() {
   for (const s of level.spikes) {
     if (level.house) drawToyBricks(s);
     else if (level.yard) drawRoseBush(s);
+    else if (level.fair) drawPitchforks(s);
     else drawSpike(s);
   }
   for (const b of level.bones) drawBone(b);
@@ -13110,6 +13298,7 @@ function render() {
   for (const p of state.bossProjectiles) drawBossProjectile(p);
   if (state.toyProjectile) drawToyProjectile(state.toyProjectile);
   drawFlag(level.finishFlag);
+  if (level.fair) drawFairPickups(level);
   drawPawAura(state.dog);
   if (level.casino) {
     drawCasinoGlow(state.dog);
@@ -13122,6 +13311,7 @@ function render() {
   else if (!isLevelDark(level, now)) drawCircusAwareDog(level);
   if (level.bath) drawBathFront(level, now);
   if (level.yard) drawStinkClouds(level.yard);
+  if (level.fair) drawFairFront(level);
   drawHeadBump(now);
   drawCircusHoopFronts(level, now);
   drawCircusBallAndTimer(level, now);
@@ -13198,6 +13388,7 @@ function render() {
 
   if (level.bath) drawBathHUD(level.bath);
   if (level.yard) drawMolesHUD(level);
+  if (level.fair) drawFairHUD(level.fair);
 
   if (level.mail) {
     drawMailHUD(level);
@@ -14849,7 +15040,7 @@ function moveYardCritter(level, e, dog) {
     if (!e.faint) e.speed *= 1.6; // up again, and cross about it
     return;
   }
-  if (e.kind === "raccoon") {
+  if (e.kind === "raccoon" || e.kind === "goat") {
     e.charging = near && Math.abs(dx) < 240 && dog.x + dog.w > e.minX - 20 && dog.x < e.maxX + 20;
     if (e.charging) {
       speed *= 2;
@@ -15165,6 +15356,8 @@ const YARD_FIGURES = {
   opossum: { w: 66, h: 38, draw: drawOpossumFigure },
   raccoon: { w: 60, h: 44, draw: drawRaccoonFigure },
   skunk: { w: 56, h: 44, draw: drawSkunkFigure },
+  goose: { w: 50, h: 48, draw: drawGooseFigure },
+  goat: { w: 62, h: 50, draw: drawGoatFigure },
 };
 
 // The front of a mole, standing up in its hole: 48 wide, origin at the top middle of its head.
@@ -15823,6 +16016,1478 @@ function drawYardArt(look, x, y) {
     paint(c);
   });
   ctx.drawImage(layer, x - YARD_PAD, y - above, width, above + below);
+}
+
+// ---- Level 18: piglet, Ferris wheel, roller coaster and the long dog ----
+// Timers count updates, so they stop while the game is paused.
+const FAIR_DOG_W = 74; // Henry's normal length
+const FAIR_PIG = { w: 38, h: 28 };
+const FAIR_BRIDGE_REACH = 46; // ticks for his front paws to cross the creek
+const FAIR_BRIDGE_PULL = 36; // ticks for his back paws to follow
+const FAIR_PIG_JOINED = ["Mama's in the barn across the creek.", "The bridge broke, and it's too far to jump!", "Can I come with you?"];
+
+function createFair() {
+  return {
+    ticks: 0,
+    turn: 0.6,
+    long: { count: 0, ticks: 0 },
+    hotDogs: FAIR_HOT_DOGS.map((x) => ({ x, y: FAIR_GROUND - FAIR_STAGE.h - 34, taken: false })),
+    coaster: { phase: "wait", s: FAIR_RAIL_START, v: 0, ticks: 0 },
+    bridge: null,
+    pig: { x: FAIR_PIG_X, y: FAIR_GROUND - FAIR_PIG.h, vx: 0, vy: 0, facing: -1, onGround: true, phase: "lost", sayTicks: 0, line: "", lines: [], told: {} },
+    mama: { x: FAIR_MAMA_X, facing: -1, line: "", sayTicks: 0 },
+    home: false, // the piglet is back with its mama
+    repair: 0, // ticks since the new footbridge started going up
+    bits: [],
+    easeCamera: false,
+  };
+}
+
+// While he rides the coaster or is a bridge, the controls are off and nothing can hurt him.
+function fairBusy(level) {
+  return Boolean(level?.fair && (level.fair.coaster.phase === "ride" || level.fair.bridge));
+}
+
+function pigletLost(level) {
+  return Boolean(level?.fair && !level.fair.home);
+}
+
+function addFairBit(fair, kind, x, y, vx, vy, life, color = "") {
+  if (fair.bits.length > 160) fair.bits.shift();
+  fair.bits.push({ kind, x, y, vx, vy, life, age: 0, color, spin: Math.random() * 6 });
+}
+
+function sayLines(who, lines, ticks = 150) {
+  who.lines = lines.slice(1);
+  who.line = lines[0];
+  who.sayTicks = who.lineTicks = ticks;
+}
+
+function tickLines(who) {
+  if (!who.sayTicks) return;
+  who.sayTicks -= 1;
+  if (!who.sayTicks && who.lines?.length) sayLines(who, who.lines, who.lineTicks);
+}
+
+// Runs before Henry moves: the wheel turns and carries him, and his body grows or shrinks.
+function steerFair(level, dog) {
+  const fair = level.fair;
+  fair.ticks += 1;
+  fair.turn += FAIR_WHEEL.spin;
+  for (const p of level.platforms) {
+    if (p.cart === undefined) continue;
+    const spot = fairCartSpot(p.cart, fair.turn);
+    const dx = spot.x - p.x;
+    p.lift = Math.max(0, p.y - spot.y) + 0.25; // the extra absorbs rounding
+    p.x = spot.x;
+    p.y = spot.y;
+    if (dog.onGround && state.supportingPlatform === p) {
+      dog.x += dx;
+      dog.y = p.y - dog.h;
+    }
+  }
+
+  const long = fair.long;
+  if (!fair.bridge) {
+    if (long.ticks > 0) {
+      long.ticks -= 1;
+      if (!long.ticks) {
+        long.count = 0;
+        houseTone(620, 420, "triangle", sfxVolume(0.08), 180);
+        statusEl.textContent = `${level.name}: Back to normal size. There are more hot dogs on the stage!`;
+      }
+    }
+    // Fresh hot dogs, once he has stepped away from the plates.
+    if (!long.count) for (const h of fair.hotDogs) if (Math.abs(dog.x + dog.w / 2 - h.x) > 150) h.taken = false;
+    const goal = FAIR_DOG_W * (1 + long.count * FAIR_LONG_STEP);
+    if (dog.w !== goal) {
+      const before = dog.w;
+      dog.w += (goal - dog.w) * 0.14;
+      if (Math.abs(goal - dog.w) < 0.6) dog.w = goal;
+      if (dog.facing < 0) dog.x -= dog.w - before; // his back end stays where it is
+    }
+  }
+
+  if (fairBusy(level)) {
+    dog.vx = 0;
+    dog.vy = 0;
+    dog.onGround = true;
+    state.jumpBufferedUntil = 0;
+    state.lastAirJumpConsumedAt = state.lastJumpTapAt;
+    state.superJumpUsed = true;
+    state.superJumpFloatUntil = 0;
+  }
+}
+
+// Runs after Henry has moved.
+function updateFair(level, dog) {
+  const fair = level.fair;
+  updateFairCoaster(level, fair, dog);
+  eatHotDogs(level, fair, dog);
+  updateFairBridge(level, fair, dog);
+  if (!fair.bridge && dog.y > FAIR_GROUND + 50) splashInCreek(level, fair, dog);
+  updateFairPig(level, fair, dog);
+  tickLines(fair.mama);
+  fair.bits = fair.bits.filter((b) => {
+    b.age += 1;
+    b.x += b.vx;
+    b.y += b.vy;
+    if (b.kind !== "heart") b.vy += 0.18;
+    return b.age < b.life;
+  });
+}
+
+// ---- Roller coaster ----
+function updateFairCoaster(level, fair, dog) {
+  const c = fair.coaster;
+  const end = FAIR_TRACK.length - FAIR_RAIL_END;
+  c.ticks += 1;
+  if (c.phase === "wait") {
+    const cart = fairTrackAt(c.s);
+    const feet = dog.y + dog.h;
+    const over = Math.abs(dog.x + dog.w / 2 - cart.x) < 62;
+    const dropsIn = over && dog.vy >= 0 && feet >= cart.y - 30 && feet - dog.vy <= cart.y - 4 && !fair.bridge;
+    if (!dropsIn) return;
+    if (fair.long.count) {
+      statusEl.textContent = `${level.name}: Too long for this ride! Wait until Henry shrinks.`;
+      return;
+    }
+    Object.assign(c, { phase: "ride", v: 1.5, ticks: 0, whee: false });
+    dog.facing = 1;
+    houseTone(880, 160, "square", sfxVolume(0.05), 1180);
+    statusEl.textContent = `${level.name}: Hold on to your ears!`;
+  }
+  if (c.phase === "ride") {
+    const here = fairTrackAt(c.s);
+    const crest = FAIR_RAIL[2];
+    if (here.x < crest[0] && c.s < 700) {
+      c.v = Math.min(6.4, c.v + 0.12); // the chain pulls it up
+      if (c.ticks % 7 === 0) houseTone(150, 30, "square", sfxVolume(0.025));
+    } else {
+      c.v = Math.sqrt(40 + Math.max(0, here.y - crest[1]) * 0.56);
+      const left = end - c.s;
+      if (left < 190) c.v = Math.max(2, (c.v * left) / 190);
+      if (!c.whee) {
+        c.whee = true;
+        sayLines(fair.pig, ["Wheeeeeeee!"], 130);
+        houseTone(980, 900, "sine", sfxVolume(0.07), 300);
+      }
+      if (c.ticks % 3 === 0 && c.v > 9) addFairBit(fair, "spark", here.x - 30, here.y, -2 - Math.random() * 2, -Math.random() * 2, 18);
+    }
+    c.s = Math.min(end, c.s + c.v);
+    const cart = fairTrackAt(c.s);
+    // His middle sits 30 above the rail, whichever way up the cart is.
+    const seatX = cart.x + Math.cos(cart.angle) * 14 + Math.sin(cart.angle) * 30;
+    const seatY = cart.y + Math.sin(cart.angle) * 14 - Math.cos(cart.angle) * 30;
+    Object.assign(dog, { x: seatX - dog.w / 2, y: seatY - dog.h / 2, vx: 0, vy: 0, onGround: true, facing: 1 });
+    state.supportingPlatform = null;
+    if (c.s >= end) {
+      Object.assign(c, { phase: "empty", ticks: 0 });
+      Object.assign(dog, { vy: -7, onGround: false });
+      state.airJumpsUsed = 0;
+      statusEl.textContent = `${level.name}: What a ride! The cart goes back for another go.`;
+    }
+    return;
+  }
+  if (c.phase === "empty" && c.ticks > 70) Object.assign(c, { phase: "return", ticks: 0 });
+  if (c.phase === "return") {
+    c.s = Math.max(FAIR_RAIL_START, c.s - Math.min(15, 2 + c.ticks * 0.3));
+    if (c.s === FAIR_RAIL_START) c.phase = "wait";
+  }
+}
+
+// ---- World's Longest Dog ----
+function eatHotDogs(level, fair, dog) {
+  if (fair.bridge) return;
+  for (const h of fair.hotDogs) {
+    if (h.taken || !intersects(dog, { x: h.x - 24, y: h.y - 14, w: 48, h: 34 })) continue;
+    h.taken = true;
+    fair.long.count += 1;
+    fair.long.ticks = FAIR_LONG_TICKS;
+    playBoneSound();
+    houseTone(200, 380, "triangle", sfxVolume(0.1), 420 + fair.long.count * 160);
+    for (let i = 0; i < 12; i++) addFairBit(fair, "crumb", h.x, h.y, (Math.random() - 0.5) * 6, -Math.random() * 5, 34, ["#f0b860", "#c8452e", "#ffd83d"][i % 3]);
+    const left = fair.hotDogs.length - fair.long.count;
+    statusEl.textContent = left
+      ? `${level.name}: Henry is getting longer! ${left} more hot dog${left === 1 ? "" : "s"}`
+      : `${level.name}: WORLD'S LONGEST DOG! Run to the creek and jump!`;
+    if (!left && !fair.home) sayLines(fair.pig, ["Whoa, you're so looong!", "Quick, to the creek!"], 110);
+  }
+}
+
+// Too short: he lands in the water, loses a heart and climbs out on the side he came from.
+function splashInCreek(level, fair, dog) {
+  const fromLeft = !fair.home && dog.x + dog.w / 2 < FAIR_CREEK.x + FAIR_CREEK.w + 40;
+  for (let i = 0; i < 26; i++) addFairBit(fair, "drop", dog.x + dog.w / 2 + (Math.random() - 0.5) * 60, 520, (Math.random() - 0.5) * 7, -3 - Math.random() * 7, 50);
+  houseTone(420, 260, "sawtooth", sfxVolume(0.06), 90);
+  takeHit("Splash! The creek is too wide.");
+  Object.assign(dog, { x: fromLeft ? FAIR_CREEK.x - 150 - dog.w : FAIR_CREEK.x + FAIR_CREEK.w + 90, y: FAIR_GROUND - dog.h, vx: 0, vy: 0, onGround: true });
+  state.hitControlLockUntil = 0;
+  fair.easeCamera = true;
+  if (fromLeft && !fair.home) sayLines(fair.pig, [fair.long.count ? "Eat all three hot dogs!" : "You need to be longer! Try the hot dogs!"], 170);
+}
+
+// ---- Henry the bridge ----
+function updateFairBridge(level, fair, dog) {
+  const creekEnd = FAIR_CREEK.x + FAIR_CREEK.w;
+  if (!fair.bridge) {
+    const full = fair.long.count === fair.hotDogs.length && !fair.home;
+    const reaching = dog.x + dog.w > FAIR_CREEK.x + 10 && dog.x < FAIR_CREEK.x + 20 && dog.y < FAIR_GROUND;
+    if (!full || !reaching || dog.facing < 0 || (dog.onGround && dog.x < FAIR_CREEK.x - 46)) return;
+    fair.bridge = {
+      phase: "reach",
+      ticks: 0,
+      from: { backX: dog.x, backY: dog.y, frontX: dog.x + dog.w - FAIR_DOG_W, frontY: dog.y },
+      back: { x: dog.x, y: dog.y },
+      front: { x: dog.x + dog.w - FAIR_DOG_W, y: dog.y },
+      sag: 0,
+    };
+    if (fair.pig.phase === "cart") fair.pig.phase = "follow";
+    houseTone(180, 700, "triangle", sfxVolume(0.11), 900);
+    statusEl.textContent = `${level.name}: Streeeetch!`;
+  }
+  const b = fair.bridge;
+  const stand = FAIR_GROUND - dog.h;
+  const backX = FAIR_CREEK.x - 50;
+  const frontX = creekEnd - 34;
+  b.ticks += 1;
+  if (b.phase === "reach") {
+    const settle = Math.min(1, b.ticks / 14);
+    const t = Math.min(1, b.ticks / FAIR_BRIDGE_REACH);
+    b.back.x = b.from.backX + (backX - b.from.backX) * settle;
+    b.back.y = b.from.backY + (stand - b.from.backY) * settle * settle;
+    b.front.x = b.from.frontX + (frontX - b.from.frontX) * t;
+    b.front.y = b.from.frontY + (stand - b.from.frontY) * t - Math.sin(t * Math.PI) * 105;
+    if (t === 1) {
+      Object.assign(b, { phase: "hold", ticks: 0 });
+      state.shakeUntil = Date.now() + 160;
+      state.shakeIntensity = 4;
+      for (const x of [backX + 16, frontX + 54]) for (let i = 0; i < 6; i++) addFairBit(fair, "crumb", x, FAIR_GROUND - 3, (Math.random() - 0.5) * 5, -Math.random() * 3, 26, "#c9a36a");
+      sayLines(fair.pig, ["Henry, you're a bridge!"], 150);
+      statusEl.textContent = `${level.name}: Henry is the bridge! Hold still...`;
+    }
+  } else if (b.phase === "hold") {
+    b.sag += ((fair.pig.phase === "cross" ? 15 : 5) - b.sag) * 0.1;
+    if (fair.pig.phase === "follow") fair.pig.phase = "approach";
+  } else if (b.phase === "pull") {
+    const t = Math.min(1, b.ticks / FAIR_BRIDGE_PULL);
+    b.sag *= 0.8;
+    b.back.x = backX + (frontX - backX) * t * t;
+    b.back.y = stand - Math.sin(t * Math.PI) * 70;
+    if (t === 1) {
+      Object.assign(dog, { x: frontX, y: stand, w: FAIR_DOG_W, vx: 0, vy: 0, onGround: true, facing: 1 });
+      fair.long.count = 0;
+      fair.long.ticks = 0;
+      fair.bridge = null;
+      fair.easeCamera = true;
+      houseTone(300, 160, "triangle", sfxVolume(0.08), 620);
+      return;
+    }
+  }
+  // His hitbox spans the whole creek for as long as he does.
+  Object.assign(dog, { x: b.back.x, y: Math.min(b.back.y, b.front.y), w: b.front.x + FAIR_DOG_W - b.back.x, vx: 0, vy: 0, onGround: true, facing: 1 });
+}
+
+// Height of Henry's back at x while he spans the creek.
+function fairBackY(b, x) {
+  const x0 = b.back.x + 26;
+  const x1 = b.front.x + 42;
+  const t = Math.max(0, Math.min(1, (x - x0) / Math.max(1, x1 - x0)));
+  const ease = t * t * (3 - 2 * t);
+  return b.back.y + (b.front.y - b.back.y) * ease + Math.sin(t * Math.PI) * b.sag + 8.4;
+}
+
+// ---- The piglet ----
+function updateFairPig(level, fair, dog) {
+  const pig = fair.pig;
+  const floor = FAIR_GROUND - FAIR_PIG.h;
+  tickLines(pig);
+
+  if (pig.phase === "lost") {
+    pig.facing = dog.x < pig.x ? -1 : 1;
+    if (!pig.told.lost && dog.x > pig.x - 420) {
+      pig.told.lost = true;
+      sayLines(pig, ["Oink! I can't find my mama!"], 400);
+    }
+    if (dog.x + dog.w < pig.x - 24) return;
+    pig.phase = "follow";
+    sayLines(pig, FAIR_PIG_JOINED, 170);
+    for (let i = 0; i < 4; i++) addFairBit(fair, "heart", pig.x + 10 + i * 7, pig.y - 4, (i - 1.5) * 0.5, -1.1, 50);
+    houseTone(520, 180, "sine", sfxVolume(0.08), 760);
+    statusEl.textContent = `${level.name}: Help the piglet get back to its mama!`;
+  }
+
+  if (pig.phase === "approach") {
+    // Up to Henry's back paws, then hop aboard.
+    const edge = FAIR_CREEK.x - 88;
+    if (pig.x < edge - 500) pig.x = edge - 500;
+    pig.y = Math.min(floor, pig.y + 6);
+    pig.facing = 1;
+    pig.vx = 5;
+    pig.x = Math.min(edge, pig.x + 5);
+    if (pig.x === edge) Object.assign(pig, { phase: "cross", ticks: 0 });
+    return;
+  }
+  if (pig.phase === "cross") {
+    const b = fair.bridge;
+    pig.ticks += 1;
+    pig.vx = 3.7;
+    pig.x += 3.7;
+    const onBack = fairBackY(b, pig.x + FAIR_PIG.w / 2) - FAIR_PIG.h + 2;
+    const hop = Math.min(1, pig.ticks / 16);
+    pig.y = floor + (onBack - floor) * hop - Math.sin(hop * Math.PI) * 26;
+    if (pig.ticks > 16 && pig.ticks % 9 === 0) houseTone(620 + (pig.ticks % 27) * 9, 40, "sine", sfxVolume(0.05));
+    if (pig.x > b.front.x + 24) Object.assign(pig, { phase: "land", ticks: 0, from: { x: pig.x, y: pig.y } });
+    return;
+  }
+  if (pig.phase === "land") {
+    // Over his head and down on the far bank.
+    pig.ticks += 1;
+    const t = Math.min(1, pig.ticks / 26);
+    pig.x = pig.from.x + 96 * t;
+    pig.y = pig.from.y + (floor - pig.from.y) * t - Math.sin(t * Math.PI) * 46;
+    if (t < 1) return;
+    Object.assign(pig, { phase: "run", y: floor });
+    Object.assign(fair.bridge, { phase: "pull", ticks: 0 });
+    sayLines(pig, ["Mama! Mama!"], 60);
+    return;
+  }
+  if (pig.phase === "run") {
+    const mama = fair.mama;
+    pig.vx = 4.5;
+    pig.x += 4.5;
+    if (pig.x < mama.x - 30) return;
+    Object.assign(pig, { phase: "home", vx: 0, x: mama.x - 30, facing: 1, ticks: 0 });
+    fair.home = true;
+    for (let i = 0; i < 16; i++) addFairBit(fair, "heart", mama.x - 10 + Math.random() * 50, FAIR_GROUND - 50, (Math.random() - 0.5) * 2.4, -0.8 - Math.random() * 1.6, 70 + Math.random() * 40);
+    [523, 659, 784, 1047].forEach((note, i) => setTimeout(() => houseTone(note, 170, "sine", sfxVolume(0.09)), i * 130));
+    pig.sayTicks = 0;
+    sayLines(mama, ["My baby!"], 90);
+    statusEl.textContent = `${level.name}: The piglet is home! Good boy, Henry!`;
+    return;
+  }
+  if (pig.phase === "home") {
+    pig.ticks += 1;
+    if (pig.ticks % 40 === 0 && pig.ticks < 400) addFairBit(fair, "heart", pig.x + 30, FAIR_GROUND - 56, 0, -1, 70);
+    if (pig.ticks === 95) sayLines(pig, ["I'm home! Thank you, Henry!"], 130);
+    if (pig.ticks === 235) sayLines(fair.mama, ["Bravest dog at the fair!", "And look, they fixed the bridge."], 170);
+    if (pig.ticks > 150) fair.repair += 1;
+    const span = level.platforms.find((p) => p.look === "footbridge");
+    if (!span.active && fair.repair % 8 === 1) houseTone(240, 50, "square", sfxVolume(0.03), 140);
+    if (fair.repair > FAIR_REPAIR_TICKS) span.active = true;
+    return;
+  }
+
+  // Along for the ride, in the seat behind Henry.
+  const cart = dog.onGround && state.supportingPlatform?.cart !== undefined ? state.supportingPlatform : null;
+  pig.riding = fair.coaster.phase === "ride";
+  if (pig.riding || cart) {
+    const rail = pig.riding ? fairTrackAt(fair.coaster.s) : null;
+    const goalX = cart ? cart.x + (dog.x + dog.w / 2 > cart.x + cart.w / 2 ? 8 : cart.w - FAIR_PIG.w - 8) : rail.x - 60;
+    const goalY = cart ? cart.y - FAIR_PIG.h : rail.y - FAIR_PIG.h - 10;
+    pig.x += (goalX - pig.x) * 0.3;
+    pig.y += (goalY - pig.y) * 0.3;
+    Object.assign(pig, { vx: 0, vy: 0, onGround: true, facing: dog.facing });
+    if (cart && !pig.told.wheel) {
+      pig.told.wheel = true;
+      sayLines(pig, ["I can see the barn from up here!"], 170);
+    }
+    return;
+  }
+
+  const goal = dog.facing > 0 ? dog.x - FAIR_PIG.w - 8 : dog.x + dog.w + 8;
+  const gap = goal - pig.x;
+  if (Math.abs(gap) > 900) pig.x = goal - Math.sign(gap) * 620; // catches up out of sight
+  pig.vx = Math.abs(gap) > 12 ? Math.sign(gap) * Math.min(7, 1.6 + Math.abs(gap) * 0.07) : 0;
+  if (pig.vx) pig.facing = Math.sign(pig.vx);
+  else pig.facing = dog.facing;
+  if (pig.onGround) {
+    const nose = pig.vx > 0 ? pig.x + FAIR_PIG.w : pig.x;
+    const fork = level.spikes.some((s) => nose + pig.vx * 5 > s.x - 6 && nose + pig.vx * 5 < s.x + s.w + 6);
+    if (fork) pig.vy = -10;
+    else if (!dog.onGround && dog.vy < -8 && Math.abs(gap) < 120) pig.vy = -6.5;
+  }
+  pig.vy += GRAVITY;
+  pig.x = Math.max(0, Math.min(FAIR_CREEK.x - 60, pig.x + pig.vx));
+  pig.y += pig.vy;
+  pig.onGround = pig.y >= floor;
+  if (pig.onGround) {
+    pig.y = floor;
+    pig.vy = 0;
+  }
+  if (!pig.told.dogs && dog.x > FAIR_STAGE.x - 230 && dog.x < FAIR_STAGE.x + FAIR_STAGE.w && !fair.long.count) {
+    pig.told.dogs = true;
+    sayLines(pig, ["Ooh, hot dogs! Eat all three!"], 200);
+  }
+  if (dog.x + dog.w > FAIR_CREEK.x - 170 && fair.long.count < fair.hotDogs.length && !pig.sayTicks) {
+    sayLines(pig, ["It's too wide! If only you were longer..."], 220);
+  }
+}
+
+// Enemies in the wheel's carts pace up and down in them; the rest walk like the critters in the backyard.
+function moveFairCritter(level, e, dog) {
+  if (e.cart === undefined) {
+    moveYardCritter(level, e, dog);
+    return;
+  }
+  const cart = level.platforms.find((p) => p.cart === e.cart);
+  e.seat += e.speed * e.dir;
+  if (e.seat < 6 || e.seat > cart.w - e.w - 6) {
+    e.seat = Math.max(6, Math.min(cart.w - e.w - 6, e.seat));
+    e.dir *= -1;
+  }
+  e.x = cart.x + e.seat;
+  e.y = cart.y - e.h;
+}
+
+// The view rises with the wheel and the coaster, and shows the whole creek while Henry spans it.
+function followFairDog(level, dog) {
+  const fair = level.fair;
+  const limit = level.worldWidth - canvas.width;
+  let goal = dog.x - canvas.width * 0.35;
+  if (fair.bridge) goal = FAIR_CREEK.x + FAIR_CREEK.w / 2 - canvas.width * 0.5;
+  goal = Math.max(0, Math.min(limit, goal));
+  if (fair.bridge || fair.easeCamera) {
+    const gap = goal - state.cameraX;
+    state.cameraX += Math.abs(gap) < 3 ? gap : gap * 0.1;
+    if (!fair.bridge && Math.abs(gap) < 3) fair.easeCamera = false;
+  } else {
+    state.cameraX = goal;
+  }
+  const top = fair.bridge ? 0 : Math.min(0, dog.y - 170);
+  state.cameraY += (top - state.cameraY) * 0.16;
+  if (Math.abs(state.cameraY) < 0.4 && !top) state.cameraY = 0;
+}
+
+// ---- Level 18: the fairground itself ----
+const FAIR_REPAIR_TICKS = 130;
+const FAIR_BULBS = ["#fff3b0", "#ff8d7a", "#8fe3ff", "#ffe066", "#b6f09c"];
+const FAIR_TENTS = [["#e2453c", "#fff6e4"], ["#2f8fb8", "#fff6e4"], ["#f0a52e", "#fff6e4"], ["#7d5bb5", "#fff6e4"]];
+
+function fairStripes(c, x0, x1, y0, y1, count, colors, flare = 0) {
+  for (let i = 0; i < count; i++) {
+    const at = (k, wide) => x0 - wide + ((x1 - x0 + wide * 2) * k) / count;
+    c.fillStyle = colors[i % 2];
+    c.beginPath();
+    c.moveTo(at(i, 0), y0);
+    c.lineTo(at(i + 1, 0), y0);
+    c.lineTo(at(i + 1, flare), y1);
+    c.lineTo(at(i, flare), y1);
+    c.closePath();
+    c.fill();
+  }
+}
+
+// A striped awning with a scalloped edge; Henry stands on its top, at y 0.
+function paintFairAwning(c, w, drop, colors) {
+  const n = Math.round(w / 22);
+  fairStripes(c, 4, w - 4, 4, drop, n, colors, 12);
+  for (let i = 0; i < n; i++) {
+    const step = (w + 16) / n;
+    housePath(c, colors[i % 2], () => c.arc(-8 + step * (i + 0.5), drop, step / 2, 0, Math.PI), 1.5);
+  }
+  housePath(c, null, () => { c.moveTo(4, 4); c.lineTo(w - 4, 4); c.lineTo(w + 8, drop); c.lineTo(-8, drop); c.closePath(); });
+  houseBox(c, 0, -3, w, 10, 4, "#fff6e4");
+}
+
+function paintFairSign(c, x, y, w, h, text, size, fill = "#fff6dc", ink = "#a5262c") {
+  houseBox(c, x, y, w, h, 5, fill);
+  c.fillStyle = ink;
+  c.font = `900 ${size}px 'Roboto', system-ui`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, x + w / 2, y + h / 2 + 1);
+  c.textBaseline = "alphabetic";
+}
+
+function paintFairPerson(c, look, x, y, scale = 1) {
+  const folk = CASINO_FOLK[look % CASINO_FOLK.length];
+  c.save();
+  c.translate(x, y);
+  c.scale(scale, scale);
+  casinoBox(c, -19, -34, 38, 66, [14, 14, 0, 0], folk.shirt, "#1d0d18", 1.8);
+  c.fillStyle = folk.skin;
+  c.fillRect(-4.5, -41, 9, 9);
+  drawCasinoHead(c, folk, -50, false);
+  c.restore();
+}
+
+function paintHotDog(c, x, y, s = 1) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  houseBox(c, -21, -4, 42, 15, 8, "#e9b566", 1.8);
+  houseBox(c, -25, -8, 50, 12, 6, "#c8452e", 1.8);
+  houseBox(c, -21, 0, 42, 11, 6, "#f3c67c", 1.8);
+  c.strokeStyle = "#ffd83d";
+  c.lineWidth = 2.6;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(-19, -3);
+  for (let i = 0; i < 6; i++) c.quadraticCurveTo(-16 + i * 6.4, i % 2 ? 1 : -8, -12.6 + i * 6.4, -3);
+  c.stroke();
+  c.restore();
+}
+
+function paintHayBale(c, x, y, w, h) {
+  houseBox(c, x, y, w, h, 6, "#edc55a");
+  c.lineCap = "round";
+  for (let i = 0; i < w / 4; i++) {
+    const sx = x + 6 + ((i * 37) % (w - 14));
+    const sy = y + 6 + ((i * 23) % (h - 12));
+    c.strokeStyle = i % 2 ? "rgba(150, 98, 20, 0.5)" : "rgba(255, 240, 170, 0.9)";
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(sx, sy);
+    c.lineTo(sx + 7, sy + (i % 3) - 1);
+    c.stroke();
+  }
+  for (const k of [0.28, 0.72]) houseBox(c, x + w * k - 2, y, 4, h, 0, "#c0502e", 1);
+}
+
+function paintFairSignpost(c, text, color) {
+  houseBox(c, 54, -214, 12, 218, 2, "#a5622f");
+  housePath(c, "#fff6dc", () => { c.moveTo(2, -206); c.lineTo(104, -206); c.lineTo(126, -186); c.lineTo(104, -166); c.lineTo(2, -166); c.closePath(); });
+  c.fillStyle = "#a5262c";
+  c.font = "900 21px 'Roboto', system-ui";
+  c.textAlign = "center";
+  c.fillText("PIG BARN", 56, -179);
+  c.save();
+  c.translate(60, -144);
+  c.rotate(-0.06);
+  houseBox(c, -52, -15, 104, 30, 2, color);
+  c.fillStyle = "#2a1712";
+  c.font = "900 15px 'Roboto', system-ui";
+  c.fillText(text, 0, 6);
+  c.restore();
+}
+
+// Each look is [width, room above its origin, room below, painter]. Platforms put the origin on the
+// surface Henry stands on, scenery puts it on the ground.
+const FAIR_ART = {
+  tickets: [150, 60, 130, (c) => {
+    houseBox(c, 12, 26, 126, 98, 2, "#e2453c");
+    for (const x of [30, 66, 102]) houseBox(c, x, 90, 20, 34, 1, "#c23530", 1.2);
+    houseBox(c, 30, 36, 90, 46, [12, 12, 0, 0], "#5b2b3a");
+    c.save();
+    c.beginPath();
+    c.rect(32, 30, 86, 52);
+    c.clip();
+    paintFairPerson(c, 4, 75, 92, 0.86);
+    c.restore();
+    houseBox(c, 20, 80, 110, 9, 3, "#fff6e4");
+    paintFairAwning(c, 150, 24, ["#e2453c", "#fff6e4"]);
+    paintFairSign(c, 25, -42, 100, 32, "TICKETS", 19);
+  }],
+  ringtoss: [250, 60, 156, (c) => {
+    houseBox(c, 14, 24, 222, 90, 1, "#35567f");
+    for (const y of [62, 92]) houseBox(c, 20, y, 210, 6, 1, "#b57a3c", 1.4);
+    // Prizes on the shelves
+    for (let i = 0; i < 8; i++) {
+      const x = 36 + i * 25.5;
+      const color = ["#ff9fb8", "#ffd45e", "#9be08c", "#9fc8ff"][i % 4];
+      for (const side of [-6, 6]) housePath(c, color, () => c.arc(x + side, 43, 4, 0, Math.PI * 2), 1.3);
+      housePath(c, color, () => c.arc(x, 50, 9.5, 0, Math.PI * 2), 1.5);
+      for (const side of [-3, 3]) casinoDot(c, x + side, 48, 1.3, 1.6, "#2a1712");
+      casinoDot(c, x, 52, 2, 1.4, "#2a1712");
+      housePath(c, ["#4f9a55", "#8a5ab0", "#c8452e"][i % 3], () => { c.moveTo(x - 4, 91); c.lineTo(x - 5, 80); c.quadraticCurveTo(x - 1.5, 76, x - 2, 70); c.lineTo(x + 2, 70); c.quadraticCurveTo(x + 1.5, 76, x + 5, 80); c.lineTo(x + 4, 91); c.closePath(); }, 1.3);
+      if (i % 3 === 1) housePath(c, null, () => c.ellipse(x, 76, 9, 3, 0, 0, Math.PI * 2), 2.6);
+    }
+    for (const x of [6, 234]) houseBox(c, x, 18, 10, 136, 2, "#fff6e4");
+    houseBox(c, 0, 108, 250, 46, 3, "#f0a52e");
+    fairStripes(c, 4, 246, 120, 151, 11, ["#f0a52e", "#fff0c9"]);
+    houseBox(c, -6, 104, 262, 11, 4, "#fff6e4");
+    paintFairAwning(c, 250, 28, ["#2f8fb8", "#fff6e4"]);
+    paintFairSign(c, 55, -42, 140, 32, "RING TOSS", 20, "#fff6dc", "#1f5f86");
+  }],
+  popcorn: [130, 74, 110, (c) => {
+    for (const x of [30, 104]) {
+      housePath(c, "#fff6e4", () => c.arc(x, 88, 17, 0, Math.PI * 2), 3);
+      for (let i = 0; i < 4; i++) housePath(c, null, () => { const a = (i * Math.PI) / 4; c.moveTo(x - Math.cos(a) * 16, 88 - Math.sin(a) * 16); c.lineTo(x + Math.cos(a) * 16, 88 + Math.sin(a) * 16); }, 1.5);
+      housePath(c, "#c8452e", () => c.arc(x, 88, 4, 0, Math.PI * 2), 1.5);
+    }
+    houseBox(c, 10, 52, 112, 30, 4, "#e2453c");
+    houseBox(c, 14, 12, 104, 42, 1, "#dff3fb");
+    for (let i = 0; i < 34; i++) housePath(c, i % 3 ? "#fff6d2" : "#ffe59a", () => c.arc(21 + ((i * 29) % 90), 50 - ((i * 7) % 20) * (1 - Math.abs(((i * 29) % 90) - 45) / 70), 5, 0, Math.PI * 2), 1);
+    housePath(c, null, () => { c.moveTo(66, 13); c.lineTo(66, 26); }, 2);
+    housePath(c, "#aeb8be", () => { c.moveTo(56, 26); c.lineTo(76, 26); c.lineTo(72, 36); c.lineTo(60, 36); c.closePath(); }, 1.5);
+    for (const x of [10, 116]) houseBox(c, x, 8, 7, 48, 1, "#f0a52e", 1.6);
+    c.fillStyle = "#fff6e4";
+    c.font = "900 17px 'Roboto', system-ui";
+    c.textAlign = "center";
+    c.fillText("POPCORN", 66, 73);
+    paintFairAwning(c, 130, 16, ["#e2453c", "#fff6e4"]);
+  }],
+  cotton: [170, 92, 152, (c) => {
+    houseBox(c, 12, 24, 146, 124, 2, "#f6a8c6");
+    houseBox(c, 26, 42, 118, 56, 4, "#7a3a62");
+    c.save();
+    c.beginPath();
+    c.rect(28, 36, 114, 62);
+    c.clip();
+    paintFairPerson(c, 3, 60, 102, 0.95);
+    c.restore();
+    for (const [x, color] of [[98, "#ffd1e4"], [124, "#bfe6ff"]]) {
+      housePath(c, "#fff6e4", () => { c.moveTo(x - 4, 76); c.lineTo(x + 4, 76); c.lineTo(x, 98); c.closePath(); }, 1.4);
+      for (const [dx, dy, r] of [[-7, 68, 8], [7, 68, 8], [0, 58, 9]]) housePath(c, color, () => c.arc(x + dx, dy, r, 0, Math.PI * 2), 1.5);
+      casinoDot(c, x, 66, 8, 7, color);
+    }
+    houseBox(c, 16, 96, 138, 10, 3, "#fff6e4");
+    fairStripes(c, 16, 154, 108, 146, 7, ["#f6a8c6", "#ffe3ef"]);
+    paintFairAwning(c, 170, 26, ["#f0628f", "#fff6e4"]);
+    paintFairSign(c, 14, -40, 142, 30, "COTTON CANDY", 17, "#fff6dc", "#b83672");
+  }],
+  lemonade: [150, 60, 130, (c) => {
+    houseBox(c, 12, 24, 126, 100, 2, "#ffe066");
+    houseBox(c, 24, 36, 102, 46, 3, "#4f7a3a");
+    c.save();
+    c.beginPath();
+    c.rect(26, 30, 98, 52);
+    c.clip();
+    paintFairPerson(c, 1, 54, 92, 0.86);
+    c.restore();
+    houseBox(c, 84, 50, 26, 32, [3, 3, 8, 8], "#fff2a0", 1.8);
+    for (const [x, y] of [[92, 64], [101, 72]]) housePath(c, "#ffd000", () => c.arc(x, y, 5, 0, Math.PI * 2), 1.2);
+    houseBox(c, 18, 80, 114, 10, 3, "#fff6e4");
+    for (const x of [40, 75, 110]) { housePath(c, "#ffd000", () => c.ellipse(x, 107, 12, 9, 0, 0, Math.PI * 2), 1.6); casinoDot(c, x - 3, 104, 4, 2.4, "rgba(255,255,255,0.7)"); }
+    paintFairAwning(c, 150, 24, ["#f5b800", "#fff6e4"]);
+    paintFairSign(c, 20, -40, 110, 30, "LEMONADE", 18, "#fff6dc", "#4f7a3a");
+  }],
+  hay: [110, 20, 58, (c) => paintHayBale(c, 0, 0, 110, 52)],
+  haystack: [120, 20, 110, (c) => { paintHayBale(c, 0, 52, 120, 52); paintHayBale(c, 4, 0, 112, 52); }],
+  station: [200, 20, 76, (c) => {
+    for (const x of [8, 62, 116, 164]) houseBox(c, x, 10, 10, 60, 1, "#a5622f");
+    for (const x of [14, 68, 122]) housePath(c, null, () => { c.moveTo(x, 16); c.lineTo(x + 46, 66); c.moveTo(x + 46, 16); c.lineTo(x, 66); }, 2.4);
+    houseBox(c, -4, 0, 184, 13, 3, "#e2453c");
+    for (let x = 4; x < 176; x += 22) casinoDot(c, x + 4, 6.5, 3, 3, "#ffe59a");
+  }],
+  stage: [440, 290, 74, (c) => {
+    // The exhibit's back wall, with the record holder across all of it
+    for (const x of [14, 412]) houseBox(c, x, -250, 14, 254, 2, "#fff6e4");
+    houseBox(c, 26, -196, 388, 158, 2, "#2c6f8f");
+    c.save();
+    c.beginPath();
+    c.rect(27, -195, 386, 156);
+    c.clip();
+    for (let i = 0; i < 20; i++) {
+      c.fillStyle = "rgba(255, 246, 228, 0.1)";
+      c.beginPath();
+      c.moveTo(220, -110);
+      c.arc(220, -110, 300, (i * Math.PI) / 10, ((i + 0.5) * Math.PI) / 10);
+      c.fill();
+    }
+    c.restore();
+    const game = ctx;
+    ctx = c; // the figure painters draw on the game's context
+    drawStretchedHenry(62, -150, 1.25, 176, 0);
+    ctx = game;
+    houseBox(c, 50, -84, 340, 16, 2, "#ffe066", 1.6);
+    c.strokeStyle = "#3a241a";
+    c.lineWidth = 1.5;
+    for (let i = 1; i < 34; i++) { c.beginPath(); c.moveTo(50 + i * 10, -84); c.lineTo(50 + i * 10, i % 5 ? -78 : -72); c.stroke(); }
+    c.fillStyle = "#fff6e4";
+    c.font = "900 21px 'Roboto', system-ui";
+    c.textAlign = "center";
+    c.fillText("EAT ALL 3 HOT DOGS!", 220, -47);
+    paintFairSign(c, 0, -262, 440, 54, "WORLD'S LONGEST DOG", 35, "#ffd83d", "#a5262c");
+    for (let i = 0; i < 22; i++) housePath(c, FAIR_BULBS[i % 5], () => c.arc(10 + i * 20, -208, 4.4, 0, Math.PI * 2), 1.3);
+    // The stage
+    houseBox(c, 4, 10, 432, 60, 2, "#8f2f3a");
+    fairStripes(c, 6, 434, 12, 68, 22, ["#c8323c", "#a5262f"]);
+    for (let i = 0; i < 11; i++) housePath(c, "#ffd83d", () => { c.moveTo(4 + i * 39.3, 12); c.quadraticCurveTo(23.6 + i * 39.3, 36, 43.3 + i * 39.3, 12); c.closePath(); }, 1.5);
+    houseBox(c, 0, 0, 440, 14, 3, "#d79a58");
+    for (const x of FAIR_HOT_DOGS) {
+      houseBox(c, x - FAIR_STAGE.x - 17, -20, 34, 20, 2, "#fff6e4", 1.8);
+      houseBox(c, x - FAIR_STAGE.x - 24, -25, 48, 7, 3, "#f0a52e", 1.8);
+    }
+  }],
+  arch: [330, 400, 10, (c) => {
+    for (const x of [0, 296]) {
+      houseBox(c, x, -300, 34, 304, 3, "#fff6e4");
+      c.save();
+      c.beginPath();
+      c.rect(x + 1, -299, 32, 302);
+      c.clip();
+      c.fillStyle = "#e2453c";
+      for (let y = -330; y < 20; y += 48) { mailPoly(c, [[x, y + 30], [x + 34, y], [x + 34, y + 24], [x, y + 54]]); c.fill(); }
+      c.restore();
+      houseBox(c, x, -300, 34, 304, 3, null);
+      housePath(c, "#ffd83d", () => c.arc(x + 17, -310, 15, 0, Math.PI * 2));
+    }
+    housePath(c, "#2f6fa8", () => { c.moveTo(-14, -250); c.quadraticCurveTo(165, -372, 344, -250); c.lineTo(344, -200); c.quadraticCurveTo(165, -318, -14, -200); c.closePath(); });
+    c.fillStyle = "#fff6dc";
+    c.font = "900 38px 'Roboto', system-ui";
+    c.textAlign = "center";
+    [..."STATE FAIR"].forEach((letter, i) => {
+      const t = (i - 4.5) / 4.5;
+      c.save();
+      c.translate(165 + t * 134, -272 + t * t * 40);
+      c.rotate(t * 0.46);
+      c.strokeStyle = "#1c3c60";
+      c.lineWidth = 6;
+      c.lineJoin = "round";
+      c.strokeText(letter, 0, 0);
+      c.fillText(letter, 0, 0);
+      c.restore();
+    });
+    for (let i = 0; i <= 16; i++) { const t = i / 8 - 1; housePath(c, FAIR_BULBS[i % 5], () => c.arc(165 + t * 172, -317 + t * t * 60, 4.6, 0, Math.PI * 2), 1.3); }
+  }],
+  signpost: [120, 230, 10, (c) => paintFairSignpost(c, "BRIDGE OUT", "#ffd83d")],
+  signpostFixed: [120, 230, 10, (c) => paintFairSignpost(c, "BRIDGE OPEN", "#a8e08a")],
+  strength: [110, 360, 10, (c) => {
+    houseBox(c, 30, -300, 42, 300, 4, "#fff6e4");
+    for (let i = 0; i < 9; i++) houseBox(c, 36, -284 + i * 29, 30, 22, 2, ["#e2453c", "#f0752e", "#f5a52e", "#ffd83d", "#c6dd4a", "#8fd068", "#62bd88", "#4fa9c0", "#4f83c0"][i], 1.3);
+    housePath(c, "#ffd83d", () => c.arc(51, -318, 24, 0, Math.PI * 2));
+    casinoDot(c, 44, -325, 8, 6, "rgba(255,255,255,0.6)");
+    houseBox(c, 14, -14, 76, 18, 4, "#c8323c");
+  }],
+  balloons: [90, 220, 10, (c) => {
+    [[20, -150, "#e2453c"], [46, -172, "#ffd83d"], [72, -150, "#2f8fb8"], [32, -122, "#8fd068"], [60, -120, "#f0628f"]].forEach(([x, y, color]) => {
+      housePath(c, null, () => { c.moveTo(x, y + 20); c.lineTo(45, -40); }, 1.3);
+      housePath(c, color, () => c.ellipse(x, y, 16, 20, 0, 0, Math.PI * 2), 1.8);
+      casinoDot(c, x - 5, y - 7, 4, 6, "rgba(255,255,255,0.55)");
+    });
+    houseBox(c, 26, -42, 38, 44, 4, "#8a5ab0");
+  }],
+  barn: [360, 330, 10, (c) => {
+    housePath(c, "#c13a34", () => { c.moveTo(20, 2); c.lineTo(20, -180); c.lineTo(80, -262); c.lineTo(180, -306); c.lineTo(280, -262); c.lineTo(340, -180); c.lineTo(340, 2); c.closePath(); });
+    c.strokeStyle = "rgba(80, 12, 12, 0.35)";
+    c.lineWidth = 1.6;
+    for (let x = 44; x < 340; x += 24) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, -184 - Math.max(0, 60 - Math.abs(x - 180) * 0.4)); c.stroke(); }
+    housePath(c, "#5d4a5c", () => { c.moveTo(4, -172); c.lineTo(68, -274); c.lineTo(180, -324); c.lineTo(292, -274); c.lineTo(356, -172); c.lineTo(336, -166); c.lineTo(278, -256); c.lineTo(180, -300); c.lineTo(82, -256); c.lineTo(24, -166); c.closePath(); });
+    houseBox(c, 104, -128, 152, 130, 1, "#3a1c16");
+    casinoDot(c, 180, -4, 70, 14, "#e0b24c");
+    for (const x of [30, 258]) {
+      houseBox(c, x, -130, 72, 130, 1, "#d2544a");
+      housePath(c, null, () => { c.moveTo(x + 2, -128); c.lineTo(x + 70, -2); c.moveTo(x + 70, -128); c.lineTo(x + 2, -2); }, 5);
+      c.strokeStyle = "#fff6e4";
+      c.lineWidth = 3;
+      c.stroke();
+    }
+    houseBox(c, 152, -262, 56, 48, [28, 28, 0, 0], "#3a1c16");
+    paintHayBale(c, 156, -232, 48, 18);
+    paintFairSign(c, 88, -196, 184, 44, "PIG BARN", 30);
+  }],
+  ribbons: [130, 110, 10, (c) => {
+    houseBox(c, 6, -64, 118, 66, 2, "#b57a3c");
+    houseBox(c, 0, -70, 130, 10, 3, "#fff6e4");
+    for (const [x, color, r] of [[28, "#2f6fd0", 15], [66, "#e2453c", 15], [102, "#f4f1e6", 15]]) {
+      for (const d of [-6, 2]) housePath(c, color, () => { c.moveTo(x + d, -34); c.lineTo(x + d + 6, -34); c.lineTo(x + d + 7, -8); c.lineTo(x + d + 2, -13); c.lineTo(x + d - 2, -8); c.closePath(); }, 1.3);
+      housePath(c, color, () => { for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12; const q = i % 2 ? r : r - 3; c.lineTo(x + Math.cos(a) * q, -38 + Math.sin(a) * q); } c.closePath(); }, 1.5);
+      housePath(c, "#fff6e4", () => c.arc(x, -38, 7, 0, Math.PI * 2), 1.2);
+    }
+    for (const [x, color] of [[28, "#f0752e"], [70, "#8fd068"], [104, "#f0752e"]]) housePath(c, color, () => c.ellipse(x, -80, 17, 12, 0, 0, Math.PI * 2));
+  }],
+};
+
+// Scenery Henry walks past: [look, x, height of its base].
+const FAIR_SCENERY = [
+  ["arch", 30, 486], ["signpost", 420, 490], ["strength", 870, 484], ["balloons", 1290, 478], ["strength", 1820, 480],
+  ["balloons", 2700, 480], ["ribbons", 5690, 486], ["signpost", 5990, 488], ["balloons", 5600, 480],
+  ["barn", 6960, 490], ["ribbons", 7630, 484],
+];
+
+function drawFairArt(look, x, y) {
+  const [w, above, below, paint] = FAIR_ART[look];
+  const pad = 30;
+  if (x - pad > state.cameraX + canvas.width || x + w + pad < state.cameraX) return;
+  const width = w + pad * 2;
+  const layer = casinoLayer(`fair-${look}`, width, above + below, (c) => {
+    c.translate(pad, above);
+    c.lineJoin = "round";
+    c.lineCap = "round";
+    paint(c);
+  });
+  ctx.drawImage(layer, x - pad, y - above, width, above + below);
+}
+
+// Hills and tents on the horizon, softened by the evening light.
+function paintFairHorizon(c) {
+  housePath(c, "#8db77a", () => { c.moveTo(-10, 340); c.lineTo(-10, 210); c.lineTo(0, 205); c.bezierCurveTo(180, 120, 380, 220, 560, 180); c.bezierCurveTo(760, 120, 1100, 290, 1280, 205); c.lineTo(1290, 200); c.lineTo(1290, 340); c.closePath(); }, 1.6);
+  [[90, 150, 130], [330, 190, 170], [590, 140, 120], [800, 200, 180], [1080, 150, 140]].forEach(([x, w, h], i) => {
+    const colors = FAIR_TENTS[i % FAIR_TENTS.length];
+    const top = 300 - h;
+    for (let k = 0; k < 8; k++) {
+      c.fillStyle = colors[k % 2];
+      mailPoly(c, [[x + w / 2, top], [x - 14 + ((w + 28) * k) / 8, 240], [x - 14 + ((w + 28) * (k + 1)) / 8, 240]]);
+      c.fill();
+    }
+    fairStripes(c, x, x + w, 240, 320, 8, colors);
+    housePath(c, null, () => { c.moveTo(x + w / 2, top); c.lineTo(x - 14, 240); c.lineTo(x + w + 14, 240); c.closePath(); }, 2);
+    housePath(c, "#ffd83d", () => { c.moveTo(x + w / 2, top); c.lineTo(x + w / 2, top - 30); c.lineTo(x + w / 2 + 24, top - 22); c.lineTo(x + w / 2, top - 14); }, 1.8);
+  });
+  c.fillStyle = "rgba(255, 222, 176, 0.42)";
+  c.globalCompositeOperation = "source-atop";
+  c.fillRect(0, 0, 1280, 330);
+}
+
+// Crowd, fence, lights and sawdust: one 960-wide tile.
+function paintFairMidway(c) {
+  [[70, 0], [126, 3], [215, 2], [330, 5], [388, 1], [560, 4], [622, 6], [700, 0], [812, 3], [884, 2]].forEach(([x, look], i) => paintFairPerson(c, look + i, x, 420 + (i % 3) * 5, 0.95));
+  c.fillStyle = "rgba(255, 220, 172, 0.34)";
+  c.globalCompositeOperation = "source-atop";
+  c.fillRect(0, 300, 960, 160);
+  c.globalCompositeOperation = "source-over";
+  for (const x of [0, 480, 960]) houseBox(c, x - 5, 210, 10, 250, 2, "#a5622f");
+  for (const span of [0, 480]) {
+    housePath(c, null, () => { c.moveTo(span, 222); c.quadraticCurveTo(span + 240, 322, span + 480, 222); }, 1.8);
+    for (let i = 1; i < 12; i++) {
+      const t = i / 12;
+      const x = span + 480 * t;
+      const y = 222 + 200 * t * (1 - t);
+      if (i % 2) housePath(c, FAIR_BULBS[i % 5], () => c.arc(x, y + 6, 5, 0, Math.PI * 2), 1.4);
+      else housePath(c, ["#e2453c", "#2f8fb8", "#f0a52e"][(i / 2) % 3], () => { c.moveTo(x - 10, y); c.lineTo(x + 10, y); c.lineTo(x, y + 20); c.closePath(); }, 1.4);
+    }
+  }
+  for (const y of [414, 436]) houseBox(c, -10, y, 980, 7, 0, "#fbf3e2", 1.6);
+  for (let x = 8; x < 960; x += 24) housePath(c, "#fffaf0", () => { c.moveTo(x, 458); c.lineTo(x, 404); c.lineTo(x + 6, 396); c.lineTo(x + 12, 404); c.lineTo(x + 12, 458); c.closePath(); }, 1.5);
+  const dirt = casinoGradient(c, 0, 450, 0, 540, "#e6c48c", "#d8ae72", "#b98a52");
+  housePath(c, dirt, () => { c.moveTo(-10, 456); c.lineTo(970, 456); c.lineTo(970, 560); c.lineTo(-10, 560); c.closePath(); }, 1.5);
+  c.fillStyle = "#86bb62";
+  c.beginPath();
+  c.moveTo(-10, 464);
+  for (let x = -10; x < 970; x += 10) { c.lineTo(x + 4, 448); c.lineTo(x + 10, 462); }
+  c.lineTo(970, 464);
+  c.closePath();
+  c.fill();
+  c.lineCap = "round";
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 131) % 950;
+    const y = 474 + ((i * 47) % 64);
+    c.strokeStyle = i % 2 ? "rgba(255, 238, 170, 0.9)" : "rgba(130, 84, 36, 0.35)";
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + 9, y + ((i * 7) % 7) - 3);
+    c.stroke();
+  }
+  // Dropped popcorn and a ticket stub or two
+  for (let i = 0; i < 16; i++) casinoDot(c, 30 + ((i * 211) % 900), 482 + ((i * 31) % 50), 2.6, 2.2, "#fffbe6");
+  for (const [x, y] of [[240, 514], [690, 492]]) { c.save(); c.translate(x, y); c.rotate(0.3); houseBox(c, -9, -4, 18, 8, 1, "#f0628f", 1); c.restore(); }
+}
+
+function drawFairBackdrop(level, cam) {
+  const now = Date.now();
+  const lift = -state.cameraY; // how far the ground has dropped out of view
+  ctx.fillStyle = casinoGradient(ctx, 0, -80 + lift * 0.3, 0, 400 + lift * 0.3, "#5f9fe0", "#a9cdea", "#ffe3b8", "#ffc994");
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < 6; i++) {
+    const x = ((((i * 270 - cam * 0.06 + now * 0.004) % 1620) + 1620) % 1620) - 240;
+    const y = 96 + (i % 3) * 52 + lift * 0.3;
+    for (const [dx, dy, rx, ry] of [[0, 0, 58, 13], [-22, -10, 24, 15], [16, -14, 30, 19]]) casinoDot(ctx, x + dx, y + dy, rx, ry, "rgba(255, 244, 226, 0.8)");
+  }
+  const far = casinoLayer("fair-far", 1280, 330, paintFairHorizon);
+  for (let x = -((cam * 0.3) % 1280); x < canvas.width; x += 1280) ctx.drawImage(far, x, 130 + lift * 0.8, 1280, 330);
+  const midway = casinoLayer("fair-midway", 960, 560, paintFairMidway);
+  for (let x = -(cam % 960); x < canvas.width; x += 960) ctx.drawImage(midway, x, lift, 960, 560);
+
+  ctx.save();
+  ctx.translate(-cam, lift);
+  drawCreek(level, now);
+  drawFairWheel(now);
+  drawFairRail();
+  const fixed = level.fair.repair > FAIR_REPAIR_TICKS;
+  for (const [look, x, y] of FAIR_SCENERY) drawFairArt(fixed && look === "signpost" ? "signpostFixed" : look, x, y);
+  ctx.restore();
+}
+
+// The creek, cut through the fairground, and what is left of its footbridge.
+function drawCreek(level, now) {
+  const left = FAIR_CREEK.x;
+  const right = left + FAIR_CREEK.w;
+  if (right < state.cameraX - 40 || left > state.cameraX + canvas.width + 40) return;
+  const layer = casinoLayer("fair-creek", FAIR_CREEK.w + 80, 170, (c) => {
+    const w = FAIR_CREEK.w;
+    c.translate(40, 0);
+    // The far bank and the trees along the water replace the midway fence here
+    c.fillStyle = casinoGradient(c, 0, 0, 0, 70, "#a3cf78", "#6fae57");
+    c.fillRect(0, 62, w, 30);
+    housePath(c, "#8a5a36", () => { c.moveTo(0, 84); c.lineTo(w, 84); c.lineTo(w, 170); c.lineTo(0, 170); c.closePath(); }, 1.5);
+    c.fillStyle = "#6f4526";
+    for (let i = 0; i < 16; i++) { c.beginPath(); c.roundRect(20 + ((i * 97) % (w - 60)), 94 + ((i * 17) % 24), 22, 7, 3); c.fill(); }
+    for (const [x, dir] of [[0, 1], [w, -1]]) {
+      housePath(c, "#9a6a3c", () => { c.moveTo(x - dir * 40, 110); c.lineTo(x + dir * 2, 110); c.quadraticCurveTo(x + dir * 14, 130, x + dir * 4, 172); c.lineTo(x - dir * 40, 172); c.closePath(); }, 2);
+      c.fillStyle = "#86bb62";
+      c.beginPath();
+      c.ellipse(x - dir * 18, 110, 26, 6, 0, 0, Math.PI * 2);
+      c.fill();
+      // Snapped planks and the posts that held them
+      for (const back of [0, 1]) houseBox(c, x - dir * 14 - 5, 52 + back * 24, 10, 58, 2, back ? "#b5703e" : "#8f5429", 1.8);
+      for (let i = 0; i < 3; i++) {
+        c.save();
+        c.translate(x + dir * (4 + i * 13), 108 + i * i * 7);
+        c.rotate(dir * (0.15 + i * 0.35));
+        houseBox(c, -7, -4, 14, 8, 1, ["#c98a50", "#b5703e", "#dba566"][i], 1.5);
+        c.restore();
+      }
+    }
+  });
+  ctx.drawImage(layer, left - 40, 390, FAIR_CREEK.w + 80, 170);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left + 8, 515, FAIR_CREEK.w - 16, 200);
+  ctx.clip();
+  ctx.fillStyle = casinoGradient(ctx, 0, 515, 0, 560, "#58b8dc", "#2b7fb0");
+  ctx.fillRect(left, 515, FAIR_CREEK.w, 200);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 18; i++) {
+    const x = left + ((i * 83 + now * 0.03) % FAIR_CREEK.w);
+    const y = 519 + (i % 3) * 8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 10, y - 4, x + 20, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // The new footbridge goes up plank by plank once the piglet is home.
+  const planks = Math.round(FAIR_CREEK.w / 20);
+  const laid = level.fair.repair / FAIR_REPAIR_TICKS;
+  for (let i = 0; i < planks; i++) {
+    const t = Math.min(1, Math.max(0, laid * (planks + 6) - i) / 6);
+    if (!t) break;
+    ctx.globalAlpha = t;
+    houseBox(ctx, left + i * 20, 500 - (1 - t) * 60, 20, 12, 1, ["#dba566", "#c98a50", "#e2b683"][i % 3], 1.6);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---- Ferris wheel ----
+function fairWheelOnScreen() {
+  return FAIR_WHEEL.x + FAIR_WHEEL.r + 90 > state.cameraX && FAIR_WHEEL.x - FAIR_WHEEL.r - 90 < state.cameraX + canvas.width;
+}
+
+function drawFairWheel(now) {
+  if (!fairWheelOnScreen()) return;
+  const { x, y, r, carts } = FAIR_WHEEL;
+  const turn = levelRuntime.fair.turn;
+  ctx.save();
+  ctx.lineCap = "round";
+  const beam = (x0, y0, x1, y1, width, color) => {
+    for (const [stroke, extra] of [[MAIL_ART_OUTLINE, 4], [color, 0]]) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width + extra;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+  };
+  beam(x, y, x - 130, 488, 13, "#c8323c");
+  beam(x, y, x + 130, 488, 13, "#c8323c");
+  beam(x - 68, 340, x + 68, 340, 8, "#c8323c");
+  for (let i = 0; i < carts; i++) {
+    const a = turn + (i / carts) * Math.PI * 2;
+    beam(x, y, x + Math.cos(a) * r, y + Math.sin(a) * r, 5, "#fff6e4");
+  }
+  for (const [radius, width, color] of [[r, 8, "#2f8fb8"], [r * 0.62, 5, "#f0a52e"]]) {
+    for (const [stroke, extra] of [[MAIL_ART_OUTLINE, 4], [color, 0]]) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width + extra;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    const a = turn + (i / 40) * Math.PI * 2;
+    const lit = (i + Math.floor(now / 260)) % 3 === 0;
+    casinoDot(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, lit ? 5 : 3.6, lit ? 5 : 3.6, lit ? "#fff9d0" : FAIR_BULBS[i % 5]);
+  }
+  housePath(ctx, "#ffd83d", () => ctx.arc(x, y, 30, 0, Math.PI * 2), 3);
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  ctx.fillStyle = "#e2453c";
+  drawMailStar(0, 0, 17);
+  ctx.restore();
+}
+
+// Canopy, poles and back rest. The front panel is drawn later, over whoever is sitting in the cart.
+function drawFairCartBack(p) {
+  const [color, pale] = FAIR_TENTS[p.cart % FAIR_TENTS.length];
+  const top = p.y - FAIR_WHEEL.hang;
+  const mid = p.x + p.w / 2;
+  houseBox(ctx, p.x + 4, p.y - 24, p.w - 8, 26, 4, pale, 1.8);
+  for (const x of [p.x + 8, p.x + p.w - 13]) houseBox(ctx, x, top - 4, 5, 46, 1, "#d9c9a8", 1.5);
+  housePath(ctx, color, () => {
+    ctx.moveTo(p.x - 8, top);
+    ctx.quadraticCurveTo(mid, top - 44, p.x + p.w + 8, top);
+    ctx.closePath();
+  });
+  housePath(ctx, pale, () => {
+    ctx.moveTo(mid - 20, top);
+    ctx.quadraticCurveTo(mid, top - 40, mid + 20, top);
+    ctx.closePath();
+  }, 1.5);
+  housePath(ctx, "#ffd83d", () => ctx.arc(mid, top - 21, 5, 0, Math.PI * 2), 1.8);
+}
+
+function drawFairCartFront(p) {
+  const [color, pale] = FAIR_TENTS[p.cart % FAIR_TENTS.length];
+  housePath(ctx, color, () => {
+    ctx.moveTo(p.x - 3, p.y - 13);
+    ctx.lineTo(p.x + p.w + 3, p.y - 13);
+    ctx.quadraticCurveTo(p.x + p.w, p.y + 15, p.x + p.w - 22, p.y + 15);
+    ctx.lineTo(p.x + 22, p.y + 15);
+    ctx.quadraticCurveTo(p.x, p.y + 15, p.x - 3, p.y - 13);
+    ctx.closePath();
+  });
+  houseBox(ctx, p.x - 6, p.y - 17, p.w + 12, 7, 3, pale, 1.8);
+  ctx.fillStyle = pale;
+  drawMailStar(p.x + p.w / 2, p.y + 2, 8);
+}
+
+// ---- Roller coaster ----
+function drawFairRail() {
+  const first = FAIR_TRACK.points[0];
+  const last = FAIR_TRACK.points[FAIR_TRACK.points.length - 1];
+  if (first.x > state.cameraX + canvas.width + 60 || last.x < state.cameraX - 60) return;
+  const pad = 40;
+  const top = -20;
+  const width = last.x - first.x + pad * 2;
+  const layer = casinoLayer("fair-rail", width, 530, (c) => {
+    c.translate(pad - first.x, -top);
+    c.lineCap = "round";
+    const loop = FAIR_RAIL[FAIR_LOOP.after];
+    // White timber under the hills, and two steel legs for the loop
+    const heightAt = (x) => {
+      const on = FAIR_TRACK.points.filter((p) => Math.abs(p.x - x) < 9);
+      return on.length ? Math.max(...on.map((p) => p.y)) : null;
+    };
+    const timber = (x0, y0, x1, y1, lineWidth) => {
+      for (const [color, extra] of [["rgba(90, 58, 40, 0.75)", 2.4], ["#f4e7cd", 0]]) {
+        c.strokeStyle = color;
+        c.lineWidth = lineWidth + extra;
+        c.beginPath();
+        c.moveTo(x0, y0);
+        c.lineTo(x1, y1);
+        c.stroke();
+      }
+    };
+    let prev = null;
+    for (let x = first.x + 20; x < last.x; x += 40) {
+      const y = heightAt(x);
+      if (y === null) continue;
+      if (prev) {
+        const from = Math.max(y, prev.y);
+        for (let row = 490; row - 46 > from; row -= 62) {
+          timber(prev.x, row, x, row - 46, 2.2);
+          timber(prev.x, row - 46, x, row - 46, 2.2);
+        }
+      }
+      prev = { x, y };
+    }
+    for (let x = first.x + 20; x < last.x; x += 40) {
+      const y = heightAt(x);
+      if (y !== null) timber(x, y, x, 492, 4);
+    }
+    const mid = loop[0] + FAIR_LOOP.drift / 2;
+    for (const side of [-1, 1]) timber(mid + side * 20, loop[1] - FAIR_LOOP.r * 2, mid + side * 165, 490, 7);
+
+    const trace = (offset) => {
+      c.beginPath();
+      FAIR_TRACK.points.forEach((p, i, all) => {
+        const q = all[Math.min(all.length - 1, i + 1)];
+        const o = all[Math.max(0, i - 1)];
+        const a = Math.atan2(q.y - o.y, q.x - o.x);
+        c.lineTo(p.x - Math.sin(a) * offset, p.y + Math.cos(a) * offset);
+      });
+    };
+    c.strokeStyle = MAIL_ART_OUTLINE;
+    c.lineWidth = 2.4;
+    for (let s = 0; s < FAIR_TRACK.length; s += 16) {
+      const p = fairTrackAt(s);
+      const nx = -Math.sin(p.angle);
+      const ny = Math.cos(p.angle);
+      c.beginPath();
+      c.moveTo(p.x, p.y);
+      c.lineTo(p.x + nx * 11, p.y + ny * 11);
+      c.stroke();
+    }
+    for (const [offset, width, color] of [[11, 7, MAIL_ART_OUTLINE], [11, 3.4, "#f0a52e"], [2, 9, MAIL_ART_OUTLINE], [2, 5, "#e2453c"]]) {
+      trace(offset);
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke();
+    }
+  });
+  ctx.drawImage(layer, first.x - pad, top, width, 530);
+}
+
+function inFairCoaster(spot, paint) {
+  ctx.save();
+  ctx.translate(spot.x, spot.y);
+  ctx.rotate(spot.angle);
+  paint();
+  ctx.restore();
+}
+
+function drawFairCoasterCart(front) {
+  inFairCoaster(fairTrackAt(levelRuntime.fair.coaster.s), () => {
+    if (!front) {
+      houseBox(ctx, -64, -44, 10, 36, 4, "#8f1f2a");
+      houseBox(ctx, -6, -40, 8, 32, 4, "#8f1f2a");
+      return;
+    }
+    for (const x of [-44, 40]) housePath(ctx, "#4a4450", () => ctx.arc(x, -5, 7, 0, Math.PI * 2));
+    housePath(ctx, "#2f8fb8", () => {
+      ctx.moveTo(-66, -28);
+      ctx.lineTo(50, -28);
+      ctx.quadraticCurveTo(76, -24, 74, -8);
+      ctx.lineTo(-60, -8);
+      ctx.quadraticCurveTo(-68, -14, -66, -28);
+      ctx.closePath();
+    });
+    houseBox(ctx, -68, -32, 122, 7, 3, "#ffd83d", 1.8);
+    ctx.fillStyle = "#fff6e4";
+    drawMailStar(-30, -17, 7);
+    drawMailStar(26, -17, 7);
+    housePath(ctx, "#fff3b0", () => ctx.arc(67, -17, 5, 0, Math.PI * 2), 1.6);
+  });
+}
+
+// ---- Animals ----
+// A pig facing right. Origin between its feet; the piglet is 38 x 28, its mama is drawn 2.3 times as big.
+function drawFairPig(x, y, scale, facing, { stride = 0, moving = false, mama = false, happy = false, angle = 0 } = {}) {
+  const pink = "#f7a9b4";
+  const deep = "#e07f92";
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(scale * facing, scale);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 1.7 / Math.sqrt(scale);
+  const step = (k) => (moving ? Math.sin(stride + k) * 3 : 0);
+  for (const [lx, k] of [[-9, 0], [7, 2.2]]) villainShape(() => ctx.roundRect(lx + step(k) - 2.6, -8, 5.2, 8, 2), deep);
+  ctx.beginPath();
+  ctx.moveTo(-15, -15);
+  ctx.bezierCurveTo(-22, -14, -21, -22, -17, -20);
+  ctx.bezierCurveTo(-14, -18, -20, -15, -22, -18);
+  ctx.stroke();
+  villainShape(() => ctx.ellipse(-2, -14, 15, 10.5, 0, 0, Math.PI * 2), pink);
+  for (const [lx, k] of [[-5, 3.1], [3, 5.3]]) villainShape(() => ctx.roundRect(lx + step(k) - 2.6, -8, 5.2, 8, 2), pink);
+  casinoDot(ctx, -5, -19, 7, 3, "rgba(255, 255, 255, 0.35)");
+  villainShape(() => ctx.ellipse(11, -18, 9.5, 9, 0, 0, Math.PI * 2), pink);
+  villainShape(() => { ctx.moveTo(4, -24); ctx.lineTo(3, -32); ctx.quadraticCurveTo(10, -32, 11, -26); ctx.closePath(); }, deep);
+  villainShape(() => { ctx.moveTo(12, -26); ctx.lineTo(17, -32); ctx.quadraticCurveTo(20, -27, 17, -23); ctx.closePath(); }, deep);
+  villainShape(() => ctx.ellipse(19, -16, 4, 4.6, 0, 0, Math.PI * 2), "#f08fa2");
+  for (const dx of [-1, 1.6]) casinoDot(ctx, 19 + dx, -16, 0.8, 1.4, "#7a2f40");
+  casinoDot(ctx, 7, -14, 2.6, 1.8, "rgba(240, 90, 120, 0.5)");
+  if (happy) {
+    ctx.beginPath();
+    ctx.arc(11.5, -19, 2.4, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  } else {
+    casinoDot(ctx, 11.5, -20, 2.2, 2.8, "#1a0f0a");
+    casinoDot(ctx, 12.2, -21, 0.8, 0.9, "#fff");
+  }
+  ctx.beginPath();
+  ctx.arc(13, -13.5, 3, 0.3, Math.PI * 0.8);
+  ctx.stroke();
+  if (mama) {
+    for (const d of [0, 2.2]) { ctx.beginPath(); ctx.moveTo(10 + d, -22.4); ctx.lineTo(9 + d, -25); ctx.stroke(); }
+    for (const side of [-1, 1]) villainShape(() => { ctx.moveTo(6, -30); ctx.lineTo(6 + side * 8, -35); ctx.lineTo(6 + side * 8, -26); ctx.closePath(); }, "#e2453c");
+    villainShape(() => ctx.arc(6, -30, 2, 0, Math.PI * 2), "#ffd83d");
+  } else {
+    // First prize, and so small
+    for (const dx of [-3, 1]) villainShape(() => ctx.rect(-4 + dx, -13, 3, 8), "#2f6fd0");
+    villainShape(() => ctx.arc(-4, -15, 4.6, 0, Math.PI * 2), "#2f6fd0");
+    casinoDot(ctx, -4, -15, 2.4, 2.4, "#ffe59a");
+  }
+  ctx.restore();
+}
+
+// An angry goose, 50 x 48.
+function drawGooseFigure(phase, dying) {
+  const flap = dying ? 0 : Math.sin(phase * 0.9) * 5;
+  for (const [x, k] of [[18, 0], [27, Math.PI]]) {
+    const step = dying ? 0 : Math.sin(phase + k) * 4;
+    villainShape(() => { ctx.moveTo(x, 34); ctx.lineTo(x + 3, 34); ctx.lineTo(x + 3 + step, 45); ctx.lineTo(x + 8 + step, 48); ctx.lineTo(x - 2 + step, 48); ctx.closePath(); }, "#f0922e");
+  }
+  villainShape(() => {
+    ctx.moveTo(0, 20);
+    ctx.quadraticCurveTo(10, 20, 18, 17);
+    ctx.quadraticCurveTo(28, 15, 31, 20);
+    ctx.bezierCurveTo(33, 12, 29, 9, 32, 4);
+    ctx.bezierCurveTo(35, -2, 44, 0, 43, 7);
+    ctx.bezierCurveTo(42, 14, 39, 16, 40, 24);
+    ctx.bezierCurveTo(40, 36, 28, 39, 19, 37);
+    ctx.bezierCurveTo(9, 35, 4, 30, 0, 20);
+    ctx.closePath();
+  }, dying ? "#d9d6cf" : "#fffdf6");
+  villainShape(() => { ctx.moveTo(28, 21); ctx.quadraticCurveTo(14, 12 - flap, 3, 15 - flap * 1.6); ctx.quadraticCurveTo(6, 30, 20, 32); ctx.quadraticCurveTo(29, 31, 28, 21); ctx.closePath(); }, "#dfe4ea");
+  // Beak wide open, tongue out
+  villainShape(() => { ctx.moveTo(42, 3); ctx.lineTo(50, 2); ctx.lineTo(43, 7); ctx.closePath(); }, "#f0922e");
+  villainShape(() => { ctx.moveTo(42, 7); ctx.lineTo(49, 11); ctx.lineTo(41, 11); ctx.closePath(); }, "#f0922e");
+  villainEye(37.5, 5.5, 2.4, dying, 0.7);
+}
+
+// A billy goat, 62 x 50. Head down when it charges.
+function drawGoatFigure(phase, dying, e) {
+  const coat = dying ? "#b5a894" : "#e9dcc4";
+  const butt = e.charging && !dying;
+  yardLegs([12, 20, 34, 42], 32, 18, phase, dying, "#cbb994");
+  villainShape(() => { ctx.moveTo(8, 18); ctx.quadraticCurveTo(0, 8, 3, 5); ctx.quadraticCurveTo(9, 8, 12, 16); ctx.closePath(); }, coat);
+  villainShape(() => ctx.ellipse(27, 25, 21, 11.5, 0, 0, Math.PI * 2), coat);
+  ctx.save();
+  ctx.translate(44, 20);
+  ctx.rotate(butt ? 0.6 : 0);
+  villainShape(() => { ctx.moveTo(-2, 1); ctx.lineTo(4, 14); ctx.lineTo(9, 1); ctx.closePath(); }, "#a98f68");
+  for (const d of [0, 4]) villainShape(() => { ctx.moveTo(-1 + d, -11); ctx.quadraticCurveTo(-4 + d, -23, -13 + d, -21); ctx.quadraticCurveTo(-7 + d, -18, -6 + d, -9); ctx.closePath(); }, "#8d7a5c");
+  villainShape(() => { ctx.moveTo(-9, -5); ctx.quadraticCurveTo(-6, -14, 3, -12); ctx.lineTo(15, -5); ctx.quadraticCurveTo(18, 1, 12, 3); ctx.lineTo(0, 4); ctx.quadraticCurveTo(-9, 4, -9, -5); ctx.closePath(); }, coat);
+  villainShape(() => ctx.ellipse(-8, -5, 6, 2.8, -0.4, 0, Math.PI * 2), "#cbb994");
+  casinoDot(ctx, 14, -2, 1.2, 1.5, "#3a241a");
+  villainEye(3, -5.5, 2.7, dying, 0.7);
+  ctx.restore();
+}
+
+// A pitchfork left standing in loose hay.
+function drawPitchforks(s) {
+  const base = s.y + s.h;
+  const mid = s.x + s.w / 2;
+  for (const dx of [-s.w * 0.22, s.w * 0.22]) {
+    const x = mid + dx;
+    for (const [color, width] of [[MAIL_ART_OUTLINE, 5.4], ["#c3ccd2", 2.6]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (const t of [-8, 0, 8]) { ctx.moveTo(x + t, base - 32); ctx.lineTo(x + t, base - 14); }
+      ctx.moveTo(x - 8, base - 15);
+      ctx.lineTo(x + 8, base - 15);
+      ctx.stroke();
+    }
+  }
+  housePath(ctx, "#edc55a", () => {
+    ctx.moveTo(s.x - 6, base);
+    for (let i = 0; i <= 8; i++) ctx.lineTo(s.x - 4 + ((s.w + 8) * i) / 8, base - 8 - Math.sin((i / 8) * Math.PI) * 8 - (i % 2) * 5);
+    ctx.lineTo(s.x + s.w + 6, base);
+    ctx.closePath();
+  }, 1.8);
+}
+
+// ---- Long Henry ----
+// His two ends with as much dog as it takes in between. back and front are where a normal-sized Henry's
+// top left corner would be for each end, in world coordinates.
+function drawLongHenry(back, front, sag, pose) {
+  const rearCut = 26;
+  const frontCut = 42;
+  const end = (at, clipX) => {
+    ctx.save();
+    ctx.translate(at.x, at.y);
+    ctx.beginPath();
+    ctx.rect(clipX, -60, 110, 92.6);
+    ctx.rect(clipX - 9, 32.6, 128, 60);
+    ctx.clip();
+    drawHenryFigure(pose);
+    ctx.restore();
+  };
+  const bob = pose.moving && !pose.airborne ? Math.abs(Math.sin(pose.runPhase)) * -1.2 : 0;
+  const x0 = back.x + rearCut;
+  const x1 = front.x + frontCut;
+  const line = (x) => fairBackY({ back, front, sag }, x) + bob;
+  const scallops = Math.max(1, Math.round((x1 - x0) / 8));
+  const step = (x1 - x0) / scallops;
+  const top = () => { for (let i = 0; i <= scallops; i++) ctx.lineTo(x0 + i * step, line(x0 + i * step)); };
+  const belly = () => {
+    for (let i = scallops; i > 0; i--) {
+      const mid = x0 + (i - 0.5) * step;
+      ctx.quadraticCurveTo(mid, line(mid) + 24.1, x0 + (i - 1) * step, line(x0 + (i - 1) * step) + 20.6);
+    }
+  };
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.fillStyle = HENRY_FUR;
+  ctx.beginPath();
+  ctx.moveTo(x0 - 1.5, line(x0));
+  top();
+  ctx.lineTo(x1 + 1.5, line(x1));
+  ctx.lineTo(x1 + 1.5, line(x1) + 20.6);
+  ctx.lineTo(x1, line(x1) + 20.6);
+  belly();
+  ctx.lineTo(x0 - 1.5, line(x0) + 20.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = HENRY_OUTLINE;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  top();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x1, line(x1) + 20.6);
+  belly();
+  ctx.stroke();
+  ctx.strokeStyle = HENRY_FUR_HI;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i <= scallops; i++) ctx.lineTo(x0 + i * step, line(x0 + i * step) + 2.3);
+  ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let x = x0 + 6; x < x1 - 4; x += 11) {
+    const y = line(x);
+    ctx.moveTo(x, y + 7.6);
+    ctx.quadraticCurveTo(x + 4, y + 9.6, x + 2, y + 14.6);
+  }
+  ctx.stroke();
+  ctx.restore();
+  end(back, rearCut - 110);
+  end(front, frontCut);
+}
+
+// Henry in the coaster cart, stretched, or being a bridge. False when he is his usual self.
+function drawFairDog(fair, dog) {
+  const now = Date.now();
+  const pose = {
+    runPhase: now * 0.02,
+    moving: Math.abs(dog.vx) > 0.05,
+    airborne: !dog.onGround,
+    vy: dog.vy || 0,
+    wag: Math.sin(now * 0.03) * 0.7,
+    barkFlash: now < state.combat.barkFlashUntil,
+    now,
+  };
+  if (fair.coaster.phase === "ride") {
+    inFairCoaster(fairTrackAt(fair.coaster.s), () => {
+      ctx.translate(14 - dog.w / 2, -30 - dog.h / 2);
+      drawHenryFigure({ ...pose, moving: false, airborne: false, vy: Math.min(16, fair.coaster.v * 1.3) + Math.sin(now * 0.05) * 3, barkFlash: fair.coaster.v > 8 });
+    });
+    return true;
+  }
+  if (!fair.bridge && dog.w <= FAIR_DOG_W + 0.5) return false;
+  ctx.save();
+  if (now < state.invulnerableUntil && Math.floor(now / 80) % 2 === 0) ctx.globalAlpha *= 0.45;
+  if (fair.bridge) {
+    const b = fair.bridge;
+    drawLongHenry(b.back, b.front, b.sag, { ...pose, moving: false, airborne: b.phase !== "hold", vy: 0 });
+  } else {
+    if (dog.facing < 0) {
+      ctx.translate(dog.x * 2 + dog.w, 0);
+      ctx.scale(-1, 1);
+    }
+    const wobble = dog.onGround ? 0 : Math.max(-10, Math.min(10, dog.vy * -0.9));
+    drawLongHenry({ x: dog.x, y: dog.y }, { x: dog.x + dog.w - FAIR_DOG_W, y: dog.y }, wobble, pose);
+  }
+  ctx.restore();
+  return true;
+}
+
+// ---- Everything that moves ----
+function drawFairPickups(level) {
+  const fair = level.fair;
+  const now = Date.now();
+  for (const h of fair.hotDogs) {
+    if (h.taken) continue;
+    const y = h.y + Math.sin(now * 0.004 + h.x) * 3;
+    casinoDot(ctx, h.x, y, 38, 24, "rgba(255, 244, 180, 0.5)");
+    paintHotDog(ctx, h.x, y, 1);
+  }
+  drawFairCoasterCart(false);
+  const pig = fair.pig;
+  const mama = fair.mama;
+  const worried = pigletLost(level);
+  drawFairPig(mama.x + 44, FAIR_GROUND + Math.min(0, Math.sin(now * (worried ? 0.008 : 0.005))) * (worried ? 3 : 1.5), 2.1, -1, { mama: true, happy: !worried });
+  if (pig.riding) {
+    inFairCoaster(fairTrackAt(fair.coaster.s), () => drawFairPig(-38, -19, 1, 1, { happy: true }));
+  } else if (pig.phase !== "cross" && pig.phase !== "land") drawFairPiglet(pig);
+}
+
+function drawFairPiglet(pig) {
+  const moving = Math.abs(pig.vx) > 0.3;
+  drawFairPig(pig.x + FAIR_PIG.w / 2, pig.y + FAIR_PIG.h, 1, pig.facing || 1, {
+    moving,
+    stride: Date.now() * 0.025,
+    happy: pig.phase === "home",
+    angle: pig.onGround || !pig.vy ? 0 : Math.max(-0.3, Math.min(0.3, pig.vy * 0.03)) * pig.facing,
+  });
+}
+
+// Drawn over Henry: cart fronts, the piglet on his back, and speech.
+function drawFairFront(level) {
+  const fair = level.fair;
+  for (const p of level.platforms) if (p.cart !== undefined) drawFairCartFront(p);
+  drawFairCoasterCart(true);
+  const pig = fair.pig;
+  if (pig.phase === "cross" || pig.phase === "land") drawFairPiglet(pig);
+  for (const b of fair.bits) {
+    const fade = Math.min(1, ((b.life - b.age) / b.life) * 2);
+    ctx.save();
+    ctx.globalAlpha *= fade;
+    if (b.kind === "heart") {
+      ctx.translate(b.x, b.y);
+      ctx.scale(0.7, 0.7);
+      drawHeartShape();
+    } else if (b.kind === "spark") casinoDot(ctx, b.x, b.y, 2.4, 2.4, "#ffe27a");
+    else if (b.kind === "drop") casinoDot(ctx, b.x, b.y, 3.4, 4.4, "#8fd8ff");
+    else casinoDot(ctx, b.x, b.y, 3.2, 2.8, b.color);
+    ctx.restore();
+  }
+  if (pig.sayTicks) drawFairSpeech(pig.line, pig.x + FAIR_PIG.w / 2, pig.riding ? state.dog.y - 20 : pig.y - 12, pig.sayTicks);
+  if (fair.mama.sayTicks) drawFairSpeech(fair.mama.line, fair.mama.x + 30, FAIR_GROUND - 78, fair.mama.sayTicks);
+}
+
+function drawFairSpeech(text, x, y, ticks) {
+  const left = state.cameraX + 12;
+  const right = state.cameraX + canvas.width - 12;
+  if (x < left - 30 || x > right + 30) return;
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, ticks / 12);
+  ctx.font = "bold 18px 'Roboto', system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(text).width + 30;
+  const h = 36;
+  const cx = Math.max(left + w / 2, Math.min(right - w / 2, x));
+  const dog = state.dog;
+  const hidesHenry = dog.x < cx + w / 2 && dog.x + dog.w > cx - w / 2 && dog.y < y && dog.y + dog.h > y - 18 - h;
+  const top = Math.max(state.cameraY + 84, (hidesHenry ? Math.min(y, dog.y - 14) : y) - 18 - h);
+  const tip = Math.max(cx - w / 2 + 20, Math.min(cx + w / 2 - 20, x));
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.roundRect(cx - w / 2, top, w, h, 14);
+  ctx.moveTo(tip - 9, top + h - 1);
+  ctx.lineTo(tip, top + h + 13);
+  ctx.lineTo(tip + 9, top + h - 1);
+  ctx.closePath();
+  ctx.strokeStyle = VILLAIN_OUTLINE;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.fillStyle = "#fffdf6";
+  ctx.fill();
+  ctx.fillStyle = "#2a1712";
+  ctx.fillText(text, cx, top + h / 2 + 1);
+  ctx.restore();
+}
+
+function drawFairHUD(fair) {
+  const { count, ticks } = fair.long;
+  if (state.mode !== "playing" || !count || fair.bridge) return;
+  const full = count === fair.hotDogs.length;
+  const label = full ? `LONG DOG! ${Math.ceil(ticks / 60)}` : `Hot dogs ${count} of ${fair.hotDogs.length}`;
+  const w = 250;
+  const x = canvas.width / 2 - w / 2;
+  const y = 66;
+  ctx.save();
+  ctx.font = "900 17px 'Roboto', system-ui";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  casinoBox(ctx, x, y, w, 32, 16, "rgba(20, 24, 40, 0.86)", "#ffd766", 2);
+  ctx.beginPath();
+  ctx.roundRect(x + 4, y + 4, w - 8, 24, 12);
+  ctx.clip();
+  ctx.fillStyle = casinoGradient(ctx, x, 0, x + w, 0, "#c8452e", "#ffc53d");
+  ctx.fillRect(x + 4, y + 4, ((w - 8) * ticks) / FAIR_LONG_TICKS, 24);
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(20, 14, 10, 0.75)";
+  ctx.strokeText(label, canvas.width / 2, y + 17);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(label, canvas.width / 2, y + 17);
+  ctx.restore();
 }
 
 // Movement is tuned in pixels per update, so update() must run 60 times a second

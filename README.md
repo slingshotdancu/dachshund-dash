@@ -82,7 +82,7 @@ If iPhone Safari warns about the certificate, install and trust `.cert/cert.pem`
 - **Level 15:** Extended pressure with cape-enabled route options.
 - **Level 16:** Tight sequence execution, hazard mix-up patterns.
 - **Level 17:** The backyard at noon: jump on the moles, dodge the critters, silence the noon siren.
-- **Level 18:** Late-game gauntlet style pacing.
+- **Level 18:** The State Fair: ride the Ferris wheel and the coaster, eat hot dogs to grow long, and be the bridge that gets a lost piglet home.
 - **Level 19:** Final pre-boss stress test.
 - **Level 20 (Final Boss):** **The Mailman**, fought in front of a bay window.
 

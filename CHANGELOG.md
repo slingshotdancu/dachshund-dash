@@ -1,6 +1,31 @@
 # Dachshund Dash Changelog
 
 ## 2027-01-02
+### Level 18 is now the State Fair
+- A lost piglet at the entrance can't reach its mama, because the footbridge over the creek is out. It follows Henry through the fair, and the flag counts once it is home.
+- Ferris wheel: Henry can jump into any of the 8 turning carts and ride around. A raccoon or a goose sits in 3 of them. Three bones are only on the wheel's path.
+- Roller coaster: jumping into the cart starts a 5-second ride over a big drop, through a loop and over two hills, with the piglet in the back seat.
+- World's Longest Dog: each of 3 hot dogs makes Henry longer, up to 2.65 times his length, for 16 seconds.
+- The creek is too wide for a super jump plus a double jump. When Henry is fully stretched, his back paws stay on the left bank, his front paws land on the right, and the piglet walks across his back. Falling in costs one heart.
+- New bad guys: geese and goats, next to the raccoons. Pitchforks are the spikes. The level plays the circus music.
+- The old Level 18 is saved in `saved-levels/level-18-classic.js`.
+- Changed `game.js`, `LEVEL_GUIDE.md` and `README.md`.
+- Verified with `node --check game.js` and `node tmp/verify-state-fair.js`, which also plays the level from start to flag.
+
+![The lost piglet](changelog/2027-01-02-fair-piglet.png)
+
+![Riding the Ferris wheel](changelog/2027-01-02-fair-wheel.png)
+
+![The big drop](changelog/2027-01-02-fair-coaster.png)
+
+![World's Longest Dog](changelog/2027-01-02-fair-longest-dog.png)
+
+![Reaching across the creek](changelog/2027-01-02-fair-stretch.png)
+
+![Henry is the bridge](changelog/2027-01-02-fair-bridge.png)
+
+![Home again](changelog/2027-01-02-fair-home.png)
+
 ### Darker casino, and light behind the moles
 - The black layer over the Level 14 background goes from 45% to 55% opaque.
 - The moles in this level now have the same soft light behind them as Henry.

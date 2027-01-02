@@ -19,7 +19,7 @@
 | 15 | Level 15 | Circus / Carnival | Triple-length circus level (10,200px wide). 1 single ring of fire, 5 pairs that need a double jump, and 3 high rings reached by pressing jump on a trampoline. 3 locked gates guarded by 1, 2, then 3 seals: defeat the seals, pick up the balls they drop, then balance them on Henry's head for 5s, 10s, and 15s by moving the way they slip. 27 bones. | `assets/carnivallevel.wav` (Circus mix) |
 | 16 | Level 16 | Underground Dig | Grid-based underground level. Hold down to dig down or sideways, and jump while holding down to dig up. The giant golden paw (30s of fast digging) sits on the surface just past the starting wall: dig under the wall and back up. 4 moles patrol the caves, 3 hearts are stuck inside dirt blocks, and the bottom is solid bedrock. RLE-encoded map layout. 7 bones. | `assets/Henry.wav` (Classic mix) |
 | 17 | Level 17 | Backyard at Noon | The backyard at 12:00, with the sun fixed straight overhead at the top center and every shadow directly underneath. 8 moles pop out of the lawn: shaking dirt gives them away, barks only make them duck, and the flag counts once all 8 have been jumped on. Squirrels hop, opossums play dead the first time they are beaten, raccoons charge, and skunks turn around and spray. Rose beds are the thorns. The game's only noon siren slows Henry until he throws the ball from the treehouse at it. 10 bones, 2 hearts. | `assets/Henry.wav` (Classic mix) |
-| 18 | Level 18 | Classic Run | Generated platformer, harder still. More spikes and faster enemies. | `assets/Henry.wav` (Classic mix) |
+| 18 | Level 18 | State Fair | A lost piglet follows Henry from the entrance, because its mama is in the barn across a creek and the footbridge is out. Carts on a turning Ferris wheel carry Henry to 3 bones, and 3 of the 8 carts have a raccoon or a goose in them. Jumping into the roller coaster cart starts a 5-second ride with a drop, a loop and 3 bones. At the World's Longest Dog exhibit, 3 hot dogs stretch Henry to 2.65 times his length for 16 seconds. The creek is too wide for any normal jump, but a long Henry keeps his back paws on one side, lands his front paws on the other, and the piglet walks home across his back. The flag counts once the piglet is home and all bones are collected. Geese, goats, raccoons and pitchforks are the hazards. 12 bones, 2 hearts. | `assets/carnivallevel.wav` (Circus mix) |
 | 19 | Level 19 | Classic Run | Generated platformer, near-peak difficulty. Dense hazards. | `assets/Henry.wav` (Classic mix) |
 | 20 | Level 20 | Boss - The Mailman | Final boss! One-screen living room with a bay window. Jump and bark (one super bark or three regular) to knock the mailman down and spill his mail. Catch letters in Henry's mouth and bark to throw 5 at him, which breaks the window. Then jump and rip his shorts 5 times. No bones or flag. | `assets/BossLevels.wav` (Boss mix) |
 
@@ -28,8 +28,8 @@
 | Track File | Label | Used By |
 |-----------|-------|---------|
 | `assets/levelone.wav` | Intro mix | Level 1 only |
-| `assets/Henry.wav` | Classic mix | Levels 2, 12, 14, 16-19 (default for non-themed levels) |
-| `assets/carnivallevel.wav` | Circus mix | Level 15 (Circus) |
+| `assets/Henry.wav` | Classic mix | Levels 2, 12, 14, 16, 17, 19 (default for non-themed levels) |
+| `assets/carnivallevel.wav` | Circus mix | Levels 15 (Circus), 18 (State Fair) |
 | `assets/waterlevel.wav` | Swim mix | Level 3 (Water) |
 | `assets/moonlevel.wav` | Moon mix | Level 4 (Moon) |
 | `assets/lavalevel.wav` | Volcano mix | Level 5 (Volcano) |

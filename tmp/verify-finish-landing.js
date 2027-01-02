@@ -31,6 +31,7 @@ const OUT = process.env.OUT || "changelog/2026-12-28-finish-landing-";
         const level = levelRuntime;
         level.enemies = [];
         if (level.boss) level.boss.dead = true;
+        if (level.fair) level.fair.home = true;
         state.bonesCollected = state.totalBones;
         for (const bone of level.bones) bone.taken = true;
         const dog = state.dog;
