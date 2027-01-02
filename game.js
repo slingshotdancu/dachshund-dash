@@ -49,6 +49,11 @@ let capeAudio = null;
 let tornadoAudio = null;
 let dieAudio = null;
 let capeAmbientAudio = null;
+// On from cape pickup until the cape ends, even while its track is still loading.
+let capeMusicOn = false;
+let capeMusicToken = 0;
+const CAPE_MUSIC = "assets/water.wav";
+const CAPE_MUSIC_VOLUME = 0.35;
 
 const MAIN_MUSIC = "assets/Henry.wav";
 const TITLE_MUSIC_PROFILE = {
@@ -3006,7 +3011,7 @@ function musicSilenced() {
 function startBgMusic() {
   unlockAudio();
   if (musicSilenced()) return;
-  if (capeAmbientAudio) return;
+  if (capeMusicOn) return;
   if ((bgMusic.started && bgMusic.handle) || bgMusic.loadingToken === bgMusic.token) return;
   const token = bgMusic.token;
   bgMusic.loadingToken = token;
@@ -3051,6 +3056,11 @@ function setBgVolume(vol) {
 function toggleAudioMute() {
   AUDIO.muted = !AUDIO.muted;
   applyMusicVolume(state.mode === "paused");
+  if (capeAmbientAudio?.gain && audioCtx) {
+    capeAmbientAudio.gain.gain.setValueAtTime(sfxVolume(CAPE_MUSIC_VOLUME), audioCtx.currentTime);
+  } else if (!AUDIO.muted && capeMusicOn) {
+    playCapeAmbient();
+  }
   if (!AUDIO.muted && state.mode === "start" && !state.levelSelectOpen) startBgMusic();
 }
 
@@ -3231,17 +3241,26 @@ function playTornadoSound() {
 function stopCapeAmbient() {
   if (capeAmbientAudio) capeAmbientAudio.stop();
   capeAmbientAudio = null;
+  capeMusicOn = false;
+  capeMusicToken += 1;
 }
 
 function playCapeAmbient() {
   stopCapeAmbient();
   stopBgMusic();
-  playBufferedSound("assets/water.wav", { volume: sfxVolume(0.35), loop: true }).then((handle) => {
-    if (musicSilenced()) {
+  capeMusicOn = true;
+  const token = capeMusicToken;
+  playBufferedSound(CAPE_MUSIC, { volume: sfxVolume(CAPE_MUSIC_VOLUME), loop: true }).then((handle) => {
+    if (token !== capeMusicToken || musicSilenced()) {
       handle?.stop();
       return;
     }
     capeAmbientAudio = handle;
+    if (!handle && !AUDIO.muted) {
+      // The cape track would not load, so bring the level music back.
+      stopCapeAmbient();
+      startBgMusic();
+    }
   });
 }
 
@@ -3884,6 +3903,8 @@ function loadLevel(index, options = {}) {
   resetPlayerPosition();
   const bossHint = levelRuntime.boss ? " Boss first." : "";
   setBgTrack(levelMusicProfile(levelRuntime).src);
+  // Load the cape track early so it starts the moment a cape is picked up.
+  if (levelRuntime.capes?.length) loadAudioBuffer(CAPE_MUSIC).catch(() => {});
 
   statusEl.textContent = levelRuntime.mail ? `${levelRuntime.name}: The Mailman` : `${levelRuntime.name}: ${state.totalBones} bones.${bossHint}`;
 }
@@ -5518,7 +5539,7 @@ function update() {
   const capeActive = Date.now() < state.capeUntil;
   const waterMode = Boolean(level.water && !capeActive);
   const moonGravity = level.moon ? MOON_GRAVITY_FACTOR : 1;
-  if (!capeActive && capeAmbientAudio) {
+  if (!capeActive && capeMusicOn) {
     stopCapeAmbient();
     startBgMusic();
   }

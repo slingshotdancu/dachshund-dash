@@ -25,6 +25,15 @@
 
 ![Level 6](changelog/2027-01-02-enemies-seated-giants.png)
 
+### Only the cape music plays while Henry has the cape
+- Level music now stays off from the moment the cape is picked up until it runs out. Before, pressing any key while the cape track was still loading started the level music again, and both played together.
+- The cape track loads with the level, so it starts right away.
+- The mute key now mutes the cape music too.
+- Changed `game.js`.
+- Verified with `node --check game.js` and `node tmp/verify-cape-music.js`.
+
+![Flying with the cape](changelog/2027-01-02-cape-music.png)
+
 ### Level 17 is now the backyard at noon
 - Level 17 takes place in the backyard, from the back door past the picnic table, doghouse, shed, treehouse, grill, garden, greenhouse and swing set. Henry can stand on all of them.
 - The sun stays straight overhead at the top center of the screen, and shadows fall directly underneath.
